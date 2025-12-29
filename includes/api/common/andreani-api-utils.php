@@ -1,0 +1,382 @@
+<?php
+/**
+ * Andreani_Api_Utils
+ *
+ * @package Andreani_Shipping
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class Andreani_Api_Utils {
+    /**
+     * Validar que el package de WooCommerce tenga productos válidos para envío
+     *
+     * @param array $package Datos del paquete de WooCommerce
+     * @return bool
+     */
+    public static function validate_package( $package ) {
+        if ( ! isset( $package['contents'] ) || empty( $package['contents'] ) ) {
+            $error_message = 'El paquete no contiene productos';
+            Andreani_Utils::andreani_log( $error_message, 'error' );
+            return false;
+        }
+
+        $has_shipping_products = false;
+        
+        foreach ( $package['contents'] as $item_id => $values ) {
+            if ( ! $values['data']->needs_shipping() ) {
+                continue;
+            }
+
+            $has_shipping_products = true;
+            
+            $peso = $values['data']->get_weight();
+            if ( ! $peso ) {
+                $error_message = 'El peso del producto es obligatorio para el cálculo de envío';
+                Andreani_Utils::andreani_log( $error_message, 'error' );
+                return false;
+            }
+        }
+
+        if ( ! $has_shipping_products ) {
+            $error_message = 'No hay productos que requieran envío en el paquete';
+            Andreani_Utils::andreani_log( $error_message, 'error' );
+            return false;
+        }
+        
+        return true;
+    }
+
+    
+    /**
+     * Convierte el peso a gramos según la unidad configurada en WooCommerce
+     *
+     * @param float $weight Peso del producto
+     * @return float Peso en la unidad especificada (kg por defecto)
+     */
+    public static function convert_weight_to_unit($weight, $unit = 'kg') {
+        $weight = floatval($weight);
+        $woocommerce_weight_unit = get_option('woocommerce_weight_unit', 'kg');
+
+        if ($woocommerce_weight_unit === $unit) {
+            return $weight;
+        }
+
+        if ($woocommerce_weight_unit === 'kg' && $unit === 'gr') {
+            return $weight * 1000;
+        } elseif ($woocommerce_weight_unit === 'gr' && $unit === 'kg') {
+            return $weight / 1000;
+        }
+    }
+
+    /**
+     * Crea las tarifas de envío a partir de la respuesta de la API
+     *
+     * @param array $response Respuesta de la API
+     * @return array Tarifas de envío formateadas
+     */
+    public static function create_shipping_rate_from_response($rates, $prefix) {
+        $shipping_rates = array();
+        $codes_used = array(); // Evita duplicados (sucursal)
+
+        foreach ($rates as $rate) {
+            $code = $rate['code'];
+            if (!in_array($code, $codes_used)) {
+                $shipping_rates[] = array(
+                    'id' => $prefix . "$code",
+                    'label' => "Andreani (" . sprintf("%s", $rate['code']) . ")",
+                    'cost' => $rate['total'],
+                    'calc_tax' => 'per_item',
+                    'sort' => 0
+                );
+                $codes_used[] = $code;
+            }
+        }
+
+        return $shipping_rates;
+    }
+
+    /**
+     * Prepara los productos para la cotización
+     *
+     * @param array $package Datos del paquete
+     * @return array Productos formateados para la cotización
+     */
+    public static function prepare_products_for_cotizacion($package, $mostrar_sin_decimales = false) {
+        $products = array();
+
+        foreach ($package['contents'] as $values) {
+            $product_data = $values['data'];
+
+            if (!$product_data->needs_shipping()) {
+                continue;
+            }
+
+            $width = (int) round($product_data->get_width());
+            $height = (int) round($product_data->get_height());
+            $depth = (int) round($product_data->get_length());
+
+            if (!($width && $height && $depth)) {
+                continue;
+            }
+
+            $price = $mostrar_sin_decimales ? round($product_data->get_price()) : $product_data->get_price();
+
+            $products[] = array(
+                'quantity' => (int) $values['quantity'],
+                'price' => (int) $price,
+                'dimensions' => array(
+                    'width' => $width,
+                    'height' => $height,
+                    'depth' => $depth,
+                    'grams' => self::convert_weight_to_unit($product_data->get_weight(), "gr"),
+                ),
+            );
+        }
+
+        return $products;
+    }
+
+    /**
+     * Decodifica y valida la respuesta JSON
+     *
+     * @param string|WP_Error $response Respuesta raw de la API
+     * @return array|WP_Error Array con la respuesta decodificada o WP_Error
+     */
+    public static function decode_api_response($response) {
+        if (is_wp_error($response)) {
+            return $response;
+        }
+
+        $decoded_response = json_decode($response, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            $error_message = 'Respuesta de API no es JSON válido: ' . json_last_error_msg();
+            Andreani_Utils::andreani_log($error_message, 'error');
+            return new WP_Error('invalid_json', $error_message);
+        }
+
+        return $decoded_response;
+    }
+
+    /**
+     * Extrae el modo de entrega del método de envío
+     *
+     * @param string $shipping_method Método de envío
+     * @param string $prefix Prefijo del método de envío
+     * @return string Modo de entrega
+     */
+    public static function get_delivery_mode_from_shipping_method($shipping_method, $prefix) {
+        $delivery_mode = str_replace($prefix, '', $shipping_method);
+        $delivery_mode = str_replace('-', ' ', $delivery_mode);
+        return $delivery_mode;
+    }
+
+    /**
+     * Obtiene los datos de destino de una orden
+     *
+     * @param WC_Order $order Orden de WooCommerce
+     * @return array|null Array con datos de destino o null si son inválidos
+     */
+    public static function get_order_destination_data($order) {
+        $order_id = $order->get_id();
+        
+        $use_shipping = !empty($order->get_shipping_address_1()) && (
+            $order->get_shipping_address_1() !== $order->get_billing_address_1() ||
+            $order->get_shipping_postcode() !== $order->get_billing_postcode()
+        );
+
+        $destination_address = $use_shipping ? $order->get_shipping_address_1() : $order->get_billing_address_1();
+        $destination_postcode = $use_shipping ? $order->get_shipping_postcode() : $order->get_billing_postcode();
+        $destination_city = $use_shipping ? $order->get_shipping_city() : $order->get_billing_city();
+
+        if (empty($destination_address) || empty($destination_postcode) || empty($destination_city)) {
+            Andreani_Utils::andreani_log("Datos de dirección incompletos para orden {$order_id}", 'error');
+            return null;
+        }
+
+        return array(
+            'use_shipping' => $use_shipping,
+            'address' => $destination_address,
+            'postcode' => $destination_postcode,
+            'city' => $destination_city
+        );
+    }
+
+    /**
+     * Obtiene los datos del destinatario de una orden
+     *
+     * @param WC_Order $order Orden de WooCommerce
+     * @param bool $use_shipping Si usar dirección de envío o facturación
+     * @return array Datos del destinatario
+     */
+    public static function get_order_recipient_data($order, $use_shipping = false) {
+        $recipient_name = $use_shipping ? $order->get_shipping_first_name() : $order->get_billing_first_name();
+        $recipient_lastname = $use_shipping ? $order->get_shipping_last_name() : $order->get_billing_last_name();
+        
+        $dni = $use_shipping ? $order->get_meta('_shipping_dni') : '';
+        if (empty($dni)) {
+            $dni = $order->get_meta('_billing_dni');
+        }
+
+        return array(
+            'name' => $recipient_name,
+            'last_name' => $recipient_lastname,
+            'phone_number' => $order->get_billing_phone(),
+            'dni' => $dni,
+            'email' => $order->get_billing_email()
+        );
+    }
+
+    /**
+     * Obtiene el código de sucursal para una orden
+     *
+     * @param int $order_id ID de la orden
+     * @return string Código de sucursal
+     */
+    public static function get_branch_code_for_order($order_id) {
+        $code_branch = get_post_meta($order_id, '_shipping_branch_code', true);
+        
+        if (empty($code_branch)) {
+            $code_branch = Andreani_Utils::get_session_data('codigo_sucursal', '');
+        }
+        
+        return $code_branch;
+    }
+
+    /**
+     * Prepara los productos para la orden de envío
+     *
+     * @param WC_Order $order Orden de WooCommerce
+     * @param bool $mostrar_sin_decimales Si mostrar precios sin decimales
+     * @return array Productos formateados para la orden
+     */
+    public static function prepare_products_for_orden($order, $mostrar_sin_decimales = false) {
+        $products = array();
+
+        foreach ($order->get_items() as $item_id => $item) {
+            $product = wc_get_product($item->get_product_id());
+            if (!$product || !$product->needs_shipping()) {
+                continue;
+            }
+
+            $quantity = $item->get_quantity();
+            $width = $product->get_width() ?: 1;
+            $height = $product->get_height() ?: 1;
+            $depth = $product->get_length() ?: 1;
+            $weight = $product->get_weight() ?: 1;
+            $price = $mostrar_sin_decimales ? round($product->get_price()) : $product->get_price();
+
+            if (!$product->get_weight()) {
+                Andreani_Utils::andreani_log("Producto {$product->get_name()} (id: {$product->get_id()}) no tiene peso definido", 'warning');
+            }
+
+            $products[] = array(
+                'price' => floatval($price),
+                'quantity' => intval($quantity),
+                'kgrams' => floatval(self::convert_weight_to_unit($weight, "kg")),
+                'width' => floatval($width),
+                'depth' => floatval($depth),
+                'height' => floatval($height)
+            );
+        }
+
+        return $products;
+    }
+
+    /**
+     * Valida una orden para envío con Andreani
+     *
+     * @param int $order_id ID de la orden
+     * @param string $shipping_prefix Prefijo del método de envío
+     * @param string $client_type Tipo de cliente (para logs)
+     * @return bool True si es válida
+     */
+    public static function validate_order_for_shipping($order_id, $shipping_prefix, $client_type = '') {
+        $order = wc_get_order($order_id);
+
+        if (!$order) {
+            Andreani_Utils::andreani_log("Orden no encontrada: {$order_id}", 'error');
+            return false;
+        }
+
+        $chosen_shipping = get_post_meta($order_id, '_chosen_shipping', true);
+        if (strpos($chosen_shipping, $shipping_prefix) === false) {
+            $log_message = "Orden {$order_id} no usa envío Andreani" . ($client_type ? " {$client_type}" : '');
+            Andreani_Utils::andreani_log($log_message, 'debug');
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Procesar respuesta de sucursales (Branch)
+     * @param array|WP_Error $response Respuesta de la API o error
+     * @return array|WP_Error
+     */
+    public static function process_sucursales_response( $response ) {
+        Andreani_Utils::andreani_log( 'Procesando respuesta de sucursales', 'debug' );
+        Andreani_Utils::andreani_log( wp_json_encode( $response ), 'debug' );
+        if ( is_wp_error( $response ) ) {
+            Andreani_Utils::andreani_log( 'Error al obtener sucursales: ' . $response->get_error_message(), 'error' );
+            return new WP_Error( 'sucursales_error', 'Error al obtener las sucursales, por favor intente nuevamente.' );
+        }
+
+        if ( ! is_array( $response ) || ! isset( $response['response'] ) || ! isset( $response['response']['data'] ) ) {
+            return new WP_Error( 'sucursales_invalid_response', 'Respuesta de sucursales no válida.' );
+        }
+
+        $branches = isset( $response['response']['data'] ) ? $response['response']['data'] : array();
+        if ( empty( $branches ) ) {
+            return new WP_Error( 'sucursales_no_branches', 'No se encontraron sucursales.' );
+        }
+
+        if ( ! is_array( $branches ) ) {
+            return new WP_Error( 'invalid_response', 'Respuesta de API no es un array válido' );
+        }
+
+        $options = array();
+        foreach ( $branches as $sucursal ) {
+            $key = isset( $sucursal['Codigo'] ) ? $sucursal['Codigo'] : '';
+            if ( $key === '' ) {
+                continue;
+            }
+            $provincia = isset( $sucursal['Direccion']['Provincia'] ) ? $sucursal['Direccion']['Provincia'] : '';
+            $descripcion = isset( $sucursal['Descripcion'] ) ? $sucursal['Descripcion'] : '';
+            $calle = isset( $sucursal['Direccion']['Calle'] ) ? $sucursal['Direccion']['Calle'] : '';
+            $numero = isset( $sucursal['Direccion']['Numero'] ) ? $sucursal['Direccion']['Numero'] : '';
+
+            $value = sprintf( '%s - %s - %s %s', $provincia, $descripcion, $calle, $numero );
+            $options[ $key ] = trim( $value );
+        }
+
+        if ( empty( $options ) ) {
+            return new WP_Error( 'sucursales_no_branches', 'No se encontraron sucursales.' );
+        }
+
+        return $options;
+    }
+
+    /**
+     * Procesar respuesta de cotización
+     *
+     * @param array|WP_Error $response Respuesta de la API o error
+     * @return array|WP_Error
+     */
+    public static function process_cotizacion_response( $response ) {
+        if ( is_wp_error( $response ) ) {
+            Andreani_Utils::andreani_log( 'Error al obtener cotización: ' . $response->get_error_message(), 'error' );
+            return new WP_Error( 'cotizacion_error', 'Error al obtener la cotizacion, por favor intente nuevamente.' );
+        }
+
+        if ( !is_array( $response ) && !isset( $response['response'] ) && !isset( $response['response']['rates'] ) ) {
+            return new WP_Error( 'cotizacion_invalid_response', 'Respuesta de cotización no válida.' );
+        }
+        $rates = isset( $response['response']['rates'] ) ? $response['response']['rates'] : array();
+        if ( empty( $rates ) ) {
+            return new WP_Error( 'cotizacion_no_rates', 'No se encontraron tarifas para la cotización.' );
+        }
+
+        return $rates;
+    }
+}

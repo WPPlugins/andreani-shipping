@@ -1,0 +1,65 @@
+=== Andreani WooCommerce Shipping ===
+License: GPLv2 or later
+License URI: http://www.gnu.org/licenses/gpl-2.0.html
+Copyright: 2025 Andreani.com
+Requires at least: 5.0
+Tested up to: 6.8
+Stable tag: 1.1.0
+Contributors: integracionandreani
+Donate link: 
+Tags: woocommerce, shipping, andreani, envio, logistica
+
+Plugin oficial de Andreani para envíos en WooCommerce.
+
+== Description ==
+
+Este plugin integra el método de envío de Andreani directamente en tu tienda WooCommerce, permitiendo a tus clientes seleccionar Andreani como opción de entrega durante el proceso de compra.
+
+**Importante:** Este plugin está diseñado exclusivamente para zonas de envío en Argentina.
+
+**Funcionalidades incluidas:**
+
+* Agrega el método de envío "Andreani Envios" en WooCommerce
+* Cálculo de tarifas de envío en tiempo real
+* Selección de sucursales Andreani para envíos Puerta a Sucursal
+* Generación automática de órdenes de envío y etiquetas (solo para clientes corporativos)
+
+**Requisitos previos:**
+
+Antes de configurar el plugin, necesitarás generar tu Credential ID (hash de autenticación) según el tipo de cliente:
+
+* **Clientes PyME:** Genera tu credencial en https://pymes.andreani.com/integraciones/ (selecciona la opción WooCommerce)
+* **Clientes Corporativos:** Genera tu credencial en https://corporativo.andreani.com/woocommerce
+
+Una vez generada tu credencial, podrás configurar el método de envío "Andreani Envios" en las opciones de WooCommerce (WooCommerce > Ajustes > Envío > Zonas de envío).
+
+== Installation ==
+
+1. Instale el plugin de Andreani desde el repositorio de WordPress o suba el archivo ZIP manualmente.
+2. Active el plugin en la sección de Plugins de WordPress.
+3. Genera tu Credential ID según tu tipo de cliente (ver sección de Descripción).
+4. Vaya a WooCommerce > Ajustes > Envío > Zonas de envío.
+5. Agregue el método de envío "Andreani Envios" a la zona deseada.
+6. Configure el método de envío con tu Credential ID y las opciones necesarias.
+
+== External services ==
+
+Este plugin se conecta a las APIs de Andreani para obtener información de envíos, calcular tarifas y gestionar órdenes de envío.
+
+**Servicio:** APIs de Andreani
+**Propósito:** Cálculo de tarifas de envío, obtención de información de sucursales y generación de órdenes de envío
+**Datos enviados:** 
+- Información del producto (peso, dimensiones, valor)
+- Código postal de origen y destino
+- Credenciales de autenticación del cliente con Andreani
+- Datos de la orden de compra (cuando se genera un envío)
+- Información del destinatario (nombre, dirección, teléfono, email)
+
+**Cuándo se envían los datos:**
+- Durante el cálculo de tarifas de envío en el checkout
+- Al consultar sucursales disponibles para envíos a sucursal
+- Al generar una orden de envío después de una compra exitosa
+
+
+**Términos y condiciones:** https://www.andreani.com/terminos-y-condiciones
+**Política de privacidad:** https://www.andreani.com/politica-de-privacidad
