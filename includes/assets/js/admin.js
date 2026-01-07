@@ -6,45 +6,75 @@
   "use strict";
 
   const AndreaniAdmin = {
+    originalCredential: "",
+
     init() {
       this.bindEvents();
+      this.addTooltipSpacing();
+      this.initCredentialEdit();
+    },
+
+    addTooltipSpacing() {
+      $(".andreani-settings-card .woocommerce-help-tip").each(function () {
+        $(this).css("margin-right", "12px");
+      });
+    },
+
+    initCredentialEdit() {
+      const $credentialField = $('input[id*="hash_andreani"]');
+      if ($credentialField.length === 0) return;
+
+      this.originalCredential = $credentialField.val();
+
+      const $cancelBtn = $(
+        '<button type="button" class="andreani-cancel-edit">' +
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>' +
+          "Cancelar" +
+          "</button>"
+      );
+
+      $credentialField.after($cancelBtn);
+      $cancelBtn.hide();
     },
 
     bindEvents() {
-      $(document).on("change", 'select[id*="tipo_cliente"]', function () {
-        AndreaniAdmin.clearCredentialField();
-      });
-
       $(document).on("submit", "form", function (e) {
         return AndreaniAdmin.validateForm(e);
       });
+
+      $(document).on("input", 'input[id*="hash_andreani"]', function () {
+        const currentVal = $(this).val();
+        const hasChanged = currentVal !== AndreaniAdmin.originalCredential;
+
+        $(".andreani-cancel-edit").toggle(hasChanged);
+        $(".andreani-badge").toggleClass("andreani-badge--hidden", hasChanged);
+      });
+
+      $(document).on("click", ".andreani-cancel-edit", function (e) {
+        e.preventDefault();
+        AndreaniAdmin.cancelCredentialEdit();
+      });
     },
 
-    clearCredentialField() {
+    cancelCredentialEdit() {
       const $credentialField = $('input[id*="hash_andreani"]');
-
-      if ($credentialField.length > 0) {
-        $credentialField.val("");
-      }
+      $credentialField.val(this.originalCredential);
+      $(".andreani-cancel-edit").hide();
+      $(".andreani-badge").removeClass("andreani-badge--hidden");
+      $credentialField.blur();
     },
 
     validateForm(e) {
-      const $activoField = $('input[id*="activo"]');
-      if ($activoField.length === 0) {
-        return true;
-      }
-
-      const isAndreaniActive = $activoField.is(":checked");
-
-      if (!isAndreaniActive) {
+      const $cpOrigenField = $('input[id*="cp_origen"]');
+      // Solo validar si estamos en la página de configuración de Andreani
+      if ($cpOrigenField.length === 0) {
         return true;
       }
 
       let hasErrors = false;
       const errors = [];
 
-      const $cpOrigenField = $('input[id*="cp_origen"]');
-      if ($cpOrigenField.length > 0 && !$cpOrigenField.val().trim()) {
+      if (!$cpOrigenField.val().trim()) {
         hasErrors = true;
         errors.push('El campo "Código Postal Origen" es obligatorio.');
         this.highlightField($cpOrigenField);

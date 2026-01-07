@@ -16,6 +16,7 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
     private $api_endpoints = array();
     private $cp_origen;
     private $mostrar_sin_decimales;
+    private $envio_gratis;
     private $hash_andreani;
     private $info_cliente;
     private static $client_type = 'pyme';
@@ -35,6 +36,7 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
         $this->cp_origen = $settings['cp_origen'];
         $this->hash_andreani = $settings['hash_andreani'];
         $this->mostrar_sin_decimales = isset($settings['mostrar_sin_decimales']) ? $settings['mostrar_sin_decimales'] === 'yes' : false;
+        $this->envio_gratis = isset($settings['envio_gratis']) ? $settings['envio_gratis'] : false;
         $this->info_cliente = $this->get_client_info();
 
         if (empty($this->info_cliente) ) {
@@ -57,7 +59,7 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
         $response = Andreani_Api_Utils::decode_api_response($response);
 
         if (is_wp_error($response) || !isset($response['response'])) {
-            Andreani_Utils::andreani_log('Error al validar hash: Respuesta no válida', 'error');
+            Andreani_Utils::andreani_log('[AUTH] Credencial ID Pyme inválida o error de conexión', 'error');
             return false;
         }
 
@@ -106,7 +108,8 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
             return new WP_Error( 'andreani_data_mapping_error', sprintf( 'Error al mapear datos de orden %d para Andreani Pyme', $order_id ) );
         }
 
-        Andreani_Utils::andreani_log( "Enviando orden {$order_id} a Andreani Pyme con método {$shipping_method} - body: " . wp_json_encode( $andreani_data ), 'info' );
+        $cp_destino = isset($andreani_data['destination']['postal_code']) ? $andreani_data['destination']['postal_code'] : 'N/A';
+        Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Enviando a Andreani Pyme - CP destino: {$cp_destino}, Método: {$delivery_mode}", 'info' );
 
         $headers = array(
             'Content-Type' => 'application/json',
@@ -115,24 +118,24 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
 
         $response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['orden'], $andreani_data, $headers, 3 );
         if ( is_wp_error( $response ) ) {
-            Andreani_Utils::andreani_log( "Error al crear orden {$order_id} en Andreani Pyme: " . $response->get_error_message(), 'error' );
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Error al crear en Andreani Pyme: " . $response->get_error_message(), 'error' );
             return new WP_Error( 'andreani_order_creation_error', sprintf( 'Error al crear orden %d en Andreani Pyme: %s', $order_id, $response->get_error_message() ) );
         }
-        
+
         $decoded_response = Andreani_Api_Utils::decode_api_response($response);
         if ( is_wp_error( $decoded_response ) ) {
-            Andreani_Utils::andreani_log( "Error al decodificar respuesta JSON para orden {$order_id}: " . $decoded_response->get_error_message(), 'error' );
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Respuesta inválida de Andreani: " . $decoded_response->get_error_message(), 'error' );
             return $decoded_response;
         }
-        
+
         if ( isset( $decoded_response['response']['pedidoId'] ) ) {
             $pedido_id = $decoded_response['response']['pedidoId'];
             update_post_meta( $order_id, '_order_andreani_pedido_id', sanitize_text_field( $pedido_id ) );
             update_post_meta( $order_id, '_order_andreani_created', true );
             update_post_meta( $order_id, '_order_andreani_client_type', self::$client_type );
-            Andreani_Utils::andreani_log( "Orden {$order_id} creada en Andreani Pyme con pedidoId: {$pedido_id}", 'info' );
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Creada exitosamente en Andreani Pyme - Pedido ID: {$pedido_id}", 'info' );
         } else {
-            Andreani_Utils::andreani_log( "No se pudo extraer pedidoId para orden {$order_id}", 'error' );
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Respuesta sin pedidoId - Revisar respuesta de API", 'error' );
         }
 
         return $decoded_response;
@@ -161,7 +164,7 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
 
         $products = Andreani_Api_Utils::prepare_products_for_orden($order, $this->mostrar_sin_decimales);
         if (empty($products)) {
-            Andreani_Utils::andreani_log("No se encontraron productos válidos para envío en orden {$order_id}", 'error');
+            Andreani_Utils::andreani_log("[ORDEN #{$order_id}] Sin productos válidos para envío - verifique que los productos tengan peso y dimensiones", 'error');
             return null;
         }
 
@@ -169,7 +172,7 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
         if ($to_sucursal) {
             $code_branch = Andreani_Api_Utils::get_branch_code_for_order($order_id);
             if (empty($code_branch)) {
-                Andreani_Utils::andreani_log("Código de sucursal no encontrado para orden {$order_id}", 'error');
+                Andreani_Utils::andreani_log("[ORDEN #{$order_id}] Código de sucursal no encontrado - el cliente debe seleccionar una sucursal en el checkout", 'error');
                 return null;
             }
         }
@@ -207,7 +210,7 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
         );
         $url = add_query_arg( 'postalCode', $codigo_postal, $this->api_endpoints['sucursales'] );
 
-        $response = Andreani_Utils::make_request('GET', $url, null, $headers, null, null, 2);
+        $response = Andreani_Utils::make_request('GET', $url, null, $headers, 0, 15);
         $response = Andreani_Api_Utils::decode_api_response($response);
         return Andreani_Api_Utils::process_sucursales_response( $response );
     }
@@ -253,7 +256,7 @@ class Andreani_Pyme_Api implements Andreani_API_Interface {
         if ( is_wp_error( $result ) ) {
             $errors[] = $result->get_error_message();
         } else {
-            $rates = Andreani_Api_Utils::create_shipping_rate_from_response( $result, self::SHIPPING_METHOD_PREFIX );
+            $rates = Andreani_Api_Utils::create_shipping_rate_from_response( $result, self::SHIPPING_METHOD_PREFIX, $this->envio_gratis );
         }
 
         return array(

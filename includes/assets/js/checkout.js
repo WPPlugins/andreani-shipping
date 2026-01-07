@@ -1,43 +1,49 @@
-/**
- * Andreani Checkout Handler
- */
 (function ($) {
   "use strict";
 
   const AndreaniCheckout = {
     loadedPostcodes: {},
     isLoading: false,
+    debounceTimer: null,
+    lastPostcode: null,
+
+    debounce(func, wait) {
+      return (...args) => {
+        clearTimeout(this.debounceTimer);
+        this.debounceTimer = setTimeout(() => func.apply(this, args), wait);
+      };
+    },
 
     init() {
       this.bindEvents();
       this.setupPostcodeValidation();
-
-      // Verificar inmediatamente al cargar y también con delay para asegurar que el DOM esté listo
       this.checkSucursalesVisibility();
-      setTimeout(() => this.checkSucursalesVisibility(), 500);
-      setTimeout(() => this.checkSucursalesVisibility(), 1000);
+      this.observeShippingChanges();
+    },
+
+    observeShippingChanges() {
+      const shippingContainer = document.querySelector('.woocommerce-shipping-methods, #shipping_method');
+      if (shippingContainer && window.MutationObserver) {
+        const observer = new MutationObserver(this.debounce(() => {
+          this.checkSucursalesVisibility();
+          this.preloadSucursalesIfNeeded();
+        }, 150));
+        observer.observe(shippingContainer, { childList: true, subtree: true });
+      }
     },
 
     bindEvents() {
-      $(document).on("change", 'input[name="shipping_method[0]"]', () => {
-        setTimeout(() => this.checkSucursalesVisibility(), 200);
-      });
+      const debouncedCheck = this.debounce(() => {
+        this.checkSucursalesVisibility();
+        this.preloadSucursalesIfNeeded();
+      }, 200);
 
-      $(document).on(
-        "change blur",
-        "#billing_postcode, #shipping_postcode",
-        () => {
-          setTimeout(() => this.checkSucursalesVisibility(), 200);
-        }
-      );
-
-      $(document).on("change", "#ship-to-different-address-checkbox", () => {
-        setTimeout(() => this.checkSucursalesVisibility(), 300);
-      });
+      $(document).on("change", 'input[name="shipping_method[0]"]', debouncedCheck);
+      $(document).on("change blur", "#billing_postcode, #shipping_postcode", debouncedCheck);
+      $(document).on("change", "#ship-to-different-address-checkbox", debouncedCheck);
 
       $(document.body).on("updated_checkout", () => {
-        setTimeout(() => this.checkSucursalesVisibility(), 200);
-        setTimeout(() => this.checkSucursalesVisibility(), 500);
+        debouncedCheck();
         this.bindCheckoutValidation();
       });
 
@@ -54,9 +60,28 @@
       });
     },
 
+    preloadSucursalesIfNeeded() {
+      if (!this.needsSucursales()) return;
+
+      const postcode = this.getCurrentPostcode();
+      if (!postcode || postcode.length < 4) return;
+
+      const $select = $("#sucursales_andreani");
+      if ($select.length === 0) return;
+
+      const optionsCount = $select.find("option").length;
+      if (optionsCount <= 1) {
+        delete this.loadedPostcodes[postcode];
+      }
+
+      if (postcode === this.lastPostcode && this.loadedPostcodes[postcode]) return;
+
+      this.lastPostcode = postcode;
+      this.loadSucursales(postcode);
+    },
+
     needsSucursales() {
-      const checkedMethod =
-        $('input[name="shipping_method[0]"]:checked').val() || "";
+      const checkedMethod = $('input[name="shipping_method[0]"]:checked').val() || "";
       if (checkedMethod && checkedMethod.toLowerCase().includes("sucursal")) {
         return true;
       }
@@ -71,9 +96,7 @@
     },
 
     getCurrentPostcode() {
-      const shipToDifferent = $("#ship-to-different-address-checkbox").is(
-        ":checked"
-      );
+      const shipToDifferent = $("#ship-to-different-address-checkbox").is(":checked");
       if (shipToDifferent) {
         return $("#shipping_postcode").val() || "";
       }
@@ -103,9 +126,14 @@
         const currentCacheKey = Object.keys(this.loadedPostcodes)[0];
         if (currentCacheKey && currentCacheKey !== postcode) {
           this.loadedPostcodes = {};
+          this.showMessage("Seleccione una sucursal");
+        } else {
+          const optionsCount = $select.find("option").length;
+          const hasOnlyPlaceholder = optionsCount <= 1;
+          if (hasOnlyPlaceholder && !this.loadedPostcodes[postcode]) {
+            this.showMessage("Seleccione una sucursal");
+          }
         }
-
-        this.showMessage("Seleccione una sucursal");
       }
     },
 
@@ -134,9 +162,10 @@
     loadSucursales(postcode) {
       if (this.isLoading) return;
 
-      this.isLoading = true;
       const $select = $("#sucursales_andreani");
+      if ($select.length === 0) return;
 
+      this.isLoading = true;
       this.showMessage("Cargando sucursales...");
       $select.prop("disabled", true);
 
@@ -151,10 +180,7 @@
         success: (response) => {
           if (response.success && response.data.options) {
             $select.empty();
-
-            $select.append(
-              '<option value="0">Seleccione una sucursal</option>'
-            );
+            $select.append('<option value="0">Seleccione una sucursal</option>');
 
             $.each(response.data.options, (value, text) => {
               if (value !== "0") {
@@ -194,11 +220,9 @@
 
       if (!selectedValue || selectedValue === "0") {
         this.showError("Por favor seleccione una sucursal para el envío.");
-        
         $("html, body").animate({
           scrollTop: $("#sucursales_andreani").offset().top - 100
         }, 400);
-        
         return false;
       }
 
@@ -214,19 +238,14 @@
       $field.addClass("woocommerce-invalid");
 
       if ($field.find(".error-message").length === 0) {
-        $field
-          .find("td")
-          .append(
-            `<div class="error-message" style="color: #e2401c; font-size: 0.875em; margin-top: 5px;">${message}</div>`
-          );
+        $field.find("td").append(
+          `<div class="error-message" style="color: #e2401c; font-size: 0.875em; margin-top: 5px;">${message}</div>`
+        );
       }
 
-      $("html, body").animate(
-        {
-          scrollTop: $select.offset().top - 100,
-        },
-        300
-      );
+      $("html, body").animate({
+        scrollTop: $select.offset().top - 100,
+      }, 300);
 
       $select.focus();
     },
@@ -243,25 +262,18 @@
     setupPostcodeValidation() {
       $("#billing_postcode, #shipping_postcode").attr("maxlength", 4);
 
-      $(document).on(
-        "keypress",
-        "#billing_postcode, #shipping_postcode",
-        (e) => {
-          const allowedKeys = [8, 9, 27, 13, 46];
-          const isNumber = e.which >= 48 && e.which <= 57;
+      $(document).on("keypress", "#billing_postcode, #shipping_postcode", (e) => {
+        const allowedKeys = [8, 9, 27, 13, 46];
+        const isNumber = e.which >= 48 && e.which <= 57;
 
-          if (
-            allowedKeys.includes(e.which) ||
-            (e.ctrlKey && [65, 67, 86, 88].includes(e.which))
-          ) {
-            return;
-          }
-
-          if (!isNumber) {
-            e.preventDefault();
-          }
+        if (allowedKeys.includes(e.which) || (e.ctrlKey && [65, 67, 86, 88].includes(e.which))) {
+          return;
         }
-      );
+
+        if (!isNumber) {
+          e.preventDefault();
+        }
+      });
     },
   };
 

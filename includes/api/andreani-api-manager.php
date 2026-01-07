@@ -17,7 +17,7 @@ class Andreani_Api_Manager {
     private static $settings_cache = null;
 
     const CACHE_TTL_SUCURSALES = 2 * HOUR_IN_SECONDS;
-    const CACHE_TTL_COTIZACION = 5 * MINUTE_IN_SECONDS;
+    const CACHE_TTL_COTIZACION = 15 * MINUTE_IN_SECONDS;
     const CACHE_TTL_SETTINGS = HOUR_IN_SECONDS;
 
     /**
@@ -49,14 +49,16 @@ class Andreani_Api_Manager {
         $settings = self::get_andreani_settings();
 
         if ( empty( $settings ) ) {
-            Andreani_Utils::andreani_log( 'No se puede inicializar API: no hay configuración activa', 'warning' );
+            Andreani_Utils::andreani_log( '[CONFIG] No hay configuración activa de Andreani - verifique que el método de envío esté configurado y activado', 'warning' );
             return;
         }
 
         try {
             self::$api_instance = self::create_api_instance($settings);
+            $tipo = isset( $settings['tipo_cliente'] ) ? $settings['tipo_cliente'] : 'corporativo';
+            Andreani_Utils::andreani_log( "[CONFIG] API inicializada correctamente - Tipo cliente: {$tipo}", 'info' );
         } catch ( Exception $e ) {
-            Andreani_Utils::andreani_log( 'Error al inicializar API: ' . $e->getMessage(), 'error' );
+            Andreani_Utils::andreani_log( '[CONFIG] Error al inicializar API: ' . $e->getMessage(), 'error' );
             self::$api_instance = null;
         }
     }
@@ -73,7 +75,6 @@ class Andreani_Api_Manager {
 
         $cached_settings = get_transient( 'andreani_active_settings' );
         if ( $cached_settings !== false && is_array( $cached_settings ) ) {
-            Andreani_Utils::andreani_log( 'Configuración activa de Andreani encontrada en caché', 'debug' );
             self::$settings_cache = $cached_settings;
             return $cached_settings;
         }
@@ -115,27 +116,24 @@ class Andreani_Api_Manager {
         }
 
         if ( empty( $results ) ) {
-            Andreani_Utils::andreani_log( 'No se encontraron configuraciones de Andreani en la base de datos', 'warning' );
             return array();
         }
 
         foreach ( $results as $row ) {
             $settings = maybe_unserialize( $row['option_value'] );
-            
+
             if ( ! is_array( $settings ) ) {
                 continue;
             }
 
-            if ( isset( $settings['activo'] ) && $settings['activo'] === 'yes' ) {
+            // Buscar la primera configuración que tenga credenciales válidas
+            if ( ! empty( $settings['hash_andreani'] ) && ! empty( $settings['cp_origen'] ) ) {
                 if ( preg_match( '/woocommerce_' . preg_quote( ANDREANI_SHIPPING_METHOD_ID, '/' ) . '_(\d+)_settings/', $row['option_name'], $matches ) ) {
-                    $instance_id = $matches[1];
-                    Andreani_Utils::andreani_log( 'Configuración encontrada para el método de envío Andreani: ' . $instance_id, 'debug' );
                     return $settings;
                 }
             }
         }
 
-        Andreani_Utils::andreani_log( 'No se encontró configuración activa de Andreani', 'warning' );
         return array();
     }
 
@@ -147,10 +145,17 @@ class Andreani_Api_Manager {
      * @return Andreani_API_Interface|null
      */
     private static function create_api_instance($settings) {
-        $tipo_cliente = isset($settings['tipo_cliente']) ? $settings['tipo_cliente'] : 'corporativo';
-
         if (empty($settings['hash_andreani'])) {
-            Andreani_Utils::andreani_log("No se puede crear API {$tipo_cliente}: falta hash_andreani", 'error');
+            Andreani_Utils::andreani_log("[CONFIG] Credencial ID no configurada - configure el método de envío Andreani", 'error');
+            return null;
+        }
+
+        $tipo_cliente = isset($settings['tipo_cliente']) && ! empty($settings['tipo_cliente'])
+            ? $settings['tipo_cliente']
+            : Andreani_Utils::detect_client_type_from_hash($settings['hash_andreani']);
+
+        if (empty($tipo_cliente)) {
+            Andreani_Utils::andreani_log("[CONFIG] No se pudo detectar el tipo de cliente desde la credencial", 'error');
             return null;
         }
 
@@ -158,6 +163,7 @@ class Andreani_Api_Manager {
             'hash_andreani' => $settings['hash_andreani'],
             'cp_origen' => isset($settings['cp_origen']) ? $settings['cp_origen'] : '',
             'mostrar_sin_decimales' => isset($settings['mostrar_sin_decimales']) ? $settings['mostrar_sin_decimales'] === 'yes' : false,
+            'envio_gratis' => isset($settings['envio_gratis']) ? $settings['envio_gratis'] === 'yes' : false,
         );
 
         try {
@@ -171,14 +177,13 @@ class Andreani_Api_Manager {
             return $api;
 
         } catch (Exception $e) {
-            Andreani_Utils::andreani_log("Error al inicializar API {$tipo_cliente}: " . $e->getMessage(), 'error');
+            Andreani_Utils::andreani_log("[CONFIG] Error al inicializar API ({$tipo_cliente}): " . $e->getMessage(), 'error');
             return null;
         }
     }
 
     /**
      * Método estático para delegar llamadas a la instancia de la API configurada
-     * Mejorado: cache inteligente para múltiples métodos
      *
      * @param string $method
      * @param array $args
@@ -230,7 +235,6 @@ class Andreani_Api_Manager {
         if ($cache_key) {
             $cached_result = get_transient($cache_key);
             if ($cached_result !== false) {
-                Andreani_Utils::andreani_log( "Resultado de {$method} obtenido de caché", 'debug' );
                 return $cached_result;
             }
         }
@@ -277,13 +281,20 @@ class Andreani_Api_Manager {
 
     /**
      * Validar hash (para configuración admin)
-     * Mejorado: usa el factory method consolidado
      *
      * @param string $hash
-     * @param string $tipo_cliente
+     * @param string $tipo_cliente (opcional, se detecta automáticamente desde el hash)
      * @return bool
      */
-    public static function validate_hash( $hash, $tipo_cliente ) {
+    public static function validate_hash( $hash, $tipo_cliente = null ) {
+        if ( empty( $tipo_cliente ) ) {
+            $tipo_cliente = Andreani_Utils::detect_client_type_from_hash( $hash );
+        }
+
+        if ( empty( $tipo_cliente ) ) {
+            return false;
+        }
+
         $temp_settings = array(
             'tipo_cliente' => $tipo_cliente,
             'hash_andreani' => $hash,

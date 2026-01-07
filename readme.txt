@@ -4,7 +4,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 Contributors: integracionandreani
 Donate link: 
 Tags: woocommerce, shipping, andreani, envio, logistica
@@ -63,3 +63,14 @@ Este plugin se conecta a las APIs de Andreani para obtener información de enví
 
 **Términos y condiciones:** https://www.andreani.com/terminos-y-condiciones
 **Política de privacidad:** https://www.andreani.com/politica-de-privacidad
+
+== Changelog ==
+
+= 1.2.0 =
+* Detección automática del tipo de cliente (Pyme/Corporativo) al validar credenciales
+* Nueva opción para configurar envíos gratuitos a partir de un monto mínimo
+* Modo debug: registro de logs en WooCommerce > Estado > Logs para diagnóstico
+* Mejoras en la interfaz de configuración del plugin
+
+= 1.1.0 =
+* Versión inicial publicada en el repositorio de WordPress

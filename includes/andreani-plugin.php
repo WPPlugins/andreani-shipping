@@ -188,7 +188,7 @@ class Andreani_Plugin {
      */
     public function admin_enqueue_scripts() {
         wp_enqueue_script( 'jquery-ui-sortable' );
-        
+
         $screen = get_current_screen();
         if ( $screen && in_array( $screen->id, array( 'woocommerce_page_wc-settings' ) ) ) {
             wp_enqueue_script(
@@ -197,6 +197,12 @@ class Andreani_Plugin {
                 array( 'jquery' ),
                 ANDREANI_PLUGIN_VERSION,
                 true
+            );
+            wp_enqueue_style(
+                'andreani-admin',
+                ANDREANI_PLUGIN_URL . 'includes/assets/css/admin.css',
+                array(),
+                ANDREANI_PLUGIN_VERSION
             );
         }
     }

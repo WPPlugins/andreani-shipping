@@ -14,56 +14,59 @@ class Andreani_Utils {
      * @param string $method   Método HTTP (GET, POST, PUT, DELETE)
      * @param string $endpoint URL del endpoint
      * @param array  $body     Datos del cuerpo (opcional)
-    * @param array  $headers  Headers HTTP (opcional)
-    * @param int    $retries  Número de reintentos en caso de error (opcional, por defecto 0)
-    * @return array|WP_Error
-    */
-    public static function make_request( $method, $endpoint, $body = array(), $headers = array('Content-Type' => 'application/json'), $retries = 0 ) {
+     * @param array  $headers  Headers HTTP (opcional)
+     * @param int    $retries  Número de reintentos en caso de error (opcional, por defecto 0)
+     * @param int    $timeout  Timeout en segundos (opcional, por defecto 15)
+     * @return array|WP_Error
+     */
+    public static function make_request( $method, $endpoint, $body = array(), $headers = array('Content-Type' => 'application/json'), $retries = 0, $timeout = null ) {
+        if ( null === $timeout || $timeout <= 0 ) {
+            $timeout = 15;
+        }
+
         $args = array(
             'method'  => $method,
             'headers' => $headers,
-            'timeout' => 30,
+            'timeout' => $timeout,
         );
 
         if ( ! empty( $body ) && 'GET' !== $method ) {
             $args['body'] = wp_json_encode( $body );
         }
 
-        //TODO: debug petición
-        // $curl = "curl -X {$method} '{$endpoint}'";
-        // foreach ( $headers as $key => $value ) {
-        //     $curl .= " -H '{$key}: {$value}'";
-        // }
-        // if ( ! empty( $body ) && 'GET' !== $method ) {
-        //     $pretty_body = json_encode( $body, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
-        //     $pretty_body = str_replace("'", "\\'", $pretty_body);
-        //     $curl .= " -d '\n" . $pretty_body . "\n'";
-        // }
-        // self::andreani_log( $curl, 'debug' );
+        $endpoint_path = wp_parse_url( $endpoint, PHP_URL_PATH );
+        $endpoint_path = $endpoint_path ? basename( $endpoint_path ) : 'unknown';
 
         $attempt = 0;
+        $start_time = microtime( true );
+
         while ( $attempt <= $retries ) {
             $response = wp_remote_request( $endpoint, $args );
+            $elapsed_ms = round( ( microtime( true ) - $start_time ) * 1000 );
 
-            // Error de conexión o WP_Error
             if ( is_wp_error( $response ) ) {
-                $msg = 'Error en petición HTTP: ' . $response->get_error_message();
-                self::andreani_log( $msg, 'error' );
+                $error_code = $response->get_error_code();
+                $error_msg = $response->get_error_message();
+                self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - Error de conexión: [{$error_code}] {$error_msg} (intento " . ( $attempt + 1 ) . ", {$elapsed_ms}ms)", 'error' );
                 if ( ++$attempt > $retries ) return $response;
                 self::sleep_retry($attempt);
+                $start_time = microtime( true );
                 continue;
             }
 
             $response_code = wp_remote_retrieve_response_code( $response );
             if ( $response_code < 200 || $response_code >= 300 ) {
-                $msg = sprintf( 'Error HTTP %d en petición a %s', $response_code, $endpoint );
-                self::andreani_log( $msg, 'error' );
-                if ( ++$attempt > $retries ) return new WP_Error( 'http_error', $msg );
+                $response_body = wp_remote_retrieve_body( $response );
+                $error_detail = self::extract_api_error_message( $response_body );
+                self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - Error {$response_code}: {$error_detail} (intento " . ( $attempt + 1 ) . ", {$elapsed_ms}ms)", 'error' );
+                if ( ++$attempt > $retries ) return new WP_Error( 'http_error', "Error HTTP {$response_code}: {$error_detail}" );
                 self::sleep_retry($attempt);
+                $start_time = microtime( true );
                 continue;
             }
 
             $response_body = wp_remote_retrieve_body( $response );
+            self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - OK {$response_code} ({$elapsed_ms}ms)", 'debug' );
 
             return $response_body;
         }
@@ -72,31 +75,152 @@ class Andreani_Utils {
 
     /**
      * Helper para sleep exponencial en reintentos
+     * Solo aplica en contexto admin/backend para no bloquear el frontend
      */
     private static function sleep_retry($attempt) {
+        if ( ! is_admin() && ! ( defined( 'DOING_CRON' ) && DOING_CRON ) ) {
+            return;
+        }
+
         if ( $attempt > 1 ) {
-            $sleep = 3 * pow(2, $attempt - 2);
+            $sleep = min( 3 * pow(2, $attempt - 2), 10 );
             sleep($sleep);
         }
     }
 
     /**
-     * Función para logging
+     * Extrae el mensaje de error de una respuesta de API
+     *
+     * @param string $response_body Cuerpo de la respuesta
+     * @return string Mensaje de error legible
+     */
+    private static function extract_api_error_message( $response_body ) {
+        if ( empty( $response_body ) ) {
+            return 'Sin respuesta del servidor';
+        }
+
+        $decoded = json_decode( $response_body, true );
+        if ( json_last_error() !== JSON_ERROR_NONE ) {
+            return substr( $response_body, 0, 200 );
+        }
+
+        if ( isset( $decoded['message'] ) ) {
+            return $decoded['message'];
+        }
+        if ( isset( $decoded['error']['message'] ) ) {
+            return $decoded['error']['message'];
+        }
+        if ( isset( $decoded['response']['message'] ) ) {
+            return $decoded['response']['message'];
+        }
+        if ( isset( $decoded['errors'] ) && is_array( $decoded['errors'] ) ) {
+            return implode( ', ', array_map( function( $e ) {
+                return is_array( $e ) && isset( $e['message'] ) ? $e['message'] : (string) $e;
+            }, $decoded['errors'] ) );
+        }
+
+        return 'Error desconocido';
+    }
+
+    /**
+     * Cache para el estado del modo debug
+     *
+     * @var bool|null
+     */
+    private static $debug_mode_cache = null;
+
+    /**
+     * Verificar si el modo debug está habilitado
+     *
+     * @return bool
+     */
+    private static function is_debug_mode_enabled() {
+        if ( self::$debug_mode_cache !== null ) {
+            return self::$debug_mode_cache;
+        }
+
+        if ( ! function_exists( 'WC' ) ) {
+            self::$debug_mode_cache = false;
+            return false;
+        }
+
+        $cached_settings = get_transient( 'andreani_active_settings' );
+        if ( $cached_settings !== false && is_array( $cached_settings ) ) {
+            if ( ! isset( $cached_settings['modo_debug'] ) ) {
+                self::$debug_mode_cache = false;
+                return false;
+            }
+            self::$debug_mode_cache = ( $cached_settings['modo_debug'] === 'yes' );
+            return self::$debug_mode_cache;
+        }
+
+        global $wpdb;
+        $option_pattern = $wpdb->esc_like( 'woocommerce_andreani_shipping_' ) . '%' . $wpdb->esc_like( '_settings' );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1",
+                $option_pattern
+            ),
+            ARRAY_A
+        );
+
+        if ( ! empty( $results ) ) {
+            $settings = maybe_unserialize( $results[0]['option_value'] );
+            if ( is_array( $settings ) ) {
+                if ( ! isset( $settings['modo_debug'] ) ) {
+                    self::$debug_mode_cache = false;
+                    return false;
+                }
+                self::$debug_mode_cache = ( $settings['modo_debug'] === 'yes' );
+                return self::$debug_mode_cache;
+            }
+        }
+
+        self::$debug_mode_cache = false;
+        return false;
+    }
+
+    /**
+     * Limpiar cache del modo debug (llamar cuando se actualiza la configuración)
+     */
+    public static function clear_debug_mode_cache() {
+        self::$debug_mode_cache = null;
+    }
+
+    /**
+     * Función para logging usando WooCommerce Logger
      *
      * @param string $message Mensaje a loggear
      * @param string $type Nivel del log (info, error, debug, warning)
      */
     public static function andreani_log( $message, $type = 'debug' ) {
-        if( ! defined( 'WP_DEBUG' ) || ! WP_DEBUG ) {
+        if ( ! self::is_debug_mode_enabled() ) {
             return;
         }
 
-        $timestamp = current_time( 'Y-m-d H:i:s' );
-        $log_message = "[$timestamp][Andreani][$type] $message";
-        
-        if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
-            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-            error_log( $log_message );
+        if ( ! function_exists( 'wc_get_logger' ) ) {
+            return;
+        }
+
+        $logger = wc_get_logger();
+        $context = array( 'source' => 'andreani-shipping' );
+
+        switch ( $type ) {
+            case 'error':
+                $logger->error( $message, $context );
+                break;
+            case 'warning':
+                $logger->warning( $message, $context );
+                break;
+            case 'info':
+                $logger->info( $message, $context );
+                break;
+            case 'debug':
+            default:
+                $logger->debug( $message, $context );
+                break;
         }
     }
 
@@ -141,76 +265,61 @@ class Andreani_Utils {
     }
 
     /**
-     * Obtener datos de sesión de forma segura
+     * Obtener datos de sesión usando WooCommerce session (más eficiente)
      *
      * @param string $key Clave de sesión a obtener
      * @param mixed  $default Valor por defecto si no existe
      * @return mixed Valor de sesión o default
      */
     public static function get_session_data( $key, $default = null ) {
-        if ( ! session_id() ) {
-            session_start();
+        $key = sanitize_key( 'andreani_' . $key );
+
+        if ( function_exists( 'WC' ) && WC()->session ) {
+            $session_value = WC()->session->get( $key, $default );
+        } else {
+            if ( ! session_id() && ! headers_sent() ) {
+                session_start();
+            }
+            $session_value = isset( $_SESSION[$key] ) ? $_SESSION[$key] : $default;
         }
 
-        $key = sanitize_key( $key );
-        
-        if ( ! isset( $_SESSION[$key] ) ) {
+        if ( is_null( $session_value ) ) {
             return $default;
         }
 
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitizado inmediatamente según tipo de dato
-        $session_value = $_SESSION[$key];
-        
         if ( is_string( $session_value ) ) {
             return sanitize_text_field( $session_value );
         }
-        
+
         if ( is_array( $session_value ) ) {
             return array_map( 'sanitize_text_field', $session_value );
         }
-        
+
         if ( is_numeric( $session_value ) ) {
             return absint( $session_value );
         }
-        
+
         if ( is_bool( $session_value ) ) {
             return (bool) $session_value;
         }
-        
-        self::andreani_log( 
-            sprintf( 
-                'Tipo de dato inesperado en sesión para key "%s": %s. Retornando valor por defecto.',
-                $key,
-                gettype( $session_value )
-            ),
-            'warning'
-        );
-        
+
         return $default;
     }
 
     /**
-     * Establecer datos en sesión
+     * Establecer datos en sesión usando WooCommerce session
      *
      * @param string $key Clave de sesión
      * @param mixed  $value Valor a guardar
      * @return bool True si se guardó correctamente
      */
     public static function set_session_data( $key, $value ) {
-        if ( ! session_id() ) {
-            session_start();
-        }
+        $key = sanitize_key( 'andreani_' . $key );
 
-        $key = sanitize_key( $key );
-        
         if ( is_object( $value ) ) {
-            self::andreani_log( 
-                sprintf( 'Intento de guardar objeto en sesión para clave "%s" - no permitido', $key ),
-                'error'
-            );
             return false;
         }
-        
+
         if ( is_string( $value ) ) {
             $value = sanitize_text_field( $value );
         } elseif ( is_array( $value ) ) {
@@ -218,14 +327,18 @@ class Andreani_Utils {
         } elseif ( is_numeric( $value ) ) {
             $value = absint( $value );
         } elseif ( ! is_bool( $value ) && ! is_null( $value ) ) {
-            self::andreani_log( 
-                sprintf( 'Tipo de dato no soportado para sesión: %s', gettype( $value ) ),
-                'warning'
-            );
             return false;
         }
-        
-        $_SESSION[$key] = $value;
+
+        if ( function_exists( 'WC' ) && WC()->session ) {
+            WC()->session->set( $key, $value );
+        } else {
+            if ( ! session_id() && ! headers_sent() ) {
+                session_start();
+            }
+            $_SESSION[$key] = $value;
+        }
+
         return true;
     }
 
@@ -236,16 +349,21 @@ class Andreani_Utils {
      * @return bool True si se eliminó
      */
     public static function unset_session_data( $key ) {
-        if ( ! session_id() ) {
+        $key = sanitize_key( 'andreani_' . $key );
+
+        if ( function_exists( 'WC' ) && WC()->session ) {
+            WC()->session->set( $key, null );
+            return true;
+        }
+
+        if ( ! session_id() && ! headers_sent() ) {
             session_start();
         }
 
-        $key = sanitize_key( $key );
-
-        if ( ! array_key_exists( $key, $_SESSION ) ) {
+        if ( ! isset( $_SESSION[$key] ) ) {
             return false;
         }
-        
+
         unset( $_SESSION[$key] );
         return true;
     }
@@ -288,7 +406,44 @@ class Andreani_Utils {
             <p><?php echo esc_html( $message ); ?></p>
         </div>
         <?php
-        self::andreani_log( "Mensaje admin mostrado [{$type}]: {$message}", 'debug' );
+    }
+
+    /**
+     * Detecta el tipo de cliente desde la credencial ID (hash)
+     * La credencial decodificada tiene formato: TipoCliente|hash_real
+     * Ejemplo: Pyme|08h5R0YKMu1ImFf8GbNJJgGfW2uxAanKjuqGpHbR9ng=
+     *
+     * @param string $hash Credencial ID en base64
+     * @return string|null 'pyme', 'corporativo' o null si no se puede detectar
+     */
+    public static function detect_client_type_from_hash( $hash ) {
+        if ( empty( $hash ) ) {
+            return null;
+        }
+
+        // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Necesario para decodificar credencial de Andreani
+        $decoded = base64_decode( $hash, true );
+        if ( false === $decoded ) {
+            return null;
+        }
+
+        $pipe_pos = strpos( $decoded, '|' );
+        if ( false === $pipe_pos ) {
+            return null;
+        }
+
+        $type_raw = substr( $decoded, 0, $pipe_pos );
+        $type_lower = strtolower( trim( $type_raw ) );
+
+        if ( 'pyme' === $type_lower ) {
+            return 'pyme';
+        }
+
+        if ( 'corpo' === $type_lower || 'corporativo' === $type_lower ) {
+            return 'corporativo';
+        }
+
+        return null;
     }
 
     /**

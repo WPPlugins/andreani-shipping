@@ -151,17 +151,21 @@ class Andreani_Order {
 
         $already_retried = get_post_meta( $order_id, '_andreani_retry', true );
         if ( $already_retried ) {
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintento bloqueado - ya se reintentó previamente", 'warning' );
             wp_send_json_error( array( 'message' => __( 'Ya se ha reintentado el alta de envío para esta orden.', 'andreani-shipping' ), 'type' => 'warning' ), 403 );
         }
 
+        Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintentando alta de envío desde admin", 'info' );
         $response = Andreani_Api_Manager::create_orden( $order_id );
 
         update_post_meta( $order_id, '_andreani_retry', true );
 
         if ( is_wp_error( $response ) ) {
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintento fallido: " . $response->get_error_message(), 'error' );
             wp_send_json_error( array( 'message' => __( 'Hubo un error al reintentar el alta de envío.', 'andreani-shipping' ), 'type' => 'error' ) );
         }
 
+        Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintento exitoso", 'info' );
         wp_send_json_success( array( 'message' => __( 'Alta de envío reintentada correctamente.', 'andreani-shipping' ), 'type' => 'success' ) );
     }
 
@@ -180,14 +184,17 @@ class Andreani_Order {
             wp_send_json_error( array( 'message' => __( 'ID de orden inválido.', 'andreani-shipping' ) ), 400 );
         }
 
+        Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Solicitando etiqueta de envío", 'debug' );
         $response = Andreani_Api_Manager::get_etiqueta( $order_id );
 
         if ( is_wp_error( $response ) ) {
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Error al obtener etiqueta: " . $response->get_error_message(), 'error' );
             /* translators: %1$d: order ID, %2$s: error message */
             wp_send_json_error( array( 'message' => sprintf( __( 'Error al obtener etiqueta para orden %1$d: %2$s', 'andreani-shipping' ), $order_id, $response->get_error_message() ) ), 500 );
         }
 
         if ( ! isset( $response['response']['pdf'] ) ) {
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Respuesta de etiqueta sin PDF", 'error' );
             wp_send_json_error( array( 'message' => __( 'No se pudo obtener el PDF de la etiqueta.', 'andreani-shipping' ) ), 500 );
         }
 
@@ -200,6 +207,7 @@ class Andreani_Order {
         }
         $filename = sprintf( 'etiqueta-%d-%s.pdf', $order_id, $tracking_sanitized );
 
+        Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Etiqueta generada - Tracking: {$tracking_number}", 'info' );
         wp_send_json_success( array( 'pdf' => $pdf_base64, 'filename' => $filename ) );
     }
 

@@ -16,34 +16,33 @@ class Andreani_Api_Utils {
      */
     public static function validate_package( $package ) {
         if ( ! isset( $package['contents'] ) || empty( $package['contents'] ) ) {
-            $error_message = 'El paquete no contiene productos';
-            Andreani_Utils::andreani_log( $error_message, 'error' );
+            Andreani_Utils::andreani_log( '[COTIZACION] Paquete vacío - no hay productos en el carrito', 'warning' );
             return false;
         }
 
         $has_shipping_products = false;
-        
+
         foreach ( $package['contents'] as $item_id => $values ) {
             if ( ! $values['data']->needs_shipping() ) {
                 continue;
             }
 
             $has_shipping_products = true;
-            
-            $peso = $values['data']->get_weight();
+            $product = $values['data'];
+            $peso = $product->get_weight();
+
             if ( ! $peso ) {
-                $error_message = 'El peso del producto es obligatorio para el cálculo de envío';
-                Andreani_Utils::andreani_log( $error_message, 'error' );
+                $product_name = $product->get_name();
+                $product_id = $product->get_id();
+                Andreani_Utils::andreani_log( "[COTIZACION] Producto sin peso: \"{$product_name}\" (ID: {$product_id}) - configure el peso en WooCommerce > Productos", 'error' );
                 return false;
             }
         }
 
         if ( ! $has_shipping_products ) {
-            $error_message = 'No hay productos que requieran envío en el paquete';
-            Andreani_Utils::andreani_log( $error_message, 'error' );
             return false;
         }
-        
+
         return true;
     }
 
@@ -72,20 +71,23 @@ class Andreani_Api_Utils {
     /**
      * Crea las tarifas de envío a partir de la respuesta de la API
      *
-     * @param array $response Respuesta de la API
+     * @param array $rates Tarifas de la API
+     * @param string $prefix Prefijo del método de envío
+     * @param bool $envio_gratis Si el envío es gratis para el cliente
      * @return array Tarifas de envío formateadas
      */
-    public static function create_shipping_rate_from_response($rates, $prefix) {
+    public static function create_shipping_rate_from_response($rates, $prefix, $envio_gratis = false) {
         $shipping_rates = array();
-        $codes_used = array(); // Evita duplicados (sucursal)
+        $codes_used = array();
 
         foreach ($rates as $rate) {
             $code = $rate['code'];
             if (!in_array($code, $codes_used)) {
+                $cost = $envio_gratis ? 0 : $rate['total'];
                 $shipping_rates[] = array(
                     'id' => $prefix . "$code",
                     'label' => "Andreani (" . sprintf("%s", $rate['code']) . ")",
-                    'cost' => $rate['total'],
+                    'cost' => $cost,
                     'calc_tax' => 'per_item',
                     'sort' => 0
                 );
@@ -150,9 +152,8 @@ class Andreani_Api_Utils {
 
         $decoded_response = json_decode($response, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
-            $error_message = 'Respuesta de API no es JSON válido: ' . json_last_error_msg();
-            Andreani_Utils::andreani_log($error_message, 'error');
-            return new WP_Error('invalid_json', $error_message);
+            Andreani_Utils::andreani_log('[API] Respuesta no es JSON válido: ' . json_last_error_msg() . ' - Respuesta: ' . substr($response, 0, 200), 'error');
+            return new WP_Error('invalid_json', 'Respuesta de API no válida');
         }
 
         return $decoded_response;
@@ -190,7 +191,11 @@ class Andreani_Api_Utils {
         $destination_city = $use_shipping ? $order->get_shipping_city() : $order->get_billing_city();
 
         if (empty($destination_address) || empty($destination_postcode) || empty($destination_city)) {
-            Andreani_Utils::andreani_log("Datos de dirección incompletos para orden {$order_id}", 'error');
+            $missing = array();
+            if (empty($destination_address)) $missing[] = 'dirección';
+            if (empty($destination_postcode)) $missing[] = 'código postal';
+            if (empty($destination_city)) $missing[] = 'ciudad';
+            Andreani_Utils::andreani_log("[ORDEN #{$order_id}] Datos de destino incompletos - Faltan: " . implode(', ', $missing), 'error');
             return null;
         }
 
@@ -267,7 +272,7 @@ class Andreani_Api_Utils {
             $price = $mostrar_sin_decimales ? round($product->get_price()) : $product->get_price();
 
             if (!$product->get_weight()) {
-                Andreani_Utils::andreani_log("Producto {$product->get_name()} (id: {$product->get_id()}) no tiene peso definido", 'warning');
+                Andreani_Utils::andreani_log("[ORDEN] Producto sin peso: \"{$product->get_name()}\" (ID: {$product->get_id()}) - usando peso por defecto", 'warning');
             }
 
             $products[] = array(
@@ -295,14 +300,12 @@ class Andreani_Api_Utils {
         $order = wc_get_order($order_id);
 
         if (!$order) {
-            Andreani_Utils::andreani_log("Orden no encontrada: {$order_id}", 'error');
+            Andreani_Utils::andreani_log("[ORDEN #{$order_id}] No encontrada en WooCommerce", 'error');
             return false;
         }
 
         $chosen_shipping = get_post_meta($order_id, '_chosen_shipping', true);
         if (strpos($chosen_shipping, $shipping_prefix) === false) {
-            $log_message = "Orden {$order_id} no usa envío Andreani" . ($client_type ? " {$client_type}" : '');
-            Andreani_Utils::andreani_log($log_message, 'debug');
             return false;
         }
 
@@ -315,23 +318,25 @@ class Andreani_Api_Utils {
      * @return array|WP_Error
      */
     public static function process_sucursales_response( $response ) {
-        Andreani_Utils::andreani_log( 'Procesando respuesta de sucursales', 'debug' );
-        Andreani_Utils::andreani_log( wp_json_encode( $response ), 'debug' );
         if ( is_wp_error( $response ) ) {
-            Andreani_Utils::andreani_log( 'Error al obtener sucursales: ' . $response->get_error_message(), 'error' );
+            Andreani_Utils::andreani_log( '[SUCURSALES] Error al obtener listado: ' . $response->get_error_message(), 'error' );
             return new WP_Error( 'sucursales_error', 'Error al obtener las sucursales, por favor intente nuevamente.' );
         }
 
         if ( ! is_array( $response ) || ! isset( $response['response'] ) || ! isset( $response['response']['data'] ) ) {
+            $debug_info = is_array( $response ) ? array_keys( $response ) : gettype( $response );
+            Andreani_Utils::andreani_log( '[SUCURSALES] Respuesta con formato inesperado - Estructura: ' . wp_json_encode( $debug_info ), 'error' );
             return new WP_Error( 'sucursales_invalid_response', 'Respuesta de sucursales no válida.' );
         }
 
-        $branches = isset( $response['response']['data'] ) ? $response['response']['data'] : array();
+        $branches = $response['response']['data'];
         if ( empty( $branches ) ) {
+            Andreani_Utils::andreani_log( '[SUCURSALES] La API retornó lista de sucursales vacía', 'warning' );
             return new WP_Error( 'sucursales_no_branches', 'No se encontraron sucursales.' );
         }
 
         if ( ! is_array( $branches ) ) {
+            Andreani_Utils::andreani_log( '[SUCURSALES] Formato de datos inválido - Tipo: ' . gettype( $branches ), 'error' );
             return new WP_Error( 'invalid_response', 'Respuesta de API no es un array válido' );
         }
 
@@ -351,9 +356,11 @@ class Andreani_Api_Utils {
         }
 
         if ( empty( $options ) ) {
+            Andreani_Utils::andreani_log( '[SUCURSALES] No se encontraron sucursales disponibles para el código postal', 'warning' );
             return new WP_Error( 'sucursales_no_branches', 'No se encontraron sucursales.' );
         }
 
+        Andreani_Utils::andreani_log( '[SUCURSALES] ' . count( $options ) . ' sucursales encontradas', 'debug' );
         return $options;
     }
 
@@ -365,17 +372,23 @@ class Andreani_Api_Utils {
      */
     public static function process_cotizacion_response( $response ) {
         if ( is_wp_error( $response ) ) {
-            Andreani_Utils::andreani_log( 'Error al obtener cotización: ' . $response->get_error_message(), 'error' );
+            Andreani_Utils::andreani_log( '[COTIZACION] Error al obtener tarifas: ' . $response->get_error_message(), 'error' );
             return new WP_Error( 'cotizacion_error', 'Error al obtener la cotizacion, por favor intente nuevamente.' );
         }
 
-        if ( !is_array( $response ) && !isset( $response['response'] ) && !isset( $response['response']['rates'] ) ) {
+        if ( !is_array( $response ) || !isset( $response['response'] ) || !isset( $response['response']['rates'] ) ) {
+            Andreani_Utils::andreani_log( '[COTIZACION] Respuesta con formato inválido de la API', 'error' );
             return new WP_Error( 'cotizacion_invalid_response', 'Respuesta de cotización no válida.' );
         }
+
         $rates = isset( $response['response']['rates'] ) ? $response['response']['rates'] : array();
         if ( empty( $rates ) ) {
+            Andreani_Utils::andreani_log( '[COTIZACION] No hay tarifas disponibles para esta combinación origen/destino', 'warning' );
             return new WP_Error( 'cotizacion_no_rates', 'No se encontraron tarifas para la cotización.' );
         }
+
+        $rate_summary = array_map( function( $r ) { return $r['code'] . ': $' . $r['total']; }, $rates );
+        Andreani_Utils::andreani_log( '[COTIZACION] Tarifas obtenidas: ' . implode( ', ', $rate_summary ), 'info' );
 
         return $rates;
     }

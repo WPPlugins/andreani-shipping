@@ -10,8 +10,6 @@ defined( 'ABSPATH' ) || exit;
 class Andreani_Shipping extends WC_Shipping_Method {
 	public $init_form_fields = array();
 	public $instance_form_fields = array();
-	public $activo;
-	public $titulo;
 	public $tipo_cliente;
 	public $cp_origen;
 	public $mostrar_sin_decimales;
@@ -22,7 +20,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$this->instance_id = absint( $instance_id );
 		$this->method_title = __( 'Andreani Envios', 'andreani-shipping' );
 		$this->method_description = __( 'Obtiene las tasas de envio de andreani.', 'andreani-shipping' );
-		$this->title = $this->get_option( 'titulo', $this->method_title );
+		$this->title = $this->method_title;
 		$this->supports = array(
 			'shipping-zones',
 			'instance-settings',
@@ -39,13 +37,86 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$this->init_form_fields = is_array( $form_fields ) ? $form_fields : array();
 		$this->init_settings();
 		$this->instance_form_fields = $this->init_form_fields;
-		$this->activo = $this->get_option( 'activo', 'no' );
 		$this->tipo_cliente = $this->get_option( 'tipo_cliente', 'corporativo' );
-		$this->titulo = $this->get_option( 'titulo', $this->method_title );
 		$cp_origen_value = $this->get_option( 'cp_origen', '' );
 		$this->cp_origen = apply_filters( 'andreani_origin_postal_code', str_replace( ' ', '', strtoupper( $cp_origen_value ) ) );
 		$this->mostrar_sin_decimales = $this->get_option( 'mostrar_sin_decimales', 'no' ) === 'yes';
 		$this->hash_andreani = $this->get_option( 'hash_andreani', '' );
+	}
+
+	/**
+	 * Generate hidden field HTML (for tipo_cliente auto-detected from hash)
+	 *
+	 * @param string $key  Field key
+	 * @param array  $data Field data
+	 * @return string
+	 */
+	public function generate_hidden_html( $key, $data ) {
+		$field_key = $this->get_field_key( $key );
+		$value = $this->get_option( $key );
+
+		return '<input type="hidden" name="' . esc_attr( $field_key ) . '" id="' . esc_attr( $field_key ) . '" value="' . esc_attr( $value ) . '" />';
+	}
+
+	/**
+	 * Output admin options with custom styling
+	 */
+	public function admin_options() {
+		$logo_url = ANDREANI_PLUGIN_URL . 'includes/assets/img/andreani.png';
+		$tipo_cliente = $this->get_option( 'tipo_cliente', '' );
+		$hash_andreani = $this->get_option( 'hash_andreani', '' );
+		$tipo_label = '';
+		$tipo_class = '';
+
+		if ( ! empty( $hash_andreani ) && 'pyme' === $tipo_cliente ) {
+			$tipo_label = __( 'Pyme', 'andreani-shipping' );
+			$tipo_class = 'andreani-badge--pyme';
+		} elseif ( ! empty( $hash_andreani ) && 'corporativo' === $tipo_cliente ) {
+			$tipo_label = __( 'Corporativo', 'andreani-shipping' );
+			$tipo_class = 'andreani-badge--corpo';
+		}
+		?>
+		<div class="andreani-settings-wrapper">
+			<div class="andreani-settings-header">
+				<h2 class="andreani-settings-header__title"><?php esc_html_e( 'Configuración de Envíos', 'andreani-shipping' ); ?></h2>
+				<img class="andreani-settings-header__logo" src="<?php echo esc_url( $logo_url ); ?>" alt="Andreani" />
+			</div>
+
+			<div class="andreani-settings-card">
+				<div class="andreani-settings-card__header">
+					<div class="andreani-settings-card__icon">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+					</div>
+					<h3 class="andreani-settings-card__title"><?php esc_html_e( 'Credenciales y Opciones', 'andreani-shipping' ); ?></h3>
+					<?php if ( ! empty( $tipo_label ) ) : ?>
+						<span class="andreani-badge <?php echo esc_attr( $tipo_class ); ?>">
+							<?php echo esc_html( $tipo_label ); ?>
+						</span>
+					<?php endif; ?>
+				</div>
+				<div class="andreani-settings-card__body">
+					<table class="form-table">
+						<?php $this->generate_settings_html( $this->get_instance_form_fields() ); ?>
+					</table>
+				</div>
+			</div>
+
+			<div class="andreani-settings-footer">
+				<div class="andreani-settings-footer__icon">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
+				</div>
+				<p class="andreani-settings-footer__text">
+					<?php
+					printf(
+						/* translators: %s: link to Andreani support */
+						esc_html__( '¿Necesitás ayuda? Visitá %s o contactanos a través del centro de soporte.', 'andreani-shipping' ),
+						'<a href="https://www.andreani.com" target="_blank" rel="noopener noreferrer">andreani.com</a>'
+					);
+					?>
+				</p>
+			</div>
+		</div>
+		<?php
 	}
 
 	/**
@@ -80,19 +151,25 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$post_data = $this->get_post_data();
 		$prefix = 'woocommerce_' . $this->id . '_';
 
-		$activo = $this->get_post_field( $post_data, $prefix . 'activo', 'no' );
+		$errors = $this->validate_required_fields( $post_data, $prefix );
 
-		if ( $activo === '1' ) {
-			$errors = $this->validate_required_fields( $post_data, $prefix );
-
-			if ( ! empty( $errors ) ) {
-				foreach ( $errors as $error ) {
-					Andreani_Utils::show_error_message( $error, 'error' );
-				}
-				return false;
+		if ( ! empty( $errors ) ) {
+			foreach ( $errors as $error ) {
+				Andreani_Utils::show_error_message( $error, 'error' );
 			}
-			Andreani_Api_Manager::clear_settings_cache();
+			return false;
 		}
+
+		$hash_andreani = $this->get_post_field( $post_data, $prefix . 'hash_andreani' );
+		$tipo_cliente = Andreani_Utils::detect_client_type_from_hash( $hash_andreani );
+
+		if ( $tipo_cliente ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verificado por WooCommerce en el formulario de configuración
+			$_POST[ $prefix . 'tipo_cliente' ] = $tipo_cliente;
+		}
+
+		Andreani_Api_Manager::clear_settings_cache();
+		Andreani_Utils::clear_debug_mode_cache();
 
 		return parent::process_admin_options();
 	}
@@ -113,13 +190,21 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		}
 
 		$hash_andreani = $this->get_post_field( $post_data, $prefix . 'hash_andreani' );
-		$tipo_cliente = $this->get_post_field( $post_data, $prefix . 'tipo_cliente', 'pyme' );
 
 		if ( empty( $hash_andreani ) ) {
 			$errors[] = __( 'Error: El campo Credencial ID (*) es obligatorio.', 'andreani-shipping' );
 		} else {
-			if ( ! Andreani_Api_Manager::validate_hash( $hash_andreani, $tipo_cliente ) ) {
-				$errors[] = __( 'Error: la Credencial ID ingresada no es válida.', 'andreani-shipping' );
+			$tipo_cliente = Andreani_Utils::detect_client_type_from_hash( $hash_andreani );
+
+			if ( null === $tipo_cliente ) {
+				$errors[] = __( 'Error: La Credencial ID no tiene un formato válido. No se pudo detectar el tipo de cliente.', 'andreani-shipping' );
+			} else {
+				$hash_guardado = $this->get_option( 'hash_andreani', '' );
+				$hash_cambio = $hash_andreani !== $hash_guardado;
+
+				if ( $hash_cambio && ! Andreani_Api_Manager::validate_hash( $hash_andreani, $tipo_cliente ) ) {
+					$errors[] = __( 'Error: la Credencial ID ingresada no es válida.', 'andreani-shipping' );
+				}
 			}
 		}
 
@@ -149,7 +234,8 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$result = Andreani_Api_Manager::get_cotizacion( $package );
 
 		if ( is_wp_error( $result ) ) {
-			Andreani_Utils::andreani_log( 'Error en cotización - ' . $result->get_error_message(), 'error' );
+			$cp_destino = isset( $package['destination']['postcode'] ) ? $package['destination']['postcode'] : 'N/A';
+			Andreani_Utils::andreani_log( "[COTIZACION] Error para CP destino {$cp_destino}: " . $result->get_error_message(), 'error' );
 		}
 
 		if ( empty( $result['rates'] ) && empty( $result['errors'] ) ) {
@@ -161,7 +247,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		}
 
 		foreach ( $result['errors'] as $error ) {
-			Andreani_Utils::andreani_log( 'Error en cotización: ' . $error, 'warning' );
+			Andreani_Utils::andreani_log( '[COTIZACION] ' . $error, 'warning' );
 		}
 	}
 }

@@ -18,7 +18,8 @@ class Andreani_Checkout {
     }
 
     private function __construct() {
-        add_action( 'wp_footer', array( $this, 'add_checkout_scripts' ) );
+        add_action( 'wp_enqueue_scripts', array( $this, 'add_checkout_scripts' ) );
+        add_filter( 'script_loader_tag', array( $this, 'add_defer_attribute' ), 10, 2 );
         add_action('woocommerce_review_order_after_shipping', array($this, 'get_andreani_sucursales'), 10 );
         add_action('woocommerce_checkout_update_order_meta', array($this, 'update_andreani_order_meta'), 10, 1);
         add_filter('woocommerce_checkout_fields', array($this, 'update_checkout_fields'));
@@ -242,12 +243,24 @@ class Andreani_Checkout {
      */
     public function add_checkout_scripts() {
         if (is_checkout()) {
-            wp_register_style('andreani-checkout', ANDREANI_PLUGIN_URL . '/includes/assets/css/checkout.css', array(), ANDREANI_PLUGIN_VERSION);
-            wp_enqueue_style('andreani-checkout');
+            wp_enqueue_style('andreani-checkout', ANDREANI_PLUGIN_URL . '/includes/assets/css/checkout.css', array(), ANDREANI_PLUGIN_VERSION);
 
-            wp_register_script('checkout', ANDREANI_PLUGIN_URL . '/includes/assets/js/checkout.js', array('jquery'), ANDREANI_PLUGIN_VERSION, true);
-            wp_enqueue_script('checkout');
+            wp_enqueue_script('andreani-checkout-js', ANDREANI_PLUGIN_URL . '/includes/assets/js/checkout.js', array('jquery'), ANDREANI_PLUGIN_VERSION, true);
         }
+    }
+
+    /**
+     * Agregar atributo defer a nuestro script para carga no bloqueante
+     *
+     * @param string $tag Tag HTML del script
+     * @param string $handle Handle del script
+     * @return string Tag modificado
+     */
+    public function add_defer_attribute( $tag, $handle ) {
+        if ( 'andreani-checkout-js' === $handle ) {
+            return str_replace( ' src', ' defer src', $tag );
+        }
+        return $tag;
     }
 
     /**
@@ -307,7 +320,12 @@ class Andreani_Checkout {
 
         $chosen_shipping = WC()->session->get( 'chosen_shipping_methods' );
         if ( ! empty( $chosen_shipping ) && is_array( $chosen_shipping ) ) {
-            update_post_meta( $order_id, '_chosen_shipping', sanitize_text_field( $chosen_shipping[0] ) );
+            $shipping_method = sanitize_text_field( $chosen_shipping[0] );
+            update_post_meta( $order_id, '_chosen_shipping', $shipping_method );
+
+            if ( strpos( $shipping_method, 'andreani' ) !== false ) {
+                Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Checkout completado - Método de envío: {$shipping_method}", 'info' );
+            }
         }
 
         if ( ! empty( $_POST['billing_dni'] ) ) {
@@ -328,6 +346,7 @@ class Andreani_Checkout {
             $sucursal = sanitize_text_field( wp_unslash( $_POST['sucursales_andreani'] ) );
             update_post_meta( $order_id, 'sucursal_andreani', $sucursal );
             update_post_meta( $order_id, '_shipping_branch_code', $sucursal );
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Sucursal seleccionada: {$sucursal}", 'info' );
         }
     }
 
@@ -360,16 +379,25 @@ class Andreani_Checkout {
         }
 
         Andreani_Utils::set_session_data('cp_destino', $postcode);
+        Andreani_Utils::andreani_log("[CHECKOUT] Solicitando sucursales para CP: {$postcode}", 'debug');
 
         $options = Andreani_Api_Manager::get_sucursales($postcode);
-        
+
         if (is_wp_error($options)) {
+            Andreani_Utils::andreani_log("[CHECKOUT] Error al obtener sucursales para CP {$postcode}: " . $options->get_error_message(), 'error');
             wp_send_json_error(array('message' => $options->get_error_message()));
             return;
         }
 
-        $response_options = $options ? $options : array("0" => "No se encontraron sucursales para el código postal " . $postcode);
-        
+        if (empty($options)) {
+            Andreani_Utils::andreani_log("[CHECKOUT] No se encontraron sucursales para CP {$postcode}", 'warning');
+            $response_options = array("0" => "No se encontraron sucursales para el código postal " . $postcode);
+        } else {
+            $count = is_array($options) ? count($options) : 0;
+            Andreani_Utils::andreani_log("[CHECKOUT] Enviando {$count} sucursales al frontend para CP {$postcode}", 'debug');
+            $response_options = $options;
+        }
+
         wp_send_json_success(array(
             'options' => $response_options,
             'postcode' => $postcode
