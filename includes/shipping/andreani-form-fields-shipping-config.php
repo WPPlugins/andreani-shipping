@@ -37,6 +37,19 @@ return array(
 		'desc_tip'    => true,
 	),
 
+	'envio_gratis_monto_minimo' => array(
+		'title'       => __( 'Monto mínimo para envío gratis', 'andreani-shipping' ),
+		'type'        => 'number',
+		'default'     => '',
+		'placeholder' => __( 'Sin mínimo', 'andreani-shipping' ),
+		'description' => __( 'Monto mínimo de compra para aplicar envío gratis. Dejar vacío para que siempre sea gratis.', 'andreani-shipping' ),
+		'desc_tip'    => true,
+		'custom_attributes' => array(
+			'min'  => '0',
+			'step' => '1',
+		),
+	),
+
 	'mostrar_sin_decimales' => array(
 		'title'       => __( 'Mostrar sin decimales', 'andreani-shipping' ),
 		'label'       => __( 'Redondear costos al entero más cercano', 'andreani-shipping' ),

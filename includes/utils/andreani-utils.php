@@ -37,6 +37,12 @@ class Andreani_Utils {
         $endpoint_path = wp_parse_url( $endpoint, PHP_URL_PATH );
         $endpoint_path = $endpoint_path ? basename( $endpoint_path ) : 'unknown';
 
+        $body_log = '';
+        if ( ! empty( $body ) && 'GET' !== $method ) {
+            $body_json = wp_json_encode( $body );
+            $body_log = ' | Body: ' . $body_json;
+        }
+
         $attempt = 0;
         $start_time = microtime( true );
 
@@ -47,7 +53,7 @@ class Andreani_Utils {
             if ( is_wp_error( $response ) ) {
                 $error_code = $response->get_error_code();
                 $error_msg = $response->get_error_message();
-                self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - Error de conexión: [{$error_code}] {$error_msg} (intento " . ( $attempt + 1 ) . ", {$elapsed_ms}ms)", 'error' );
+                self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - Error de conexión: [{$error_code}] {$error_msg} (intento " . ( $attempt + 1 ) . ", {$elapsed_ms}ms){$body_log}", 'error' );
                 if ( ++$attempt > $retries ) return $response;
                 self::sleep_retry($attempt);
                 $start_time = microtime( true );
@@ -58,7 +64,7 @@ class Andreani_Utils {
             if ( $response_code < 200 || $response_code >= 300 ) {
                 $response_body = wp_remote_retrieve_body( $response );
                 $error_detail = self::extract_api_error_message( $response_body );
-                self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - Error {$response_code}: {$error_detail} (intento " . ( $attempt + 1 ) . ", {$elapsed_ms}ms)", 'error' );
+                self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - Error {$response_code}: {$error_detail} (intento " . ( $attempt + 1 ) . ", {$elapsed_ms}ms){$body_log}", 'error' );
                 if ( ++$attempt > $retries ) return new WP_Error( 'http_error', "Error HTTP {$response_code}: {$error_detail}" );
                 self::sleep_retry($attempt);
                 $start_time = microtime( true );
@@ -66,7 +72,7 @@ class Andreani_Utils {
             }
 
             $response_body = wp_remote_retrieve_body( $response );
-            self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - OK {$response_code} ({$elapsed_ms}ms)", 'debug' );
+            self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - OK {$response_code} ({$elapsed_ms}ms){$body_log}", 'debug' );
 
             return $response_body;
         }

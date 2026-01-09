@@ -3,7 +3,7 @@
  * Plugin Name: Andreani Shipping
  * Plugin URI: https://wordpress.org/plugins/andreani-shipping
  * Description: Plugin oficial de Andreani. Simplifica la gestión de tus envíos con Andreani.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Author: Andreani
  * Author URI: https://www.andreani.com
  * License: GPLv2 or later

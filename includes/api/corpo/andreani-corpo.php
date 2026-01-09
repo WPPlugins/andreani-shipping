@@ -17,6 +17,7 @@ class Andreani_Corpo_Api implements Andreani_API_Interface {
     private $cp_origen;
     private $mostrar_sin_decimales;
     private $envio_gratis;
+    private $envio_gratis_monto_minimo;
     private $hash_andreani;
     private $info_cliente;
     private static $client_type = 'corporativo';
@@ -37,6 +38,7 @@ class Andreani_Corpo_Api implements Andreani_API_Interface {
         $this->hash_andreani = $settings['hash_andreani'];
         $this->mostrar_sin_decimales = isset($settings['mostrar_sin_decimales']) ? $settings['mostrar_sin_decimales'] === 'yes' : false;
         $this->envio_gratis = isset($settings['envio_gratis']) ? $settings['envio_gratis'] : false;
+        $this->envio_gratis_monto_minimo = isset($settings['envio_gratis_monto_minimo']) ? floatval($settings['envio_gratis_monto_minimo']) : 0;
         $this->info_cliente = $this->get_client_info();
 
         if (empty($this->info_cliente) ) {
@@ -107,7 +109,8 @@ class Andreani_Corpo_Api implements Andreani_API_Interface {
         if ( is_wp_error( $result ) ) {
             $errors[] = $result->get_error_message();
         } else {
-            $rates = Andreani_Api_Utils::create_shipping_rate_from_response( $result, self::SHIPPING_METHOD_PREFIX, $this->envio_gratis );
+            $cart_total = isset( $package['contents_cost'] ) ? floatval( $package['contents_cost'] ) : 0;
+            $rates = Andreani_Api_Utils::create_shipping_rate_from_response( $result, self::SHIPPING_METHOD_PREFIX, $this->envio_gratis, $this->envio_gratis_monto_minimo, $cart_total );
         }
 
         return array(

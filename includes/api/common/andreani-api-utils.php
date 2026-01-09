@@ -74,19 +74,35 @@ class Andreani_Api_Utils {
      * @param array $rates Tarifas de la API
      * @param string $prefix Prefijo del método de envío
      * @param bool $envio_gratis Si el envío es gratis para el cliente
+     * @param float $monto_minimo Monto mínimo de compra para aplicar envío gratis (0 = sin mínimo)
+     * @param float $cart_total Total del carrito
      * @return array Tarifas de envío formateadas
      */
-    public static function create_shipping_rate_from_response($rates, $prefix, $envio_gratis = false) {
+    public static function create_shipping_rate_from_response($rates, $prefix, $envio_gratis = false, $monto_minimo = 0, $cart_total = 0) {
         $shipping_rates = array();
         $codes_used = array();
+
+        // Determinar si aplica envío gratis
+        $aplicar_envio_gratis = false;
+        if ( $envio_gratis ) {
+            // Si no hay monto mínimo configurado (0), siempre aplica envío gratis
+            // Si hay monto mínimo, el carrito debe ser >= al monto mínimo
+            $aplicar_envio_gratis = ( $monto_minimo <= 0 ) || ( $cart_total >= $monto_minimo );
+        }
 
         foreach ($rates as $rate) {
             $code = $rate['code'];
             if (!in_array($code, $codes_used)) {
-                $cost = $envio_gratis ? 0 : $rate['total'];
+                $cost = $aplicar_envio_gratis ? 0 : $rate['total'];
+                $label = "Andreani (" . sprintf("%s", $rate['code']) . ")";
+
+                if ( $aplicar_envio_gratis ) {
+                    $label .= ' - ¡Envío gratis!';
+                }
+
                 $shipping_rates[] = array(
                     'id' => $prefix . "$code",
-                    'label' => "Andreani (" . sprintf("%s", $rate['code']) . ")",
+                    'label' => $label,
                     'cost' => $cost,
                     'calc_tax' => 'per_item',
                     'sort' => 0

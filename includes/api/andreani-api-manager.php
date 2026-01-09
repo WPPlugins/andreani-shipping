@@ -164,6 +164,7 @@ class Andreani_Api_Manager {
             'cp_origen' => isset($settings['cp_origen']) ? $settings['cp_origen'] : '',
             'mostrar_sin_decimales' => isset($settings['mostrar_sin_decimales']) ? $settings['mostrar_sin_decimales'] === 'yes' : false,
             'envio_gratis' => isset($settings['envio_gratis']) ? $settings['envio_gratis'] === 'yes' : false,
+            'envio_gratis_monto_minimo' => isset($settings['envio_gratis_monto_minimo']) && $settings['envio_gratis_monto_minimo'] !== '' ? floatval($settings['envio_gratis_monto_minimo']) : 0,
         );
 
         try {

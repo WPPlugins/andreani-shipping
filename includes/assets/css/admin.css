@@ -276,6 +276,119 @@
   box-shadow: 0 0 0 3px rgba(220, 50, 50, 0.15) !important;
 }
 
+/* Contratos Card */
+.andreani-settings-card--contratos {
+  margin-top: 20px;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.andreani-settings-card--hidden {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+  height: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+.andreani-badge--info {
+  background: #f0f0f0;
+  color: #50575e;
+  font-size: 11px;
+  padding: 4px 10px;
+}
+
+.andreani-contratos-list {
+  display: grid;
+  gap: 12px;
+}
+
+.andreani-contrato-item {
+  background-color: #f8f9fa;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.andreani-contrato-item__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.andreani-contrato-item__label {
+  font-size: 11px;
+  color: #667085;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.andreani-contrato-item__value {
+  font-size: 14px;
+  color: #1d2327;
+  font-weight: 500;
+}
+
+.andreani-contrato-item__value--code {
+  font-family: monospace;
+  background-color: #fff;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid #e0e0e0;
+  display: inline-block;
+}
+
+/* Refresh Contratos Button */
+.andreani-refresh-contratos {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 6px 12px;
+  background-color: #fff;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #667085;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.andreani-refresh-contratos:hover {
+  background-color: #f8f9fa;
+  border-color: #e31e24;
+  color: #e31e24;
+}
+
+.andreani-refresh-contratos:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.andreani-refresh-contratos svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.andreani-refresh-contratos--loading svg {
+  animation: andreani-spin 1s linear infinite;
+}
+
+@keyframes andreani-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .andreani-admin-notice {
   border-left-color: #e31e24 !important;
 }
@@ -325,5 +438,9 @@
   .andreani-settings-card select {
     min-width: 100%;
     width: 100%;
+  }
+
+  .andreani-contrato-item {
+    grid-template-columns: 1fr;
   }
 }

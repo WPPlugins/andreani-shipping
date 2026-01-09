@@ -82,6 +82,7 @@ class Andreani_Plugin {
         add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
         add_filter( 'woocommerce_shipping_methods', array( $this, 'add_andreani_shipping_method' ) );
         add_action( 'woocommerce_shipping_init', array( $this, 'init_andreani_shipping_method' ) );
+        add_action( 'wp_ajax_andreani_refresh_contratos', array( $this, 'ajax_refresh_contratos' ) );
 
         Andreani_Checkout::get_instance();
         Andreani_Order::get_instance();
@@ -181,6 +182,60 @@ class Andreani_Plugin {
         );
 
         return array_merge( $plugin_links, $links );
+    }
+
+    /**
+     * AJAX handler para refrescar contratos corporativos
+     */
+    public function ajax_refresh_contratos() {
+        check_ajax_referer( 'andreani_refresh_contratos', 'nonce' );
+
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            wp_send_json_error( array( 'message' => __( 'No tienes permisos para realizar esta acción.', 'andreani-shipping' ) ) );
+        }
+
+        $settings = $this->get_shipping_settings();
+        $hash_andreani = isset( $settings['hash_andreani'] ) ? $settings['hash_andreani'] : '';
+        $tipo_cliente = isset( $settings['tipo_cliente'] ) ? $settings['tipo_cliente'] : '';
+
+        if ( empty( $hash_andreani ) || 'corporativo' !== $tipo_cliente ) {
+            wp_send_json_error( array( 'message' => __( 'Configuración no válida para refrescar contratos.', 'andreani-shipping' ) ) );
+        }
+
+        $corpo_api = Andreani_Corpo_Api::get_instance();
+        $result = $corpo_api->validate_hash( $hash_andreani );
+
+        if ( ! $result ) {
+            wp_send_json_error( array( 'message' => __( 'Error al conectar con Andreani. Verifica tu credencial.', 'andreani-shipping' ) ) );
+        }
+
+        Andreani_Api_Manager::clear_settings_cache();
+
+        wp_send_json_success( array( 'message' => __( 'Contratos actualizados correctamente.', 'andreani-shipping' ) ) );
+    }
+
+    /**
+     * Obtener configuración del método de envío
+     */
+    private function get_shipping_settings() {
+        global $wpdb;
+
+        $option_pattern = $wpdb->esc_like( 'woocommerce_' . ANDREANI_SHIPPING_METHOD_ID . '_' ) . '%' . $wpdb->esc_like( '_settings' );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1",
+                $option_pattern
+            ),
+            ARRAY_A
+        );
+
+        if ( ! empty( $results ) ) {
+            return maybe_unserialize( $results[0]['option_value'] );
+        }
+
+        return array();
     }
 
     /**

@@ -101,6 +101,57 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				</div>
 			</div>
 
+			<?php
+			if ( 'corporativo' === $tipo_cliente && ! empty( $hash_andreani ) ) :
+				$info_corporativo = get_option( 'andreani_corporativo_info', array() );
+				$contratos_raw = isset( $info_corporativo['contratos'] ) ? $info_corporativo['contratos'] : array();
+
+				$tipos_permitidos = array( 'paquetes', 'encomienda');
+				$contratos = array_filter( $contratos_raw, function( $contrato ) use ( $tipos_permitidos ) {
+					$tipo = isset( $contrato['tipoDeEnvioNombre'] ) ? strtolower( $contrato['tipoDeEnvioNombre'] ) : '';
+					return in_array( $tipo, $tipos_permitidos, true );
+				} );
+
+				if ( ! empty( $contratos ) ) :
+			?>
+			<div class="andreani-settings-card andreani-settings-card--contratos">
+				<div class="andreani-settings-card__header">
+					<div class="andreani-settings-card__icon">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+					</div>
+					<h3 class="andreani-settings-card__title"><?php esc_html_e( 'Contratos Habilitados', 'andreani-shipping' ); ?></h3>
+					<span class="andreani-badge andreani-badge--info"><?php echo esc_html( count( $contratos ) ); ?></span>
+					<button type="button" class="andreani-refresh-contratos" data-nonce="<?php echo esc_attr( wp_create_nonce( 'andreani_refresh_contratos' ) ); ?>">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+						<?php esc_html_e( 'Actualizar', 'andreani-shipping' ); ?>
+					</button>
+				</div>
+				<div class="andreani-settings-card__body">
+					<div class="andreani-contratos-list">
+						<?php foreach ( $contratos as $contrato ) : ?>
+							<div class="andreani-contrato-item">
+								<div class="andreani-contrato-item__row">
+									<span class="andreani-contrato-item__label"><?php esc_html_e( 'Servicio:', 'andreani-shipping' ); ?></span>
+									<span class="andreani-contrato-item__value"><?php echo esc_html( $contrato['tipoDeEnvioNombre'] ); ?></span>
+								</div>
+								<div class="andreani-contrato-item__row">
+									<span class="andreani-contrato-item__label"><?php esc_html_e( 'Modo de entrega:', 'andreani-shipping' ); ?></span>
+									<span class="andreani-contrato-item__value"><?php echo esc_html( ucfirst( $contrato['modoDeEntregaNombre'] ) ); ?></span>
+								</div>
+								<div class="andreani-contrato-item__row">
+									<span class="andreani-contrato-item__label"><?php esc_html_e( 'Contrato:', 'andreani-shipping' ); ?></span>
+									<span class="andreani-contrato-item__value andreani-contrato-item__value--code"><?php echo esc_html( $contrato['numeroDeContrato'] ); ?></span>
+								</div>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				</div>
+			</div>
+			<?php
+				endif;
+			endif;
+			?>
+
 			<div class="andreani-settings-footer">
 				<div class="andreani-settings-footer__icon">
 					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
