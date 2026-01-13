@@ -29,15 +29,17 @@ class Andreani_Tracking_Display {
      * @return string
      */
     public static function render_display( $order_id, $client_type = null, $context = 'admin' ) {
-        if ( is_null( $client_type ) ) {
-            $client_type = get_post_meta( $order_id, '_order_andreani_client_type', true );
+        $order = wc_get_order( $order_id );
+
+        if ( is_null( $client_type ) && $order ) {
+            $client_type = $order->get_meta( '_order_andreani_client_type', true );
         }
 
         if ( empty( $client_type ) ) {
             $client_type = Andreani_Api_Manager::get_client_type();
         }
 
-        $state = self::normalize_order_state( $order_id, $client_type );
+        $state = self::normalize_order_state( $order, $client_type );
 
         $html = "<div class='woocommerce-column woocommerce-column--3 woocommerce-column--andreani col-3 andreani-wrapper'>";
 
@@ -66,17 +68,29 @@ class Andreani_Tracking_Display {
         return $html;
     }
 
-    private static function normalize_order_state( $order_id, $client_type ) {
-        $created = (bool) get_post_meta( $order_id, '_order_andreani_created', true );
-        $retry_enabled = !get_post_meta( $order_id, '_andreani_retry', true );
+    private static function normalize_order_state( $order, $client_type ) {
+        if ( ! $order ) {
+            return array(
+                'created'       => false,
+                'id'            => '',
+                'id_label'      => '',
+                'url'           => '',
+                'url_text'      => '',
+                'retry_enabled' => false,
+            );
+        }
+
+        $created = (bool) $order->get_meta( '_order_andreani_created', true );
+        $retry_enabled = ! $order->get_meta( '_andreani_retry', true );
 
         if ( 'corporativo' === $client_type ) {
-            $id = (string) get_post_meta( $order_id, '_order_andreani_tracking_number', true );
+            $id = (string) $order->get_meta( '_order_andreani_tracking_number', true );
             $id_label = 'Nro. de seguimiento';
             $url = ANDREANI_CORPO_HISTORIAL_URL;
             $url_text = 'Descargar etiqueta';
         } else {
-            $id = (string) get_post_meta( $order_id, '_order_andreani_pedido_id', true );
+            $pedido_id = (string) $order->get_meta( '_order_andreani_pedido_id', true );
+            $id = ! empty( $pedido_id ) ? '#' . $order->get_order_number() . '-' . $pedido_id : '';
             $id_label = 'ID Orden';
             $url = ANDREANI_PYME_HISTORIAL_URL;
             $url_text = 'Gestionar mis envíos';
@@ -221,20 +235,18 @@ class Andreani_Tracking_Display {
         ) ) {
             $html .= "<div class='andreani-card__actions'>";
 
-            // Botón principal
             if ( !empty( $config['button_action'] ) && in_array( $config['button_action'], array( 'retry', 'retry_pyme', 'download_label' ), true ) ) {
                 if ( 'download_label' === $config['button_action'] ) {
                     $html .= self::render_download_label_button( $config );
                 } else {
-                $html .= self::render_retry_button( $config );
+                    $html .= self::render_retry_button( $config );
                 }
             } elseif ( !empty( $config['button_url'] ) ) {
                 $html .= self::render_link_button( $config['button_text'], $config['button_url'] );
             }
 
-            // Botón secundario
             if ( !empty( $config['secondary_button_url'] ) && !empty( $config['secondary_button_text'] ) ) {
-                $html .= " " . self::render_link_button( $config['secondary_button_text'], $config['secondary_button_url'] );
+                $html .= ' ' . self::render_link_button( $config['secondary_button_text'], $config['secondary_button_url'] );
             }
 
             $html .= "</div>";

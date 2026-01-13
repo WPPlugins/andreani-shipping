@@ -82,11 +82,8 @@ class Andreani_Api_Utils {
         $shipping_rates = array();
         $codes_used = array();
 
-        // Determinar si aplica envío gratis
         $aplicar_envio_gratis = false;
         if ( $envio_gratis ) {
-            // Si no hay monto mínimo configurado (0), siempre aplica envío gratis
-            // Si hay monto mínimo, el carrito debe ser >= al monto mínimo
             $aplicar_envio_gratis = ( $monto_minimo <= 0 ) || ( $cart_total >= $monto_minimo );
         }
 
@@ -255,12 +252,13 @@ class Andreani_Api_Utils {
      * @return string Código de sucursal
      */
     public static function get_branch_code_for_order($order_id) {
-        $code_branch = get_post_meta($order_id, '_shipping_branch_code', true);
-        
+        $order = wc_get_order($order_id);
+        $code_branch = $order ? $order->get_meta('_shipping_branch_code', true) : '';
+
         if (empty($code_branch)) {
             $code_branch = Andreani_Utils::get_session_data('codigo_sucursal', '');
         }
-        
+
         return $code_branch;
     }
 
@@ -320,7 +318,7 @@ class Andreani_Api_Utils {
             return false;
         }
 
-        $chosen_shipping = get_post_meta($order_id, '_chosen_shipping', true);
+        $chosen_shipping = $order->get_meta('_chosen_shipping', true);
         if (strpos($chosen_shipping, $shipping_prefix) === false) {
             return false;
         }

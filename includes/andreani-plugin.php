@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 
 class Andreani_Plugin {
     private static $instance = null;
-    public $version = '1.1.0';
+    public $version = '1.4.0';
 
     private function __construct() {
         $this->define_constants();
@@ -40,19 +40,40 @@ class Andreani_Plugin {
     private function includes() {
         $files = array(
             'includes/utils/andreani-utils.php',
+            'includes/class-andreani-upgrader.php',
             'includes/api/andreani-api-manager.php',
             'includes/checkout/andreani-checkout.php',
             'includes/order/andreani-order.php',
         );
+
         foreach ( $files as $file ) {
             $file_path = ANDREANI_PLUGIN_DIR . $file;
             if ( file_exists( $file_path ) ) {
                 require_once $file_path;
             }
         }
+
+        if ( is_admin() ) {
+            $admin_files = array(
+                'includes/admin/class-andreani-admin-menu.php',
+                'includes/admin/class-andreani-shipments-list.php',
+                'includes/admin/class-andreani-order-metabox.php',
+                'includes/admin/class-andreani-ajax-handler.php',
+                'includes/admin/class-andreani-admin-assets.php',
+            );
+
+            foreach ( $admin_files as $file ) {
+                $file_path = ANDREANI_PLUGIN_DIR . $file;
+                if ( file_exists( $file_path ) ) {
+                    require_once $file_path;
+                }
+            }
+        }
     }
 
     public function init() {
+        add_action( 'admin_init', array( 'Andreani_Upgrader', 'maybe_upgrade' ) );
+        
         if ( isset( $_COOKIE['andreani_notice'] ) && current_user_can( 'manage_options' ) ) {
             // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Sanitizado inmediatamente
             $notice_raw = isset( $_COOKIE['andreani_notice'] ) ? $_COOKIE['andreani_notice'] : '';
@@ -86,6 +107,13 @@ class Andreani_Plugin {
 
         Andreani_Checkout::get_instance();
         Andreani_Order::get_instance();
+
+        if ( is_admin() ) {
+            Andreani_Admin_Menu::get_instance();
+            Andreani_Order_Metabox::get_instance();
+            Andreani_Ajax_Handler::get_instance();
+            Andreani_Admin_Assets::get_instance();
+        }
     }
 
     /**
@@ -194,9 +222,8 @@ class Andreani_Plugin {
             wp_send_json_error( array( 'message' => __( 'No tienes permisos para realizar esta acción.', 'andreani-shipping' ) ) );
         }
 
-        $settings = $this->get_shipping_settings();
-        $hash_andreani = isset( $settings['hash_andreani'] ) ? $settings['hash_andreani'] : '';
-        $tipo_cliente = isset( $settings['tipo_cliente'] ) ? $settings['tipo_cliente'] : '';
+        $hash_andreani = Andreani_Settings_Service::get( 'hash_andreani', '' );
+        $tipo_cliente  = Andreani_Settings_Service::get_client_type();
 
         if ( empty( $hash_andreani ) || 'corporativo' !== $tipo_cliente ) {
             wp_send_json_error( array( 'message' => __( 'Configuración no válida para refrescar contratos.', 'andreani-shipping' ) ) );
@@ -215,46 +242,22 @@ class Andreani_Plugin {
     }
 
     /**
-     * Obtener configuración del método de envío
-     */
-    private function get_shipping_settings() {
-        global $wpdb;
-
-        $option_pattern = $wpdb->esc_like( 'woocommerce_' . ANDREANI_SHIPPING_METHOD_ID . '_' ) . '%' . $wpdb->esc_like( '_settings' );
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $results = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1",
-                $option_pattern
-            ),
-            ARRAY_A
-        );
-
-        if ( ! empty( $results ) ) {
-            return maybe_unserialize( $results[0]['option_value'] );
-        }
-
-        return array();
-    }
-
-    /**
-     * Enqueue scripts for admin
+     * Enqueue scripts for admin settings page
      */
     public function admin_enqueue_scripts() {
         wp_enqueue_script( 'jquery-ui-sortable' );
 
         $screen = get_current_screen();
-        if ( $screen && in_array( $screen->id, array( 'woocommerce_page_wc-settings' ) ) ) {
+        if ( $screen && 'woocommerce_page_wc-settings' === $screen->id ) {
             wp_enqueue_script(
-                'andreani-admin',
+                'andreani-settings',
                 ANDREANI_PLUGIN_URL . 'includes/assets/js/admin.js',
                 array( 'jquery' ),
                 ANDREANI_PLUGIN_VERSION,
                 true
             );
             wp_enqueue_style(
-                'andreani-admin',
+                'andreani-settings',
                 ANDREANI_PLUGIN_URL . 'includes/assets/css/admin.css',
                 array(),
                 ANDREANI_PLUGIN_VERSION

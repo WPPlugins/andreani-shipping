@@ -92,6 +92,18 @@ class Andreani_Checkout {
     }
 
     /**
+     * Verifica si el método de envío es de Andreani con sucursal
+     *
+     * @param string $method ID del método de envío
+     * @return bool
+     */
+    private function is_andreani_sucursal_method( $method ) {
+        $method_lower = strtolower( $method );
+        return strpos( $method_lower, 'andreani' ) !== false
+            && strpos( $method_lower, 'sucursal' ) !== false;
+    }
+
+    /**
      * Muestra select de sucursales Andreani
      */
     public function get_andreani_sucursales() {
@@ -100,7 +112,7 @@ class Andreani_Checkout {
 
         if (!empty($chosen_methods)) {
             foreach ($chosen_methods as $method) {
-                if (strpos(strtolower($method), 'sucursal') !== false) {
+                if ( $this->is_andreani_sucursal_method( $method ) ) {
                     $show_sucursales = true;
                     break;
                 }
@@ -318,10 +330,18 @@ class Andreani_Checkout {
             }
         }
 
+        $order = wc_get_order( $order_id );
+        if ( ! $order ) {
+            return;
+        }
+
+        $meta_updated = false;
+
         $chosen_shipping = WC()->session->get( 'chosen_shipping_methods' );
         if ( ! empty( $chosen_shipping ) && is_array( $chosen_shipping ) ) {
             $shipping_method = sanitize_text_field( $chosen_shipping[0] );
-            update_post_meta( $order_id, '_chosen_shipping', $shipping_method );
+            $order->update_meta_data( '_chosen_shipping', $shipping_method );
+            $meta_updated = true;
 
             if ( strpos( $shipping_method, 'andreani' ) !== false ) {
                 Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Checkout completado - Método de envío: {$shipping_method}", 'info' );
@@ -331,22 +351,29 @@ class Andreani_Checkout {
         if ( ! empty( $_POST['billing_dni'] ) ) {
             $dni = sanitize_text_field( wp_unslash( $_POST['billing_dni'] ) );
             if ( $this->validate_dni( $dni ) ) {
-                update_post_meta( $order_id, '_billing_dni', $dni );
+                $order->update_meta_data( '_billing_dni', $dni );
+                $meta_updated = true;
             }
         }
 
         if ( ! empty( $_POST['shipping_dni'] ) ) {
             $dni = sanitize_text_field( wp_unslash( $_POST['shipping_dni'] ) );
             if ( $this->validate_dni( $dni ) ) {
-                update_post_meta( $order_id, '_shipping_dni', $dni );
+                $order->update_meta_data( '_shipping_dni', $dni );
+                $meta_updated = true;
             }
         }
 
         if ( ! empty( $_POST['sucursales_andreani'] ) ) {
             $sucursal = sanitize_text_field( wp_unslash( $_POST['sucursales_andreani'] ) );
-            update_post_meta( $order_id, 'sucursal_andreani', $sucursal );
-            update_post_meta( $order_id, '_shipping_branch_code', $sucursal );
+            $order->update_meta_data( 'sucursal_andreani', $sucursal );
+            $order->update_meta_data( '_shipping_branch_code', $sucursal );
+            $meta_updated = true;
             Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Sucursal seleccionada: {$sucursal}", 'info' );
+        }
+
+        if ( $meta_updated ) {
+            $order->save();
         }
     }
 
@@ -445,7 +472,7 @@ class Andreani_Checkout {
 
         if (!empty($chosen_methods)) {
             foreach ($chosen_methods as $method) {
-                if (strpos(strtolower($method), 'sucursal') !== false) {
+                if ( $this->is_andreani_sucursal_method( $method ) ) {
                     $needs_sucursal = true;
                     break;
                 }

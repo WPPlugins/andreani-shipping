@@ -220,7 +220,6 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		}
 
 		Andreani_Api_Manager::clear_settings_cache();
-		Andreani_Utils::clear_debug_mode_cache();
 
 		return parent::process_admin_options();
 	}

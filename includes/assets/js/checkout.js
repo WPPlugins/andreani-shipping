@@ -80,16 +80,21 @@
       this.loadSucursales(postcode);
     },
 
+    isAndreaniSucursalMethod(method) {
+      const methodLower = (method || "").toLowerCase();
+      return methodLower.includes("andreani") && methodLower.includes("sucursal");
+    },
+
     needsSucursales() {
       const checkedMethod = $('input[name="shipping_method[0]"]:checked').val() || "";
-      if (checkedMethod && checkedMethod.toLowerCase().includes("sucursal")) {
+      if (checkedMethod && this.isAndreaniSucursalMethod(checkedMethod)) {
         return true;
       }
 
       const availableMethods = $('input[name="shipping_method[0]"]');
       if (availableMethods.length === 1) {
         const singleMethod = availableMethods.val() || "";
-        return singleMethod.toLowerCase().includes("sucursal");
+        return this.isAndreaniSucursalMethod(singleMethod);
       }
 
       return false;

@@ -7,18 +7,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once ANDREANI_PLUGIN_DIR . 'includes/services/andreani-settings-service.php';
+require_once ANDREANI_PLUGIN_DIR . 'includes/services/andreani-cache-service.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/andreani-api-interface.php';
+require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-base-api.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/corpo/andreani-corpo.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/pyme/andreani-pyme.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-api-utils.php';
 
 class Andreani_Api_Manager {
     private static $api_instance = null;
-    private static $settings_cache = null;
-
-    const CACHE_TTL_SUCURSALES = 2 * HOUR_IN_SECONDS;
-    const CACHE_TTL_COTIZACION = 15 * MINUTE_IN_SECONDS;
-    const CACHE_TTL_SETTINGS = HOUR_IN_SECONDS;
 
     /**
      * Obtener la instancia de API configurada
@@ -46,7 +44,7 @@ class Andreani_Api_Manager {
      * Inicializar API desde configuración guardada
      */
     private static function initialize_from_settings() {
-        $settings = self::get_andreani_settings();
+        $settings = Andreani_Settings_Service::get_settings();
 
         if ( empty( $settings ) ) {
             Andreani_Utils::andreani_log( '[CONFIG] No hay configuración activa de Andreani - verifique que el método de envío esté configurado y activado', 'warning' );
@@ -54,8 +52,8 @@ class Andreani_Api_Manager {
         }
 
         try {
-            self::$api_instance = self::create_api_instance($settings);
-            $tipo = isset( $settings['tipo_cliente'] ) ? $settings['tipo_cliente'] : 'corporativo';
+            self::$api_instance = self::create_api_instance( $settings );
+            $tipo = Andreani_Settings_Service::get_client_type();
             Andreani_Utils::andreani_log( "[CONFIG] API inicializada correctamente - Tipo cliente: {$tipo}", 'info' );
         } catch ( Exception $e ) {
             Andreani_Utils::andreani_log( '[CONFIG] Error al inicializar API: ' . $e->getMessage(), 'error' );
@@ -64,77 +62,12 @@ class Andreani_Api_Manager {
     }
 
     /**
-     * Buscar configuración activa
+     * Obtener el tipo de cliente configurado
      *
-     * @return array
+     * @return string 'pyme' o 'corporativo'
      */
-    private static function get_andreani_settings() {
-        if ( self::$settings_cache !== null ) {
-            return self::$settings_cache;
-        }
-
-        $cached_settings = get_transient( 'andreani_active_settings' );
-        if ( $cached_settings !== false && is_array( $cached_settings ) ) {
-            self::$settings_cache = $cached_settings;
-            return $cached_settings;
-        }
-
-        $settings = self::find_active_settings();
-
-        if ( ! empty( $settings ) ) {
-            set_transient( 'andreani_active_settings', $settings, self::CACHE_TTL_SETTINGS );
-            self::$settings_cache = $settings;
-        }
-
-        return $settings;
-    }
-
-    /**
-     * Busca la configuración activa en la base de datos
-     *
-     * @return array
-     */
-    private static function find_active_settings() {
-        global $wpdb;
-        
-        $option_pattern = $wpdb->esc_like( 'woocommerce_' . ANDREANI_SHIPPING_METHOD_ID . '_' ) . '%' . $wpdb->esc_like( '_settings' );
-        $cache_key = 'andreani_settings_query_' . md5( $option_pattern );
-        
-        $results = wp_cache_get( $cache_key, 'andreani' );
-        
-        if ( false === $results ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Necesaria para buscar configuración con patrón LIKE
-            $results = $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s",
-                    $option_pattern
-                ),
-                ARRAY_A
-            );
-            
-            wp_cache_set( $cache_key, $results, 'andreani', 5 * MINUTE_IN_SECONDS );
-        }
-
-        if ( empty( $results ) ) {
-            return array();
-        }
-
-        foreach ( $results as $row ) {
-            $settings = maybe_unserialize( $row['option_value'] );
-
-            if ( ! is_array( $settings ) ) {
-                continue;
-            }
-
-            // Buscar la primera configuración que tenga credenciales válidas
-            if ( ! empty( $settings['hash_andreani'] ) && ! empty( $settings['cp_origen'] ) ) {
-                if ( preg_match( '/woocommerce_' . preg_quote( ANDREANI_SHIPPING_METHOD_ID, '/' ) . '_(\d+)_settings/', $row['option_name'], $matches ) ) {
-                    return $settings;
-                }
-            }
-        }
-
-        return array();
+    public static function get_client_type() {
+        return Andreani_Settings_Service::get_client_type();
     }
 
     /**
@@ -186,13 +119,13 @@ class Andreani_Api_Manager {
     /**
      * Método estático para delegar llamadas a la instancia de la API configurada
      *
-     * @param string $method
-     * @param array $args
+     * @param string $method Nombre del método
+     * @param array  $args   Argumentos
      * @return mixed|null
      */
     public static function __callStatic( $method, $args ) {
-        $cache_result = self::handle_cache($method, $args);
-        if ($cache_result !== null) {
+        $cache_result = Andreani_Cache_Service::get( $method, $args );
+        if ( $cache_result !== null ) {
             return $cache_result;
         }
 
@@ -202,82 +135,9 @@ class Andreani_Api_Manager {
         }
 
         $result = call_user_func_array( array( $api, $method ), $args );
-
-        self::save_to_cache($method, $args, $result);
+        Andreani_Cache_Service::set( $method, $args, $result );
 
         return $result;
-    }
-
-    /**
-     * Maneja la lógica de cache para diferentes métodos
-     *
-     * @param string $method
-     * @param array $args
-     * @return mixed|null
-     */
-    private static function handle_cache($method, $args) {
-        $cache_key = null;
-
-        switch ($method) {
-            case 'get_sucursales':
-                if (!empty($args[0])) {
-                    $cache_key = 'andreani_sucursales_' . $args[0];
-                }
-                break;
-
-            case 'get_cotizacion':
-                if (!empty($args[0])) {
-                    $package_hash = md5(serialize($args[0]));
-                    $cache_key = 'andreani_cotizacion_' . $package_hash;
-                }
-                break;
-        }
-
-        if ($cache_key) {
-            $cached_result = get_transient($cache_key);
-            if ($cached_result !== false) {
-                return $cached_result;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Guarda resultados en cache según el método
-     *
-     * @param string $method
-     * @param array $args
-     * @param mixed $result
-     */
-    private static function save_to_cache($method, $args, $result) {
-        if (is_wp_error($result) || empty($result)) {
-            return;
-        }
-
-        $cache_key = null;
-        $ttl = 0;
-
-        switch ($method) {
-            case 'get_sucursales':
-                if (!empty($args[0])) {
-                    $cache_key = 'andreani_sucursales_' . $args[0];
-                    $ttl = self::CACHE_TTL_SUCURSALES;
-                }
-                break;
-
-            case 'get_cotizacion':
-                if (!empty($args[0]) && isset($result['rates']) && !empty($result['rates'])) {
-                    $package_hash = md5(serialize($args[0]));
-                    $cache_key = 'andreani_cotizacion_' . $package_hash;
-                    $ttl = self::CACHE_TTL_COTIZACION;
-                }
-                break;
-        }
-
-        if ($cache_key && $ttl > 0) {
-            set_transient($cache_key, $result, $ttl);
-        }
     }
 
     /**
@@ -311,11 +171,7 @@ class Andreani_Api_Manager {
      * Útil cuando se actualiza la configuración
      */
     public static function clear_settings_cache() {
-        delete_transient('andreani_active_settings');
-        self::$settings_cache = null;
+        Andreani_Settings_Service::clear_cache();
         self::$api_instance = null;
-        $option_pattern = 'woocommerce_' . ANDREANI_SHIPPING_METHOD_ID . '_';
-        $cache_key = 'andreani_settings_query_' . md5( $option_pattern . '%_settings' );
-        wp_cache_delete( $cache_key, 'andreani' );
     }
 }

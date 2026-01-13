@@ -21,13 +21,14 @@ class Andreani_Utils {
      */
     public static function make_request( $method, $endpoint, $body = array(), $headers = array('Content-Type' => 'application/json'), $retries = 0, $timeout = null ) {
         if ( null === $timeout || $timeout <= 0 ) {
-            $timeout = 15;
+            $timeout = 30;
         }
 
         $args = array(
             'method'  => $method,
             'headers' => $headers,
             'timeout' => $timeout,
+            'httpversion' => '1.1',
         );
 
         if ( ! empty( $body ) && 'GET' !== $method ) {
@@ -129,70 +130,21 @@ class Andreani_Utils {
     }
 
     /**
-     * Cache para el estado del modo debug
-     *
-     * @var bool|null
-     */
-    private static $debug_mode_cache = null;
-
-    /**
      * Verificar si el modo debug está habilitado
+     * Utiliza el Settings Service centralizado
      *
      * @return bool
      */
     private static function is_debug_mode_enabled() {
-        if ( self::$debug_mode_cache !== null ) {
-            return self::$debug_mode_cache;
-        }
-
         if ( ! function_exists( 'WC' ) ) {
-            self::$debug_mode_cache = false;
             return false;
         }
 
-        $cached_settings = get_transient( 'andreani_active_settings' );
-        if ( $cached_settings !== false && is_array( $cached_settings ) ) {
-            if ( ! isset( $cached_settings['modo_debug'] ) ) {
-                self::$debug_mode_cache = false;
-                return false;
-            }
-            self::$debug_mode_cache = ( $cached_settings['modo_debug'] === 'yes' );
-            return self::$debug_mode_cache;
+        if ( ! class_exists( 'Andreani_Settings_Service' ) ) {
+            return false;
         }
 
-        global $wpdb;
-        $option_pattern = $wpdb->esc_like( 'woocommerce_andreani_shipping_' ) . '%' . $wpdb->esc_like( '_settings' );
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $results = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1",
-                $option_pattern
-            ),
-            ARRAY_A
-        );
-
-        if ( ! empty( $results ) ) {
-            $settings = maybe_unserialize( $results[0]['option_value'] );
-            if ( is_array( $settings ) ) {
-                if ( ! isset( $settings['modo_debug'] ) ) {
-                    self::$debug_mode_cache = false;
-                    return false;
-                }
-                self::$debug_mode_cache = ( $settings['modo_debug'] === 'yes' );
-                return self::$debug_mode_cache;
-            }
-        }
-
-        self::$debug_mode_cache = false;
-        return false;
-    }
-
-    /**
-     * Limpiar cache del modo debug (llamar cuando se actualiza la configuración)
-     */
-    public static function clear_debug_mode_cache() {
-        self::$debug_mode_cache = null;
+        return Andreani_Settings_Service::is_debug_enabled();
     }
 
     /**

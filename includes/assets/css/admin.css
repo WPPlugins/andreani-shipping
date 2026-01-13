@@ -444,3 +444,322 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Shipments Page & Common Components
+   ========================================================================== */
+
+:root {
+  --andreani-primary: #e31e24;
+  --andreani-primary-hover: #c71a1f;
+  --andreani-success: #00a32a;
+  --andreani-success-bg: #d4edda;
+  --andreani-warning: #dba617;
+  --andreani-warning-bg: #fff3cd;
+  --andreani-error: #d63638;
+  --andreani-error-bg: #f8d7da;
+  --andreani-pending: #996800;
+  --andreani-pending-bg: #fcf0e3;
+  --andreani-corpo: #0073aa;
+  --andreani-corpo-bg: #e7f3ff;
+  --andreani-pyme-color: #9a4e00;
+  --andreani-gray: #646970;
+  --andreani-gray-light: #f0f0f1;
+  --andreani-border: #c3c4c7;
+  --andreani-radius: 4px;
+  --andreani-transition: 0.2s ease;
+}
+
+/* Copy to clipboard */
+.andreani-copy-number {
+  cursor: pointer;
+  transition: all var(--andreani-transition);
+  user-select: none;
+}
+
+.andreani-copy-number:hover {
+  box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.andreani-copy-number:active {
+  transform: translateY(0);
+}
+
+.andreani-copy-number.copied {
+  animation: andreaniCopySuccess 0.6s ease;
+}
+
+@keyframes andreaniCopySuccess {
+  0% { box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3); }
+  50% {
+    box-shadow: 0 4px 16px rgba(40, 167, 69, 0.5);
+    transform: scale(1.05);
+  }
+  100% {
+    box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+    transform: scale(1);
+  }
+}
+
+.andreani-inline-copied {
+  display: inline-block;
+  margin-left: 8px;
+  color: var(--andreani-success);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+  animation: andreaniFadeIn 0.3s ease;
+}
+
+@keyframes andreaniFadeIn {
+  from { opacity: 0; transform: translateX(-5px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Status badges for shipments */
+.andreani-status {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: var(--andreani-radius);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.andreani-status--success {
+  background: var(--andreani-success-bg);
+  color: #155724;
+}
+
+.andreani-status--pending {
+  background: var(--andreani-warning-bg);
+  color: #856404;
+}
+
+.andreani-status--error {
+  background: var(--andreani-error-bg);
+  color: #721c24;
+}
+
+.andreani-status--none {
+  background: #e2e3e5;
+  color: #6c757d;
+}
+
+/* Order List Column */
+.column-andreani_envio {
+  width: 50px;
+  text-align: center;
+}
+
+.manage-column.column-andreani_envio {
+  text-align: center;
+}
+
+.column-andreani_envio img {
+  vertical-align: middle;
+  transition: transform var(--andreani-transition);
+  max-width: 50px;
+  height: auto;
+}
+
+.column-andreani_envio img:hover {
+  transform: scale(1.1);
+}
+
+/* Tracking column */
+.andreani-tracking-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.andreani-tracking-code {
+  display: inline-block;
+  max-width: 140px;
+  font-size: 12px;
+  font-family: monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.andreani-tracking-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: #fff;
+  border: 1px solid var(--andreani-border);
+  border-radius: var(--andreani-radius);
+  cursor: pointer;
+  transition: all var(--andreani-transition);
+  flex-shrink: 0;
+}
+
+.andreani-tracking-copy:hover {
+  background: var(--andreani-gray-light);
+  border-color: var(--andreani-primary);
+  color: var(--andreani-primary);
+}
+
+.andreani-tracking-copy svg {
+  width: 14px;
+  height: 14px;
+}
+
+.andreani-tracking-copy.copied {
+  background: var(--andreani-success-bg);
+  border-color: var(--andreani-success);
+  color: var(--andreani-success);
+}
+
+.andreani-tracking-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: #fff;
+  border: 1px solid var(--andreani-border);
+  border-radius: var(--andreani-radius);
+  color: var(--andreani-gray);
+  text-decoration: none;
+  transition: all var(--andreani-transition);
+  flex-shrink: 0;
+}
+
+.andreani-tracking-link:hover {
+  background: var(--andreani-gray-light);
+  border-color: var(--andreani-primary);
+  color: var(--andreani-primary);
+}
+
+.andreani-tracking-link .dashicons {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+}
+
+.andreani-tracking-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.andreani-tracking--empty {
+  color: var(--andreani-gray);
+}
+
+/* Responsive tracking */
+@media screen and (max-width: 1200px) {
+  .andreani-tracking-code {
+    max-width: 100px;
+  }
+}
+
+@media screen and (max-width: 960px) {
+  .andreani-tracking-code {
+    max-width: 70px;
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+
+  .andreani-tracking-copy,
+  .andreani-tracking-link {
+    width: 24px;
+    height: 24px;
+  }
+
+  .andreani-tracking-copy svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .andreani-tracking-link .dashicons {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media screen and (max-width: 782px) {
+  .andreani-tracking-wrapper {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .andreani-tracking-code {
+    max-width: 100%;
+    flex: 1 1 auto;
+  }
+}
+
+/* Shipments page full width */
+.andreani-shipments-wrap {
+  max-width: 100%;
+  margin-right: 20px;
+}
+
+.andreani-shipments-wrap .wp-list-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+/* Shipments table columns */
+.andreani-shipments-wrap .column-cb {
+  width: 35px;
+}
+
+.andreani-shipments-wrap .column-order_number {
+  width: 70px;
+}
+
+.andreani-shipments-wrap .column-customer {
+  width: 14%;
+}
+
+.andreani-shipments-wrap .column-destination {
+  width: 12%;
+}
+
+.andreani-shipments-wrap .column-products {
+  width: 18%;
+}
+
+.andreani-shipments-wrap .column-client_type {
+  width: 70px;
+  text-align: center;
+}
+
+.andreani-shipments-wrap .column-status {
+  width: 100px;
+  text-align: center;
+}
+
+.andreani-shipments-wrap .column-tracking {
+  width: 20%;
+}
+
+.andreani-shipments-wrap .column-date {
+  width: 90px;
+}
+
+.andreani-shipments-wrap .column-actions {
+  width: 120px;
+  text-align: center;
+}
+
+.andreani-shipments-wrap td.column-actions {
+  white-space: nowrap;
+}
+
+.andreani-shipments-wrap td {
+  vertical-align: middle;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
