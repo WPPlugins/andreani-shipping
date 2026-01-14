@@ -14,6 +14,11 @@ return array(
 		'default' => '',
 	),
 
+	'contratos_deshabilitados' => array(
+		'type'    => 'hidden',
+		'default' => '',
+	),
+
 	'hash_andreani' => array(
 		'title'       => __( 'Credencial ID (*)', 'andreani-shipping' ),
 		'type'        => 'text',

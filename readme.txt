@@ -4,7 +4,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 Contributors: integracionandreani
 Donate link: 
 Tags: woocommerce, shipping, andreani, envio, logistica
@@ -65,6 +65,11 @@ Este plugin se conecta a las APIs de Andreani para obtener información de enví
 **Política de privacidad:** https://www.andreani.com/politica-de-privacidad
 
 == Changelog ==
+
+= 1.4.1 =
+* Nueva funcionalidad para activar y desactivar contratos de forma individual
+* Rediseño del selector de contratos en la configuración del método de envío
+* Mejoras visuales en el panel de administración
 
 = 1.4.0 =
 * Nueva grilla administrativa para gestionar todos los envíos de Andreani desde un solo lugar

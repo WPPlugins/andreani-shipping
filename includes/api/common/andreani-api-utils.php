@@ -82,6 +82,9 @@ class Andreani_Api_Utils {
         $shipping_rates = array();
         $codes_used = array();
 
+        $contratos_deshabilitados = Andreani_Settings_Service::get( 'contratos_deshabilitados', '' );
+        $deshabilitados_arr = ! empty( $contratos_deshabilitados ) ? array_map( 'trim', explode( ',', $contratos_deshabilitados ) ) : array();
+
         $aplicar_envio_gratis = false;
         if ( $envio_gratis ) {
             $aplicar_envio_gratis = ( $monto_minimo <= 0 ) || ( $cart_total >= $monto_minimo );
@@ -89,6 +92,11 @@ class Andreani_Api_Utils {
 
         foreach ($rates as $rate) {
             $code = $rate['code'];
+
+            if ( in_array( $code, $deshabilitados_arr, true ) ) {
+                continue;
+            }
+
             if (!in_array($code, $codes_used)) {
                 $cost = $aplicar_envio_gratis ? 0 : $rate['total'];
                 $label = "Andreani (" . sprintf("%s", $rate['code']) . ")";
@@ -193,13 +201,14 @@ class Andreani_Api_Utils {
      */
     public static function get_order_destination_data($order) {
         $order_id = $order->get_id();
-        
+
         $use_shipping = !empty($order->get_shipping_address_1()) && (
             $order->get_shipping_address_1() !== $order->get_billing_address_1() ||
             $order->get_shipping_postcode() !== $order->get_billing_postcode()
         );
 
         $destination_address = $use_shipping ? $order->get_shipping_address_1() : $order->get_billing_address_1();
+        $destination_address_2 = $use_shipping ? $order->get_shipping_address_2() : $order->get_billing_address_2();
         $destination_postcode = $use_shipping ? $order->get_shipping_postcode() : $order->get_billing_postcode();
         $destination_city = $use_shipping ? $order->get_shipping_city() : $order->get_billing_city();
 
@@ -215,6 +224,7 @@ class Andreani_Api_Utils {
         return array(
             'use_shipping' => $use_shipping,
             'address' => $destination_address,
+            'address_2' => $destination_address_2,
             'postcode' => $destination_postcode,
             'city' => $destination_city
         );

@@ -14,6 +14,7 @@
       this.initCredentialEdit();
       this.initEnvioGratisToggle();
       this.initRefreshContratos();
+      this.initContratosToggle();
     },
 
     addTooltipSpacing() {
@@ -76,6 +77,39 @@
           }
         });
       });
+    },
+
+    initContratosToggle() {
+      const $checkboxes = $('.andreani-contrato-checkbox');
+      const $hiddenField = $('input[id*="contratos_deshabilitados"]');
+
+      if ($checkboxes.length === 0 || $hiddenField.length === 0) return;
+
+      $checkboxes.on('change', function() {
+        const $checkbox = $(this);
+        const $item = $checkbox.closest('.andreani-contrato-item');
+
+        if ($checkbox.is(':checked')) {
+          $item.removeClass('andreani-contrato-item--disabled');
+        } else {
+          $item.addClass('andreani-contrato-item--disabled');
+        }
+
+        AndreaniAdmin.updateContratosDeshabilitados();
+      });
+    },
+
+    updateContratosDeshabilitados() {
+      const $hiddenField = $('input[id*="contratos_deshabilitados"]');
+      const deshabilitados = [];
+
+      $('.andreani-contrato-checkbox').each(function() {
+        if (!$(this).is(':checked')) {
+          deshabilitados.push($(this).data('contrato'));
+        }
+      });
+
+      $hiddenField.val(deshabilitados.join(','));
     },
 
     initEnvioGratisToggle() {

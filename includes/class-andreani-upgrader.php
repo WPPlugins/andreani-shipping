@@ -27,6 +27,10 @@ class Andreani_Upgrader {
 	}
 
 	private static function run_pending_upgrades( $from_version ) {
+		if ( $from_version === '0' ) {
+			return;
+		}
+
 		foreach ( self::$upgrades as $version => $method ) {
 			if ( version_compare( $from_version, $version, '<' ) && method_exists( __CLASS__, $method ) ) {
 				Andreani_Utils::andreani_log( "[UPGRADE] Ejecutando migración a v{$version}", 'info' );

@@ -9,7 +9,6 @@ defined( 'ABSPATH' ) || exit;
 
 class Andreani_Api_Config {
     private static $api_base_url = 'https://woocommerce-api-acom.andreani.com';
-    // private static $api_base_url = 'http://host.docker.internal:5000';
 
     public static function get_api_base_url() {
         return self::$api_base_url;
