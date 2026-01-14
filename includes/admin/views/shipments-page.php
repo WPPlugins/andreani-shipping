@@ -116,7 +116,38 @@ defined( 'ABSPATH' ) || exit;
 	color: #0073aa;
 }
 
-.andreani-historial-btn.button,
+.andreani-historial-btn.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px !important;
+	height: 32px !important;
+	min-height: 32px;
+	min-width: 32px;
+	padding: 0 !important;
+	border-radius: 50% !important;
+	transition: all 0.2s ease;
+	border: 1px solid #e31e24;
+	background: #fff;
+}
+
+.andreani-historial-btn.button:hover {
+	background: #fff5f5;
+	border-color: #c41a1f;
+	box-shadow: 0 2px 8px rgba(227, 30, 36, 0.3);
+}
+
+.andreani-historial-btn svg {
+	width: 22px;
+	height: 22px;
+	color: #e31e24;
+	transition: color 0.2s ease;
+}
+
+.andreani-historial-btn:hover svg {
+	color: #c41a1f;
+}
+
 .andreani-logs-btn.button {
 	display: inline-flex;
 	align-items: center;
@@ -132,14 +163,12 @@ defined( 'ABSPATH' ) || exit;
 	background: #fff;
 }
 
-.andreani-historial-btn.button:hover,
 .andreani-logs-btn.button:hover {
 	background: #f0f0f1;
 	border-color: #0073aa;
 	box-shadow: 0 2px 8px rgba(0,115,170,0.2);
 }
 
-.andreani-historial-btn svg,
 .andreani-logs-btn svg {
 	width: 18px;
 	height: 18px;
@@ -147,7 +176,6 @@ defined( 'ABSPATH' ) || exit;
 	transition: color 0.2s ease;
 }
 
-.andreani-historial-btn:hover svg,
 .andreani-logs-btn:hover svg {
 	color: #0073aa;
 }

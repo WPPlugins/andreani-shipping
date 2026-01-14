@@ -142,6 +142,11 @@ class Andreani_Pyme_Api extends Andreani_Base_Api {
 			$order->update_meta_data( '_order_andreani_pedido_id', sanitize_text_field( $pedido_id ) );
 			$order->update_meta_data( '_order_andreani_created', true );
 			$order->update_meta_data( '_order_andreani_client_type', static::$client_type );
+
+			$shipping_method = $order->get_meta( '_chosen_shipping', true );
+			$delivery_mode   = Andreani_Api_Utils::get_delivery_mode_from_shipping_method( $shipping_method, static::SHIPPING_METHOD_PREFIX );
+			$order->update_meta_data( '_order_andreani_delivery_mode', sanitize_text_field( $delivery_mode ) );
+
 			$order->save();
 			Andreani_Utils::andreani_log(
 				"[ORDEN #{$order_id}] Creada exitosamente en Andreani Pyme - Pedido ID: {$pedido_id}",

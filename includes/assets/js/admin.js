@@ -11,10 +11,76 @@
     init() {
       this.bindEvents();
       this.addTooltipSpacing();
+      this.initCollapsibleCards();
+      this.initCredentialVisibility();
       this.initCredentialEdit();
       this.initEnvioGratisToggle();
       this.initRefreshContratos();
       this.initContratosToggle();
+    },
+
+    initCollapsibleCards() {
+      const $cards = $('.andreani-settings-card--collapsible');
+      if ($cards.length === 0) return;
+
+      $cards.each(function() {
+        const $card = $(this);
+        const $header = $card.find('.andreani-settings-card__header');
+
+        $header.on('click', function(e) {
+          if ($(e.target).closest('.andreani-refresh-contratos, .andreani-badge, input, button:not(.andreani-settings-card__toggle)').length) {
+            return;
+          }
+          AndreaniAdmin.toggleCard($card);
+        });
+      });
+    },
+
+    toggleCard($card) {
+      const isCollapsed = $card.hasClass('andreani-settings-card--collapsed');
+
+      if (isCollapsed) {
+        $card.removeClass('andreani-settings-card--collapsed').addClass('andreani-settings-card--expanded');
+      } else {
+        $card.removeClass('andreani-settings-card--expanded').addClass('andreani-settings-card--collapsed');
+      }
+    },
+
+    initCredentialVisibility() {
+      const $credentialField = $('input[id*="hash_andreani"]');
+      if ($credentialField.length === 0) return;
+
+      const $parent = $credentialField.parent();
+      const $wrapper = $('<div class="andreani-credential-wrapper"></div>');
+
+      $credentialField.wrap($wrapper);
+
+      $credentialField.attr('type', 'password');
+
+      const $toggleBtn = $(
+        '<button type="button" class="andreani-credential-toggle" title="Mostrar/ocultar credencial">' +
+          '<svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>' +
+          '<svg class="eye-open" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>' +
+        '</button>'
+      );
+
+      $credentialField.after($toggleBtn);
+
+      $toggleBtn.on('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const $btn = $(this);
+        const $input = $btn.siblings('input');
+        const isVisible = $btn.hasClass('andreani-credential-toggle--visible');
+
+        if (isVisible) {
+          $input.attr('type', 'password');
+          $btn.removeClass('andreani-credential-toggle--visible');
+        } else {
+          $input.attr('type', 'text');
+          $btn.addClass('andreani-credential-toggle--visible');
+        }
+      });
     },
 
     addTooltipSpacing() {
@@ -30,13 +96,15 @@
       this.originalCredential = $credentialField.val();
 
       const $cancelBtn = $(
-        '<button type="button" class="andreani-cancel-edit">' +
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>' +
-          "Cancelar" +
-          "</button>"
+        '<button type="button" class="andreani-cancel-edit">Cancelar</button>'
       );
 
-      $credentialField.after($cancelBtn);
+      const $wrapper = $credentialField.closest('.andreani-credential-wrapper');
+      if ($wrapper.length) {
+        $wrapper.after($cancelBtn);
+      } else {
+        $credentialField.after($cancelBtn);
+      }
       $cancelBtn.hide();
     },
 
@@ -88,6 +156,7 @@
       $checkboxes.on('change', function() {
         const $checkbox = $(this);
         const $item = $checkbox.closest('.andreani-contrato-item');
+        const $card = $checkbox.closest('.andreani-settings-card');
 
         if ($checkbox.is(':checked')) {
           $item.removeClass('andreani-contrato-item--disabled');
@@ -96,7 +165,17 @@
         }
 
         AndreaniAdmin.updateContratosDeshabilitados();
+        AndreaniAdmin.updateContratosStats($card);
       });
+    },
+
+    updateContratosStats($card) {
+      const $checkboxes = $card.find('.andreani-contrato-checkbox');
+      const total = $checkboxes.length;
+      const enabled = $checkboxes.filter(':checked').length;
+
+      const $stats = $card.find('.andreani-contratos-stats');
+      $stats.find('.andreani-contratos-stats__count').text(enabled + '/' + total);
     },
 
     updateContratosDeshabilitados() {
@@ -504,15 +583,8 @@
      */
     showCopySuccess: function($el) {
       $el.addClass('copied');
-      $el.siblings('.andreani-inline-copied').remove();
-
-      const $inline = $('<span class="andreani-inline-copied"></span>')
-        .text(AndreaniShipments.config.i18n?.copy_success || 'Copiado!');
-
-      $el.after($inline);
 
       setTimeout(function() {
-        $inline.remove();
         $el.removeClass('copied');
       }, 1500);
     },

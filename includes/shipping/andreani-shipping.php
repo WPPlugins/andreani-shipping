@@ -82,7 +82,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				<img class="andreani-settings-header__logo" src="<?php echo esc_url( $logo_url ); ?>" alt="Andreani" />
 			</div>
 
-			<div class="andreani-settings-card">
+			<div class="andreani-settings-card andreani-settings-card--collapsible andreani-settings-card--expanded" data-card="credentials">
 				<div class="andreani-settings-card__header">
 					<div class="andreani-settings-card__icon">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
@@ -93,6 +93,9 @@ class Andreani_Shipping extends WC_Shipping_Method {
 							<?php echo esc_html( $tipo_label ); ?>
 						</span>
 					<?php endif; ?>
+					<button type="button" class="andreani-settings-card__toggle" aria-label="<?php esc_attr_e( 'Expandir/colapsar sección', 'andreani-shipping' ); ?>">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+					</button>
 				</div>
 				<div class="andreani-settings-card__body">
 					<table class="form-table">
@@ -126,17 +129,28 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				}
 
 				if ( ! empty( $contratos ) ) :
+				$total_contratos = count( $contratos );
+				$deshabilitados_corpo = 0;
+				foreach ( $contratos as $c ) {
+					if ( in_array( $c['modoDeEntregaNombre'], $contratos_deshabilitados_arr, true ) ) {
+						$deshabilitados_corpo++;
+					}
+				}
+				$habilitados_corpo = $total_contratos - $deshabilitados_corpo;
 			?>
-			<div class="andreani-settings-card andreani-settings-card--contratos">
+			<div class="andreani-settings-card andreani-settings-card--contratos andreani-settings-card--collapsible andreani-settings-card--collapsed" data-card="contratos-corpo">
 				<div class="andreani-settings-card__header">
 					<div class="andreani-settings-card__icon">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
 					</div>
 					<h3 class="andreani-settings-card__title"><?php esc_html_e( 'Contratos Disponibles', 'andreani-shipping' ); ?></h3>
-					<span class="andreani-badge andreani-badge--info"><?php echo esc_html( count( $contratos ) ); ?></span>
+					<span class="andreani-contratos-stats" data-total="<?php echo esc_attr( $total_contratos ); ?>">Habilitados <span class="andreani-contratos-stats__count"><?php echo esc_html( $habilitados_corpo ); ?>/<?php echo esc_html( $total_contratos ); ?></span></span>
 					<button type="button" class="andreani-refresh-contratos" data-nonce="<?php echo esc_attr( wp_create_nonce( 'andreani_refresh_contratos' ) ); ?>">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
 						<?php esc_html_e( 'Actualizar', 'andreani-shipping' ); ?>
+					</button>
+					<button type="button" class="andreani-settings-card__toggle" aria-label="<?php esc_attr_e( 'Expandir/colapsar sección', 'andreani-shipping' ); ?>">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
 					</button>
 				</div>
 				<div class="andreani-settings-card__body">
@@ -200,17 +214,24 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				} );
 
 				if ( ! empty( $contratos_pyme ) ) :
+				$total_pyme = count( $contratos_pyme );
+				$deshabilitados_pyme = 0;
+				foreach ( $contratos_pyme as $c ) {
+					if ( in_array( $c['modoDeEntregaNombre'], $contratos_deshabilitados_arr, true ) ) {
+						$deshabilitados_pyme++;
+					}
+				}
+				$habilitados_pyme = $total_pyme - $deshabilitados_pyme;
 			?>
-			<div class="andreani-settings-card andreani-settings-card--contratos">
+			<div class="andreani-settings-card andreani-settings-card--contratos andreani-settings-card--collapsible andreani-settings-card--collapsed" data-card="contratos-pyme">
 				<div class="andreani-settings-card__header">
 					<div class="andreani-settings-card__icon">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
 					</div>
 					<h3 class="andreani-settings-card__title"><?php esc_html_e( 'Modos de Entrega Disponibles', 'andreani-shipping' ); ?></h3>
-					<span class="andreani-badge andreani-badge--info"><?php echo esc_html( count( $contratos_pyme ) ); ?></span>
-					<button type="button" class="andreani-refresh-contratos" data-nonce="<?php echo esc_attr( wp_create_nonce( 'andreani_refresh_contratos' ) ); ?>">
-						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
-						<?php esc_html_e( 'Actualizar', 'andreani-shipping' ); ?>
+					<span class="andreani-contratos-stats" data-total="<?php echo esc_attr( $total_pyme ); ?>">Habilitados <span class="andreani-contratos-stats__count"><?php echo esc_html( $habilitados_pyme ); ?>/<?php echo esc_html( $total_pyme ); ?></span></span>
+					<button type="button" class="andreani-settings-card__toggle" aria-label="<?php esc_attr_e( 'Expandir/colapsar sección', 'andreani-shipping' ); ?>">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
 					</button>
 				</div>
 				<div class="andreani-settings-card__body">
