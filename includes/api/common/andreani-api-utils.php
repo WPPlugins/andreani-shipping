@@ -129,21 +129,11 @@ class Andreani_Api_Utils {
             }
 
             $cost = $aplicar_gratis ? 0 : $rate['total'];
-            
-            if ( ! $aplicar_gratis && $costo_adicional > 0 ) {
-                $cost += $costo_adicional;
-            }
 
             $label = 'Andreani (' . $rate['code'] . ')';
 
             if ( $aplicar_gratis ) {
                 $label .= ' - ¡Envío gratis!';
-            } elseif ( $costo_adicional > 0 ) {
-                if ( ! empty( $motivo ) ) {
-                    $label .= ' + Costos adicionales (' . esc_html( $motivo ) . ')';
-                } else {
-                    $label .= ' + Costos adicionales';
-                }
             }
 
             $shipping_rates[] = array(

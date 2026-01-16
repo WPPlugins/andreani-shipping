@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 
 class Andreani_Plugin {
     private static $instance = null;
-    public $version = '1.4.3';
+    public $version = '1.4.4';
 
     private function __construct() {
         $this->define_constants();
