@@ -44,7 +44,6 @@
 
       $(document.body).on("updated_checkout", () => {
         debouncedCheck();
-        this.bindCheckoutValidation();
       });
 
       $(document).on("click focus", "#sucursales_andreani", () => {
@@ -265,20 +264,8 @@
     },
 
     setupPostcodeValidation() {
-      $("#billing_postcode, #shipping_postcode").attr("maxlength", 4);
-
-      $(document).on("keypress", "#billing_postcode, #shipping_postcode", (e) => {
-        const allowedKeys = [8, 9, 27, 13, 46];
-        const isNumber = e.which >= 48 && e.which <= 57;
-
-        if (allowedKeys.includes(e.which) || (e.ctrlKey && [65, 67, 86, 88].includes(e.which))) {
-          return;
-        }
-
-        if (!isNumber) {
-          e.preventDefault();
-        }
-      });
+      // No modificamos los campos de CP globales para evitar conflictos con otros plugins
+      // La validación de formato se hace en el backend (validate_postcode)
     },
   };
 

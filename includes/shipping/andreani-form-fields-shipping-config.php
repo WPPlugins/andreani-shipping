@@ -14,9 +14,11 @@ return array(
 		'default' => '',
 	),
 
-	'contratos_deshabilitados' => array(
+	// Config unificada por modo/contrato (JSON)
+	// Estructura: {"modo": {"enabled": true, "costo_adicional": 0, "motivo": "", "envio_gratis": false, "envio_gratis_monto": 0}}
+	'config_por_modo' => array(
 		'type'    => 'hidden',
-		'default' => '',
+		'default' => '{}',
 	),
 
 	'hash_andreani' => array(
@@ -31,28 +33,6 @@ return array(
 		'type'        => 'text',
 		'description' => __( 'Código postal de donde salen los envíos.', 'andreani-shipping' ),
 		'desc_tip'    => true,
-	),
-
-	'envio_gratis' => array(
-		'title'       => __( 'Envío sin cargo al cliente', 'andreani-shipping' ),
-		'label'       => __( 'El cliente no paga el costo de envío', 'andreani-shipping' ),
-		'type'        => 'checkbox',
-		'default'     => 'no',
-		'description' => __( 'La orden se crea normalmente en Andreani pero el cliente ve $0.', 'andreani-shipping' ),
-		'desc_tip'    => true,
-	),
-
-	'envio_gratis_monto_minimo' => array(
-		'title'       => __( 'Monto mínimo para envío gratis', 'andreani-shipping' ),
-		'type'        => 'number',
-		'default'     => '',
-		'placeholder' => __( 'Sin mínimo', 'andreani-shipping' ),
-		'description' => __( 'Monto mínimo de compra para aplicar envío gratis. Dejar vacío para que siempre sea gratis.', 'andreani-shipping' ),
-		'desc_tip'    => true,
-		'custom_attributes' => array(
-			'min'  => '0',
-			'step' => '1',
-		),
 	),
 
 	'mostrar_sin_decimales' => array(

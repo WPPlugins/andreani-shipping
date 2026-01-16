@@ -29,6 +29,7 @@ class Andreani_Checkout {
         add_action('wp_ajax_andreani_get_sucursales', array($this, 'ajax_get_sucursales'));
         add_action('wp_ajax_nopriv_andreani_get_sucursales', array($this, 'ajax_get_sucursales'));
         add_action('woocommerce_checkout_process', array($this, 'validate_sucursal_field'));
+        add_action('woocommerce_cart_calculate_fees', array($this, 'agregar_costo_adicional'));
     }
 
     /**
@@ -482,10 +483,74 @@ class Andreani_Checkout {
         if ($needs_sucursal) {
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce maneja la verificación del nonce
             $sucursal_id = isset($_POST['sucursales_andreani']) ? sanitize_text_field(wp_unslash($_POST['sucursales_andreani'])) : '';
-            
+
             if (empty($sucursal_id) || $sucursal_id === '0') {
                 wc_add_notice(__('Por favor seleccione una sucursal de Andreani para continuar con su pedido.', 'andreani-shipping'), 'error');
             }
         }
+    }
+
+    /**
+     * Agregar costo adicional como fee según el modo de entrega seleccionado
+     */
+    public function agregar_costo_adicional() {
+        if ( is_admin() && ! defined( 'DOING_AJAX' ) ) {
+            return;
+        }
+
+        $chosen_methods = WC()->session->get( 'chosen_shipping_methods' );
+        if ( empty( $chosen_methods ) ) {
+            return;
+        }
+
+        $method = $chosen_methods[0];
+        if ( strpos( $method, 'andreani' ) === false ) {
+            return;
+        }
+
+        $modo = $this->extraer_modo_de_metodo( $method );
+        if ( ! $modo ) {
+            return;
+        }
+
+        $config_json = Andreani_Settings_Service::get( 'config_por_modo', '{}' );
+        $config_por_modo = json_decode( $config_json, true );
+        if ( ! is_array( $config_por_modo ) ) {
+            $config_por_modo = array();
+        }
+
+        $modo_config = isset( $config_por_modo[ $modo ] ) ? $config_por_modo[ $modo ] : array();
+        $costo = isset( $modo_config['costo_adicional'] ) ? floatval( $modo_config['costo_adicional'] ) : 0;
+
+        if ( $costo <= 0 ) {
+            return;
+        }
+
+        $motivo = isset( $modo_config['motivo'] ) && ! empty( $modo_config['motivo'] )
+            ? sanitize_text_field( $modo_config['motivo'] )
+            : '';
+
+        $fee_label = __( 'Costos adicionales', 'andreani-shipping' );
+        if ( ! empty( $motivo ) ) {
+            $fee_label .= ' (' . $motivo . ')';
+        }
+
+        WC()->cart->add_fee( $fee_label, $costo );
+    }
+
+    /**
+     * Extraer el modo de entrega del ID del método de envío
+     *
+     * @param string $method ID del método (ej: andreani_pyme_estándar)
+     * @return string|null Modo de entrega o null
+     */
+    private function extraer_modo_de_metodo( $method ) {
+        $prefixes = array( 'andreani_pyme_', 'andreani_corporativo_' );
+        foreach ( $prefixes as $prefix ) {
+            if ( strpos( $method, $prefix ) === 0 ) {
+                return str_replace( $prefix, '', $method );
+            }
+        }
+        return null;
     }
 }

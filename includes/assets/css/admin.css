@@ -1,3 +1,46 @@
+/* ==========================================================================
+   Andreani Shipping - Admin Styles
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   CSS Variables
+   -------------------------------------------------------------------------- */
+:root {
+  --andreani-primary: #e31e24;
+  --andreani-primary-dark: #c41a1f;
+  --andreani-primary-darker: #a31519;
+  --andreani-primary-hover: #c71a1f;
+  --andreani-success: #00a32a;
+  --andreani-success-bg: #d4edda;
+  --andreani-warning: #dba617;
+  --andreani-warning-bg: #fff3cd;
+  --andreani-error: #d63638;
+  --andreani-error-bg: #f8d7da;
+  --andreani-pending: #996800;
+  --andreani-pending-bg: #fcf0e3;
+  --andreani-corpo: #0073aa;
+  --andreani-corpo-bg: #e7f3ff;
+  --andreani-pyme-color: #9a4e00;
+  --andreani-gray: #646970;
+  --andreani-gray-dark: #1d2327;
+  --andreani-gray-medium: #667085;
+  --andreani-gray-light: #f0f0f1;
+  --andreani-gray-lighter: #f8f9fa;
+  --andreani-border: #c3c4c7;
+  --andreani-border-light: #e0e0e0;
+  --andreani-border-input: #d0d5dd;
+  --andreani-radius: 4px;
+  --andreani-radius-md: 6px;
+  --andreani-radius-lg: 8px;
+  --andreani-transition: 0.2s ease;
+  --andreani-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.05);
+  --andreani-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --andreani-shadow-primary: 0 2px 6px rgba(227, 30, 36, 0.3);
+}
+
+/* --------------------------------------------------------------------------
+   Settings Layout
+   -------------------------------------------------------------------------- */
 .andreani-settings-wrapper {
   max-width: 800px;
 }
@@ -8,9 +51,9 @@
   justify-content: space-between;
   margin-bottom: 0;
   padding: 15px 25px;
-  background: linear-gradient(135deg, #e31e24 0%, #c41a1f 100%);
-  border-radius: 8px 8px 0 0;
-  box-shadow: 0 4px 12px rgba(227, 30, 36, 0.3);
+  background: linear-gradient(135deg, var(--andreani-primary) 0%, var(--andreani-primary-dark) 100%);
+  border-radius: var(--andreani-radius-lg) var(--andreani-radius-lg) 0 0;
+  box-shadow: var(--andreani-shadow-primary);
 }
 
 .andreani-settings-header__title {
@@ -25,17 +68,20 @@
   filter: brightness(0) invert(1);
 }
 
+/* --------------------------------------------------------------------------
+   Settings Cards
+   -------------------------------------------------------------------------- */
 .andreani-settings-card {
   background-color: #fff;
   border-radius: 0;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--andreani-border-light);
   border-top: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--andreani-shadow-md);
   overflow: hidden;
 }
 
 .andreani-settings-card:not(:last-of-type) {
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--andreani-border-light);
 }
 
 .andreani-settings-card:last-of-type {
@@ -44,9 +90,9 @@
 }
 
 .andreani-settings-card__header {
-  background-color: #f8f9fa;
+  background-color: var(--andreani-gray-lighter);
   padding: 15px 20px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--andreani-border-light);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -55,8 +101,8 @@
 .andreani-settings-card__icon {
   width: 32px;
   height: 32px;
-  background-color: #e31e24;
-  border-radius: 6px;
+  background-color: var(--andreani-primary);
+  border-radius: var(--andreani-radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -73,18 +119,25 @@
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: #1d2327;
+  color: var(--andreani-gray-dark);
   flex-grow: 1;
 }
 
+.andreani-settings-card__body {
+  padding: 25px;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+/* Card Collapsible States */
 .andreani-settings-card--collapsible .andreani-settings-card__header {
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.2s ease;
+  transition: background-color var(--andreani-transition);
 }
 
 .andreani-settings-card--collapsible .andreani-settings-card__header:hover {
-  background-color: #f0f0f1;
+  background-color: var(--andreani-gray-light);
 }
 
 .andreani-settings-card__toggle {
@@ -96,16 +149,16 @@
   margin-left: 8px;
   background: transparent;
   border: none;
-  border-radius: 4px;
-  color: #667085;
+  border-radius: var(--andreani-radius);
+  color: var(--andreani-gray-medium);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--andreani-transition);
   flex-shrink: 0;
 }
 
 .andreani-settings-card__toggle:hover {
   background-color: rgba(0, 0, 0, 0.05);
-  color: #1d2327;
+  color: var(--andreani-gray-dark);
 }
 
 .andreani-settings-card__toggle svg {
@@ -119,12 +172,6 @@
   transform: rotate(-90deg);
 }
 
-.andreani-settings-card__body {
-  padding: 25px;
-  transition: all 0.3s ease;
-  overflow: hidden;
-}
-
 .andreani-settings-card--collapsed .andreani-settings-card__body {
   padding: 0 25px;
   max-height: 0;
@@ -136,6 +183,59 @@
   opacity: 1;
 }
 
+/* Card Contratos */
+.andreani-settings-card--contratos {
+  border-top: 0.5px solid var(--andreani-border-light);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.andreani-settings-card--hidden {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+  height: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Email Field (read-only above credential)
+   -------------------------------------------------------------------------- */
+.andreani-email-field {
+  width: fit-content;
+  padding: 10px 14px;
+  margin-bottom: 15px;
+  background-color: var(--andreani-gray-lighter);
+  border: 1px solid var(--andreani-border-light);
+  border-radius: var(--andreani-radius-md);
+  transition: opacity 0.3s ease, max-height 0.3s ease;
+}
+
+.andreani-email-field__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--andreani-gray-medium);
+}
+
+.andreani-email-field__value {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--andreani-gray-dark);
+}
+
+.andreani-email-field.andreani-cliente-info--hidden {
+  opacity: 0;
+  max-height: 0;
+  padding: 0 16px;
+  margin-bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   Credentials
+   -------------------------------------------------------------------------- */
 .andreani-credential-wrapper {
   display: inline-flex;
   align-items: center;
@@ -156,19 +256,19 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  background: #f8f9fa;
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
-  color: #667085;
+  background: var(--andreani-gray-lighter);
+  border: 1px solid var(--andreani-border-input);
+  border-radius: var(--andreani-radius-md);
+  color: var(--andreani-gray-medium);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--andreani-transition);
   flex-shrink: 0;
 }
 
 .andreani-credential-toggle:hover {
   background-color: #fff;
-  border-color: #e31e24;
-  color: #e31e24;
+  border-color: var(--andreani-primary);
+  color: var(--andreani-primary);
 }
 
 .andreani-credential-toggle svg {
@@ -200,6 +300,9 @@
   text-align: left;
 }
 
+/* --------------------------------------------------------------------------
+   Badges
+   -------------------------------------------------------------------------- */
 .andreani-badge {
   display: inline-flex;
   align-items: center;
@@ -219,16 +322,11 @@
   fill: currentColor;
 }
 
-.andreani-badge--pyme {
-  background: linear-gradient(135deg, #e31e24 0%, #c41a1f 100%);
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(227, 30, 36, 0.3);
-}
-
+.andreani-badge--pyme,
 .andreani-badge--corpo {
-  background: linear-gradient(135deg, #e31e24 0%, #c41a1f 100%);
+  background: linear-gradient(135deg, var(--andreani-primary) 0%, var(--andreani-primary-dark) 100%);
   color: #fff;
-  box-shadow: 0 2px 6px rgba(227, 30, 36, 0.3);
+  box-shadow: var(--andreani-shadow-primary);
 }
 
 .andreani-badge--delivery {
@@ -244,40 +342,69 @@
   pointer-events: none;
 }
 
+/* Cliente info (badge + email) */
+.andreani-cliente-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.andreani-cliente-info--hidden {
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
+}
+
+.andreani-cliente-email {
+  font-size: 12px;
+  color: var(--andreani-gray-medium);
+  font-weight: 500;
+}
+
+.andreani-badge--info {
+  background: var(--andreani-gray-light);
+  color: #50575e;
+  font-size: 11px;
+  padding: 4px 10px;
+}
+
+/* --------------------------------------------------------------------------
+   Cancel Edit Button
+   -------------------------------------------------------------------------- */
 .andreani-cancel-edit {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  background-color: #f0f0f0;
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
+  background-color: var(--andreani-gray-light);
+  border: 1px solid var(--andreani-border-input);
+  border-radius: var(--andreani-radius-md);
   font-size: 13px;
   font-weight: 500;
-  color: #667085;
+  color: var(--andreani-gray-medium);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--andreani-transition);
 }
 
 .andreani-cancel-edit:hover {
   background-color: #fff;
-  border-color: #e31e24;
-  color: #e31e24;
+  border-color: var(--andreani-primary);
+  color: var(--andreani-primary);
 }
 
 .andreani-cancel-edit svg {
   width: 14px;
+  height: 14px;
   vertical-align: middle;
   position: relative;
   top: -1px;
-  height: 14px;
   fill: currentColor;
 }
 
-.andreani-settings-card__body {
-  padding: 25px;
-}
-
+/* --------------------------------------------------------------------------
+   Form Tables
+   -------------------------------------------------------------------------- */
 .andreani-settings-card .form-table {
   margin: 0;
 }
@@ -286,7 +413,7 @@
   padding: 15px 10px 15px 0;
   width: 200px;
   font-weight: 500;
-  color: #1d2327;
+  color: var(--andreani-gray-dark);
   vertical-align: top;
 }
 
@@ -295,7 +422,7 @@
 }
 
 .andreani-settings-card .form-table tr {
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--andreani-gray-light);
 }
 
 .andreani-settings-card .form-table tr:last-child {
@@ -304,11 +431,11 @@
 
 .andreani-settings-card input[type="text"],
 .andreani-settings-card input[type="number"] {
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
+  border: 1px solid var(--andreani-border-input);
+  border-radius: var(--andreani-radius-md);
   padding: 8px 12px;
   font-size: 14px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color var(--andreani-transition), box-shadow var(--andreani-transition);
   width: 350px;
   max-width: 100%;
   height: 38px;
@@ -316,11 +443,11 @@
 }
 
 .andreani-settings-card select {
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
+  border: 1px solid var(--andreani-border-input);
+  border-radius: var(--andreani-radius-md);
   padding: 0 12px;
   font-size: 14px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color var(--andreani-transition), box-shadow var(--andreani-transition);
   width: 350px;
   max-width: 100%;
   height: 38px;
@@ -331,7 +458,7 @@
 .andreani-settings-card input[type="text"]:focus,
 .andreani-settings-card input[type="number"]:focus,
 .andreani-settings-card select:focus {
-  border-color: #e31e24;
+  border-color: var(--andreani-primary);
   box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.1);
   outline: none;
 }
@@ -339,24 +466,32 @@
 .andreani-settings-card input[type="checkbox"] {
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: var(--andreani-radius);
   cursor: pointer;
-  accent-color: #e31e24;
+  accent-color: var(--andreani-primary);
 }
 
 .andreani-settings-card .description {
-  color: #667085;
+  color: var(--andreani-gray-medium);
   font-size: 13px;
   margin-top: 6px;
   line-height: 1.5;
 }
 
+.andreani-field-error {
+  border-color: #dc3232 !important;
+  box-shadow: 0 0 0 3px rgba(220, 50, 50, 0.15) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Settings Footer
+   -------------------------------------------------------------------------- */
 .andreani-settings-footer {
   margin-top: 0;
   padding: 10px 20px;
-  background-color: #f8f9fa;
-  border-radius: 0 0 8px 8px;
-  border: 1px solid #e0e0e0;
+  background-color: var(--andreani-gray-lighter);
+  border-radius: 0 0 var(--andreani-radius-lg) var(--andreani-radius-lg);
+  border: 1px solid var(--andreani-border-light);
   border-top: none;
   display: flex;
   align-items: center;
@@ -364,7 +499,7 @@
 }
 
 .andreani-settings-footer__icon {
-  color: #667085;
+  color: var(--andreani-gray-medium);
 }
 
 .andreani-settings-footer__icon svg {
@@ -374,14 +509,14 @@
 }
 
 .andreani-settings-footer__text {
-  color: #667085;
+  color: var(--andreani-gray-medium);
   font-size: 12px;
   margin: 0;
   line-height: 1.4;
 }
 
 .andreani-settings-footer__text a {
-  color: #e31e24;
+  color: var(--andreani-primary);
   text-decoration: none;
   font-weight: 500;
 }
@@ -390,54 +525,39 @@
   text-decoration: underline;
 }
 
+/* --------------------------------------------------------------------------
+   Save Button
+   -------------------------------------------------------------------------- */
 .andreani-settings-card + p.submit {
   margin-top: 20px;
 }
 
 .andreani-settings-card + p.submit .woocommerce-save-button {
-  background: linear-gradient(135deg, #e31e24 0%, #c41a1f 100%) !important;
+  background: linear-gradient(135deg, var(--andreani-primary) 0%, var(--andreani-primary-dark) 100%) !important;
   border: none !important;
-  border-radius: 6px !important;
+  border-radius: var(--andreani-radius-md) !important;
   padding: 10px 24px !important;
   font-size: 14px !important;
   font-weight: 500 !important;
   color: #fff !important;
   cursor: pointer !important;
-  transition: all 0.2s ease !important;
-  box-shadow: 0 2px 4px rgba(227, 30, 36, 0.3) !important;
+  transition: all var(--andreani-transition) !important;
+  box-shadow: var(--andreani-shadow-primary) !important;
 }
 
 .andreani-settings-card + p.submit .woocommerce-save-button:hover {
-  background: linear-gradient(135deg, #c41a1f 0%, #a31519 100%) !important;
+  background: linear-gradient(135deg, var(--andreani-primary-dark) 0%, var(--andreani-primary-darker) 100%) !important;
   box-shadow: 0 4px 8px rgba(227, 30, 36, 0.4) !important;
   transform: translateY(-1px) !important;
 }
 
-.andreani-field-error {
-  border-color: #dc3232 !important;
-  box-shadow: 0 0 0 3px rgba(220, 50, 50, 0.15) !important;
-}
-
-.andreani-settings-card--contratos {
-  border-top: 0,5px solid #e0e0e0;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-
-.andreani-settings-card--hidden {
-  opacity: 0;
-  transform: translateY(-10px);
-  pointer-events: none;
-  height: 0;
-  overflow: hidden;
-  margin: 0;
-  padding: 0;
-}
-
-.andreani-badge--info {
-  background: #f0f0f0;
-  color: #50575e;
-  font-size: 11px;
-  padding: 4px 10px;
+/* --------------------------------------------------------------------------
+   Contratos
+   -------------------------------------------------------------------------- */
+.andreani-contratos-description {
+  margin: 0 0 16px 0;
+  color: var(--andreani-gray-medium);
+  font-size: 13px;
 }
 
 .andreani-contratos-stats {
@@ -445,15 +565,15 @@
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #667085;
-  background: #f0f0f0;
+  color: var(--andreani-gray-medium);
+  background: var(--andreani-gray-light);
   padding: 4px 10px;
-  border-radius: 4px;
+  border-radius: var(--andreani-radius);
 }
 
 .andreani-contratos-stats__count {
   font-weight: 600;
-  color: #1d2327;
+  color: var(--andreani-gray-dark);
 }
 
 .andreani-contratos-list {
@@ -461,14 +581,55 @@
   gap: 12px;
 }
 
+.andreani-contratos-list--toggleable {
+  display: grid;
+  gap: 10px;
+}
+
+.andreani-contratos-list--pyme {
+  grid-template-columns: 1fr;
+  max-width: 300px;
+}
+
 .andreani-contrato-item {
-  background-color: #f8f9fa;
-  border: 1px solid #e0e0e0;
-  border-radius: 6px;
+  background-color: var(--andreani-gray-lighter);
+  border: 1px solid var(--andreani-border-light);
+  border-radius: var(--andreani-radius-md);
   padding: 12px 16px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+}
+
+.andreani-contrato-item--toggleable {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: all var(--andreani-transition);
+}
+
+.andreani-contrato-item--toggleable:hover {
+  background-color: var(--andreani-gray-light);
+  border-color: var(--andreani-border);
+}
+
+.andreani-contrato-item--disabled {
+  opacity: 0.5;
+  background-color: #fafafa;
+}
+
+.andreani-contrato-item--disabled:hover {
+  background-color: #f5f5f5;
+}
+
+.andreani-contrato-item--pyme {
+  padding: 12px 16px;
+}
+
+.andreani-contrato-item--pyme .andreani-contrato-item__content {
+  display: block;
 }
 
 .andreani-contrato-item__row {
@@ -479,14 +640,14 @@
 
 .andreani-contrato-item__label {
   font-size: 11px;
-  color: #667085;
+  color: var(--andreani-gray-medium);
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
 
 .andreani-contrato-item__value {
   font-size: 14px;
-  color: #1d2327;
+  color: var(--andreani-gray-dark);
   font-weight: 500;
 }
 
@@ -494,11 +655,593 @@
   font-family: monospace;
   background-color: #fff;
   padding: 2px 6px;
-  border-radius: 4px;
-  border: 1px solid #e0e0e0;
+  border-radius: var(--andreani-radius);
+  border: 1px solid var(--andreani-border-light);
   display: inline-block;
 }
 
+.andreani-contrato-item__toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.andreani-contrato-item__toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.andreani-contrato-item__toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--andreani-border);
+  border-radius: 24px;
+  transition: all 0.3s ease;
+}
+
+.andreani-contrato-item__toggle-slider::before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #fff;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.andreani-contrato-item__toggle input:checked + .andreani-contrato-item__toggle-slider {
+  background-color: var(--andreani-primary);
+}
+
+.andreani-contrato-item__toggle input:checked + .andreani-contrato-item__toggle-slider::before {
+  transform: translateX(20px);
+}
+
+.andreani-contrato-item__toggle input:focus + .andreani-contrato-item__toggle-slider {
+  box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.2);
+}
+
+.andreani-contrato-item__content {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.andreani-contrato-item__mode-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--andreani-gray-dark);
+}
+
+.andreani-contrato-item--disabled .andreani-contrato-item__mode-name {
+  text-decoration: line-through;
+  color: var(--andreani-gray-medium);
+}
+
+/* --------------------------------------------------------------------------
+   Contrato Rows (filas horizontales con toggle + campos)
+   -------------------------------------------------------------------------- */
+.andreani-contratos-list--rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.andreani-contrato-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--andreani-gray-lighter);
+  border: 1px solid var(--andreani-border-light);
+  border-radius: var(--andreani-radius-md);
+  transition: all var(--andreani-transition);
+}
+
+.andreani-contrato-row:hover {
+  border-color: var(--andreani-border);
+}
+
+.andreani-contrato-row--disabled {
+  opacity: 0.6;
+  background-color: #fafafa;
+}
+
+.andreani-contrato-row--disabled .andreani-contrato-row__toggle {
+  opacity: 1;
+}
+
+/* Toggle en fila */
+.andreani-contrato-row__toggle {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.andreani-contrato-row__toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.andreani-contrato-row__slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--andreani-border);
+  border-radius: 24px;
+  transition: all 0.3s ease;
+}
+
+.andreani-contrato-row__slider::before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #fff;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.andreani-contrato-row__toggle input:checked + .andreani-contrato-row__slider {
+  background-color: var(--andreani-primary);
+}
+
+.andreani-contrato-row__toggle input:checked + .andreani-contrato-row__slider::before {
+  transform: translateX(20px);
+}
+
+.andreani-contrato-row__toggle input:focus + .andreani-contrato-row__slider {
+  box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.2);
+}
+
+/* Info del contrato */
+.andreani-contrato-row__info {
+  flex: 1;
+  min-width: 120px;
+}
+
+.andreani-contrato-row__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--andreani-gray-dark);
+  display: block;
+}
+
+.andreani-contrato-row__detail {
+  font-size: 11px;
+  color: var(--andreani-gray-medium);
+  display: block;
+  margin-top: 2px;
+}
+
+.andreani-contrato-row--disabled .andreani-contrato-row__name {
+  text-decoration: line-through;
+  color: var(--andreani-gray-medium);
+}
+
+/* Campos a la derecha */
+.andreani-contrato-row__fields {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.andreani-contrato-row__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.andreani-contrato-row__field label {
+  font-size: 10px;
+  color: var(--andreani-gray-medium);
+  white-space: nowrap;
+}
+
+.andreani-input-prefix {
+  display: inline-flex;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.andreani-input-prefix span {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  background: #fff;
+  border: 1px solid var(--andreani-border-input);
+  border-right: none;
+  border-radius: var(--andreani-radius) 0 0 var(--andreani-radius);
+  color: var(--andreani-gray-medium);
+  font-size: 12px;
+  height: 32px;
+  box-sizing: border-box;
+}
+
+.andreani-input-prefix .andreani-costo-input {
+  border-radius: 0 var(--andreani-radius) var(--andreani-radius) 0 !important;
+}
+
+.andreani-contrato-row__field .andreani-costo-input {
+  width: 75px !important;
+  min-width: 75px !important;
+  max-width: 75px !important;
+}
+
+
+.andreani-contrato-row__field input[type="number"] {
+  padding: 6px 6px !important;
+  border: 1px solid var(--andreani-border-input) !important;
+  border-radius: var(--andreani-radius) !important;
+  font-size: 13px !important;
+  height: 32px !important;
+  box-sizing: border-box !important;
+  text-align: right;
+}
+
+.andreani-costo-input:focus,
+.andreani-dias-input:focus {
+  border-color: var(--andreani-primary);
+  box-shadow: 0 0 0 2px rgba(227, 30, 36, 0.1);
+  outline: none;
+}
+
+/* Responsive */
+@media screen and (max-width: 782px) {
+  .andreani-contrato-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .andreani-contrato-row__info {
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .andreani-contrato-row__fields {
+    flex: 1 1 100%;
+    margin-left: 60px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Modo Cards (config unificada por modo/contrato - expandibles)
+   -------------------------------------------------------------------------- */
+.andreani-modos-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.andreani-modo-card {
+  background: #fff;
+  border: 1px solid var(--andreani-border-light);
+  border-radius: var(--andreani-radius-md);
+  overflow: hidden;
+  transition: all var(--andreani-transition);
+}
+
+.andreani-modo-card:hover {
+  border-color: var(--andreani-border);
+}
+
+.andreani-modo-card--disabled {
+  opacity: 0.6;
+}
+
+.andreani-modo-card--disabled .andreani-modo-card__toggle {
+  opacity: 1;
+}
+
+.andreani-modo-card--disabled .andreani-modo-card__name {
+  text-decoration: line-through;
+  color: var(--andreani-gray-medium);
+}
+
+/* Header - siempre visible */
+.andreani-modo-card__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--andreani-gray-lighter);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--andreani-transition);
+}
+
+.andreani-modo-card__header:hover {
+  background: var(--andreani-gray-light);
+}
+
+/* Toggle switch */
+.andreani-modo-card__toggle {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.andreani-modo-card__toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.andreani-modo-card__slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--andreani-border);
+  border-radius: 24px;
+  transition: all 0.3s ease;
+}
+
+.andreani-modo-card__slider::before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #fff;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.andreani-modo-card__toggle input:checked + .andreani-modo-card__slider {
+  background-color: var(--andreani-primary);
+}
+
+.andreani-modo-card__toggle input:checked + .andreani-modo-card__slider::before {
+  transform: translateX(20px);
+}
+
+.andreani-modo-card__toggle input:focus + .andreani-modo-card__slider {
+  box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.2);
+}
+
+/* Info */
+.andreani-modo-card__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.andreani-modo-card__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--andreani-gray-dark);
+  display: block;
+}
+
+.andreani-modo-card__detail {
+  font-size: 11px;
+  color: var(--andreani-gray-medium);
+  display: block;
+  margin-top: 2px;
+}
+
+/* Expand button */
+.andreani-modo-card__expand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--andreani-radius);
+  color: var(--andreani-gray-medium);
+  cursor: pointer;
+  transition: all var(--andreani-transition);
+  flex-shrink: 0;
+}
+
+.andreani-modo-card__expand:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--andreani-gray-dark);
+}
+
+.andreani-modo-card__expand svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  transition: transform 0.3s ease;
+}
+
+.andreani-modo-card--collapsed .andreani-modo-card__expand svg {
+  transform: rotate(-90deg);
+}
+
+/* Body - colapsable */
+.andreani-modo-card__body {
+  border-top: 1px solid var(--andreani-border-light);
+  padding: 20px;
+  background: #fff;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.andreani-modo-card--collapsed .andreani-modo-card__body {
+  max-height: 0;
+  padding: 0 20px;
+  opacity: 0;
+  border-top: none;
+}
+
+.andreani-modo-card--expanded .andreani-modo-card__body {
+  max-height: 500px;
+  opacity: 1;
+}
+
+/* Form inside body */
+.andreani-modo-card__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Row para campos en línea */
+.andreani-modo-card__row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.andreani-modo-card__row .andreani-modo-card__field--motivo {
+  flex: 1;
+}
+
+.andreani-modo-card__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.andreani-modo-card__field > label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--andreani-gray-dark);
+}
+
+.andreani-modo-card__field--checkbox > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.andreani-modo-card__hint {
+  font-size: 11px;
+  color: var(--andreani-gray-medium);
+  margin-top: 2px;
+}
+
+/* Inputs */
+.andreani-modo-costo,
+.andreani-modo-monto {
+  width: 120px !important;
+  padding: 8px 10px !important;
+  border: 1px solid var(--andreani-border-input) !important;
+  border-radius: 0 var(--andreani-radius) var(--andreani-radius) 0 !important;
+  font-size: 14px !important;
+  height: 38px !important;
+  box-sizing: border-box !important;
+  text-align: right;
+}
+
+.andreani-modo-motivo {
+  width: 100% !important;
+  max-width: 350px !important;
+  padding: 8px 12px !important;
+  border: 1px solid var(--andreani-border-input) !important;
+  border-radius: var(--andreani-radius) !important;
+  font-size: 14px !important;
+  height: 38px !important;
+  box-sizing: border-box !important;
+}
+
+.andreani-modo-motivo:focus,
+.andreani-modo-costo:focus,
+.andreani-modo-monto:focus {
+  border-color: var(--andreani-primary) !important;
+  box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.1) !important;
+  outline: none;
+}
+
+.andreani-modo-gratis {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--andreani-primary);
+  cursor: pointer;
+}
+
+/* Input prefix */
+.andreani-modo-card__field .andreani-input-prefix {
+  display: inline-flex;
+  align-items: stretch;
+  width: fit-content;
+}
+
+.andreani-modo-card__field .andreani-input-prefix span {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  background: var(--andreani-gray-lighter);
+  border: 1px solid var(--andreani-border-input);
+  border-right: none;
+  border-radius: var(--andreani-radius) 0 0 var(--andreani-radius);
+  color: var(--andreani-gray-medium);
+  font-size: 14px;
+  height: 38px;
+  box-sizing: border-box;
+}
+
+/* Utility class */
+.andreani-hidden {
+  display: none !important;
+}
+
+/* Responsive */
+@media screen and (max-width: 782px) {
+  .andreani-modo-card__header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .andreani-modo-card__info {
+    flex: 1 1 calc(100% - 90px);
+  }
+
+  .andreani-modo-card__expand {
+    margin-left: auto;
+  }
+
+  .andreani-modo-card__row {
+    flex-direction: column;
+  }
+
+  .andreani-modo-motivo {
+    max-width: 100% !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Refresh Contratos Button
+   -------------------------------------------------------------------------- */
 .andreani-refresh-contratos {
   display: inline-flex;
   align-items: center;
@@ -506,19 +1249,19 @@
   margin-left: auto;
   padding: 6px 12px;
   background-color: #fff;
-  border: 1px solid #d0d5dd;
-  border-radius: 6px;
+  border: 1px solid var(--andreani-border-input);
+  border-radius: var(--andreani-radius-md);
   font-size: 13px;
   font-weight: 500;
-  color: #667085;
+  color: var(--andreani-gray-medium);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--andreani-transition);
 }
 
 .andreani-refresh-contratos:hover {
-  background-color: #f8f9fa;
-  border-color: #e31e24;
-  color: #e31e24;
+  background-color: var(--andreani-gray-lighter);
+  border-color: var(--andreani-primary);
+  color: var(--andreani-primary);
 }
 
 .andreani-refresh-contratos:disabled {
@@ -536,17 +1279,11 @@
   animation: andreani-spin 1s linear infinite;
 }
 
-@keyframes andreani-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
+/* --------------------------------------------------------------------------
+   Admin Notices
+   -------------------------------------------------------------------------- */
 .andreani-admin-notice {
-  border-left-color: #e31e24 !important;
+  border-left-color: var(--andreani-primary) !important;
 }
 
 .andreani-admin-notice.notice-error {
@@ -557,71 +1294,9 @@
   border-left-color: #46b450 !important;
 }
 
-@media screen and (max-width: 782px) {
-  .andreani-settings-header {
-    flex-direction: column;
-    gap: 15px;
-    text-align: center;
-  }
-
-  .andreani-settings-card__header {
-    flex-wrap: wrap;
-  }
-
-  .andreani-settings-card__title {
-    flex-basis: calc(100% - 52px);
-  }
-
-  .andreani-badge {
-    flex-basis: 100%;
-    justify-content: center;
-    margin-top: 10px;
-  }
-
-  .andreani-settings-card .form-table th {
-    display: block;
-    width: 100%;
-    padding-bottom: 5px;
-  }
-
-  .andreani-settings-card .form-table td {
-    display: block;
-    padding-top: 0;
-  }
-
-  .andreani-settings-card input[type="text"],
-  .andreani-settings-card input[type="number"],
-  .andreani-settings-card select {
-    min-width: 100%;
-    width: 100%;
-  }
-
-  .andreani-contrato-item {
-    grid-template-columns: 1fr;
-  }
-}
-
-:root {
-  --andreani-primary: #e31e24;
-  --andreani-primary-hover: #c71a1f;
-  --andreani-success: #00a32a;
-  --andreani-success-bg: #d4edda;
-  --andreani-warning: #dba617;
-  --andreani-warning-bg: #fff3cd;
-  --andreani-error: #d63638;
-  --andreani-error-bg: #f8d7da;
-  --andreani-pending: #996800;
-  --andreani-pending-bg: #fcf0e3;
-  --andreani-corpo: #0073aa;
-  --andreani-corpo-bg: #e7f3ff;
-  --andreani-pyme-color: #9a4e00;
-  --andreani-gray: #646970;
-  --andreani-gray-light: #f0f0f1;
-  --andreani-border: #c3c4c7;
-  --andreani-radius: 4px;
-  --andreani-transition: 0.2s ease;
-}
-
+/* --------------------------------------------------------------------------
+   Copy Number & Interactions
+   -------------------------------------------------------------------------- */
 .andreani-copy-number {
   cursor: pointer;
   transition: all var(--andreani-transition);
@@ -638,19 +1313,7 @@
 }
 
 .andreani-copy-number.copied {
-  animation: andreaniCopySuccess 0.6s ease;
-}
-
-@keyframes andreaniCopySuccess {
-  0% { box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3); }
-  50% {
-    box-shadow: 0 4px 16px rgba(40, 167, 69, 0.5);
-    transform: scale(1.05);
-  }
-  100% {
-    box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
-    transform: scale(1);
-  }
+  animation: andreani-copy-success 0.6s ease;
 }
 
 .andreani-inline-copied {
@@ -660,14 +1323,12 @@
   font-size: 11px;
   font-weight: 600;
   vertical-align: middle;
-  animation: andreaniFadeIn 0.3s ease;
+  animation: andreani-fade-in 0.3s ease;
 }
 
-@keyframes andreaniFadeIn {
-  from { opacity: 0; transform: translateX(-5px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
+/* --------------------------------------------------------------------------
+   Status Badges
+   -------------------------------------------------------------------------- */
 .andreani-status {
   display: inline-flex;
   align-items: center;
@@ -707,32 +1368,9 @@
   color: #6c757d;
 }
 
-.wp-list-table .column-order_number a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.column-andreani_envio {
-  width: 50px;
-  text-align: center;
-}
-
-.manage-column.column-andreani_envio {
-  text-align: center;
-}
-
-.column-andreani_envio img {
-  vertical-align: middle;
-  transition: transform var(--andreani-transition);
-  max-width: 50px;
-  height: auto;
-}
-
-.column-andreani_envio img:hover {
-  transform: scale(1.1);
-}
-
+/* --------------------------------------------------------------------------
+   Tracking
+   -------------------------------------------------------------------------- */
 .andreani-tracking-wrapper {
   display: inline-flex;
   align-items: center;
@@ -820,49 +1458,9 @@
   color: var(--andreani-gray);
 }
 
-@media screen and (max-width: 1200px) {
-  .andreani-tracking-code {
-    max-width: 100px;
-  }
-}
-
-@media screen and (max-width: 960px) {
-  .andreani-tracking-code {
-    max-width: 70px;
-    font-size: 11px;
-    padding: 3px 6px;
-  }
-
-  .andreani-tracking-copy,
-  .andreani-tracking-link {
-    width: 24px;
-    height: 24px;
-  }
-
-  .andreani-tracking-copy svg {
-    width: 12px;
-    height: 12px;
-  }
-
-  .andreani-tracking-link .dashicons {
-    font-size: 14px;
-    width: 14px;
-    height: 14px;
-  }
-}
-
-@media screen and (max-width: 782px) {
-  .andreani-tracking-wrapper {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .andreani-tracking-code {
-    max-width: 100%;
-    flex: 1 1 auto;
-  }
-}
-
+/* --------------------------------------------------------------------------
+   Shipments Table
+   -------------------------------------------------------------------------- */
 .andreani-shipments-wrap {
   max-width: 100%;
   margin-right: 20px;
@@ -940,129 +1538,147 @@
   overflow-wrap: break-word;
 }
 
-.andreani-contratos-description {
-  margin: 0 0 16px 0;
-  color: #667085;
-  font-size: 13px;
-}
-
-.andreani-contratos-list--toggleable {
-  display: grid;
-  gap: 10px;
-}
-
-.andreani-contrato-item--toggleable {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.andreani-contrato-item--toggleable:hover {
-  background-color: #f0f0f1;
-  border-color: #c3c4c7;
-}
-
-.andreani-contrato-item--disabled {
-  opacity: 0.5;
-  background-color: #fafafa;
-}
-
-.andreani-contrato-item--disabled:hover {
-  background-color: #f5f5f5;
-}
-
-.andreani-contrato-item__toggle {
-  position: relative;
-  width: 44px;
-  height: 24px;
-  flex-shrink: 0;
-}
-
-.andreani-contrato-item__toggle input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-  position: absolute;
-}
-
-.andreani-contrato-item__toggle-slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: #c3c4c7;
-  border-radius: 24px;
-  transition: all 0.3s ease;
-}
-
-.andreani-contrato-item__toggle-slider::before {
-  position: absolute;
-  content: "";
-  height: 18px;
-  width: 18px;
-  left: 3px;
-  bottom: 3px;
-  background-color: #fff;
-  border-radius: 50%;
-  transition: all 0.3s ease;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-.andreani-contrato-item__toggle input:checked + .andreani-contrato-item__toggle-slider {
-  background-color: #e31e24;
-}
-
-.andreani-contrato-item__toggle input:checked + .andreani-contrato-item__toggle-slider::before {
-  transform: translateX(20px);
-}
-
-.andreani-contrato-item__toggle input:focus + .andreani-contrato-item__toggle-slider {
-  box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.2);
-}
-
-.andreani-contrato-item__content {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.andreani-contratos-list--pyme {
-  grid-template-columns: 1fr;
-  max-width: 300px;
-}
-
-.andreani-contrato-item--pyme {
-  padding: 12px 16px;
-}
-
-.andreani-contrato-item--pyme .andreani-contrato-item__content {
-  display: block;
-}
-
-.andreani-contrato-item__mode-name {
-  font-size: 14px;
-  font-weight: 500;
-  color: #1d2327;
-}
-
-.andreani-contrato-item--disabled .andreani-contrato-item__mode-name {
-  text-decoration: line-through;
-  color: #667085;
-}
-
-@media screen and (max-width: 782px) {
-  .andreani-contrato-item__content {
-    grid-template-columns: 1fr;
+/* --------------------------------------------------------------------------
+   Animations
+   -------------------------------------------------------------------------- */
+@keyframes andreani-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }
 
+@keyframes andreani-copy-success {
+  0% {
+    box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 4px 16px rgba(40, 167, 69, 0.5);
+    transform: scale(1.05);
+  }
+  100% {
+    box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+    transform: scale(1);
+  }
+}
+
+@keyframes andreani-fade-in {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Responsive - Tablet (max-width: 1200px)
+   -------------------------------------------------------------------------- */
+@media screen and (max-width: 1200px) {
+  .andreani-tracking-code {
+    max-width: 100px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Responsive - Small Tablet (max-width: 960px)
+   -------------------------------------------------------------------------- */
+@media screen and (max-width: 960px) {
+  .andreani-tracking-code {
+    max-width: 70px;
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+
+  .andreani-tracking-copy,
+  .andreani-tracking-link {
+    width: 24px;
+    height: 24px;
+  }
+
+  .andreani-tracking-copy svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .andreani-tracking-link .dashicons {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Responsive - Mobile (max-width: 782px)
+   -------------------------------------------------------------------------- */
 @media screen and (max-width: 782px) {
+  /* Settings Header */
+  .andreani-settings-header {
+    flex-direction: column;
+    gap: 15px;
+    text-align: center;
+  }
+
+  /* Settings Card Header */
+  .andreani-settings-card__header {
+    flex-wrap: wrap;
+  }
+
+  .andreani-settings-card__title {
+    flex-basis: calc(100% - 52px);
+  }
+
+  /* Badges in header */
+  .andreani-badge {
+    flex-basis: 100%;
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  /* Form Tables */
+  .andreani-settings-card .form-table th {
+    display: block;
+    width: 100%;
+    padding-bottom: 5px;
+  }
+
+  .andreani-settings-card .form-table td {
+    display: block;
+    padding-top: 0;
+  }
+
+  .andreani-settings-card input[type="text"],
+  .andreani-settings-card input[type="number"],
+  .andreani-settings-card select {
+    min-width: 100%;
+    width: 100%;
+  }
+
+  /* Contratos */
+  .andreani-contrato-item {
+    grid-template-columns: 1fr;
+  }
+
+  .andreani-contrato-item__content {
+    grid-template-columns: 1fr;
+  }
+
+  /* Tracking */
+  .andreani-tracking-wrapper {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .andreani-tracking-code {
+    max-width: 100%;
+    flex: 1 1 auto;
+  }
+
+  /* Shipments Table */
   .andreani-shipments-wrap {
     margin-right: 10px;
   }

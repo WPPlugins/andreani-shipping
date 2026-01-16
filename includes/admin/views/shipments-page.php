@@ -12,6 +12,26 @@ defined( 'ABSPATH' ) || exit;
 
 	<hr class="wp-header-end">
 
+	<?php if ( 'pyme' === Andreani_Api_Manager::get_client_type() ) : ?>
+	<div class="andreani-pyme-notice">
+		<div class="andreani-pyme-notice__icon">
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+		</div>
+		<div class="andreani-pyme-notice__content">
+			<strong><?php esc_html_e( 'Recordatorio para clientes PYME', 'andreani-shipping' ); ?></strong>
+			<p>
+				<?php esc_html_e( 'Los envíos generados desde aquí deben ser finalizados en Andreani.', 'andreani-shipping' ); ?>
+				<?php esc_html_e( 'Ingresá a', 'andreani-shipping' ); ?>
+				<a href="<?php echo esc_url( ANDREANI_PYME_HISTORIAL_URL ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'Ver mis envíos', 'andreani-shipping' ); ?>
+				</a>
+				→ <strong><?php esc_html_e( 'Integraciones', 'andreani-shipping' ); ?></strong>
+				<?php esc_html_e( 'para pagar y descargar las etiquetas.', 'andreani-shipping' ); ?>
+			</p>
+		</div>
+	</div>
+	<?php endif; ?>
+
 	<h1 class="wp-heading-inline">
 		<img src="<?php echo esc_url( ANDREANI_PLUGIN_URL . 'includes/assets/img/andreani.png' ); ?>"
 			 alt="Andreani"
@@ -57,6 +77,57 @@ defined( 'ABSPATH' ) || exit;
 <style>
 .andreani-shipments-wrap {
 	max-width: 1400px;
+}
+
+.andreani-pyme-notice {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	background: linear-gradient(135deg, #fff8e6 0%, #fff3cd 100%);
+	border: 1px solid #ffc107;
+	border-left: 4px solid #ff9800;
+	border-radius: 8px;
+	padding: 14px 18px;
+	margin: 16px 0;
+	box-shadow: 0 2px 8px rgba(255, 152, 0, 0.15);
+}
+
+.andreani-pyme-notice__icon {
+	flex-shrink: 0;
+	width: 24px;
+	height: 24px;
+	color: #e65100;
+}
+
+.andreani-pyme-notice__icon svg {
+	width: 100%;
+	height: 100%;
+}
+
+.andreani-pyme-notice__content {
+	flex: 1;
+}
+
+.andreani-pyme-notice__content strong {
+	color: #e65100;
+	font-size: 13px;
+}
+
+.andreani-pyme-notice__content p {
+	margin: 6px 0 0 0;
+	color: #5d4037;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.andreani-pyme-notice__content a {
+	color: #e65100;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
+.andreani-pyme-notice__content a:hover {
+	color: #bf360c;
 }
 
 .andreani-header-logo {
@@ -358,7 +429,21 @@ defined( 'ABSPATH' ) || exit;
 }
 
 .column-order_number {
-	width: 70px;
+	width: 80px;
+}
+
+/* Fix sorting arrows alignment */
+.andreani-shipments-wrap .wp-list-table th.sortable a,
+.andreani-shipments-wrap .wp-list-table th.sorted a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+.andreani-shipments-wrap .wp-list-table th.sortable a span,
+.andreani-shipments-wrap .wp-list-table th.sorted a span {
+	float: none !important;
 }
 
 .column-customer {

@@ -35,40 +35,7 @@ class Andreani_Order {
 
         add_action( 'woocommerce_order_details_after_customer_details', array( $this, 'display_tracking_info_order_view' ) );
 
-        add_filter( 'manage_shop_order_posts_columns', array( $this, 'add_shipping_column' ), 20 );
-        add_action( 'manage_shop_order_posts_custom_column', array( $this, 'show_shipping_column' ), 20, 2 );
-        add_filter( 'manage_woocommerce_page_wc-orders_columns', array( $this, 'add_shipping_column' ), 20 );
-        add_action( 'manage_woocommerce_page_wc-orders_custom_column', array( $this, 'show_shipping_column' ), 20, 2 );
-
         add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_front_assets' ) );
-    }
-
-    /**
-     * Agregar columna de envío
-     */
-    public function add_shipping_column( $columns ) {
-        $columns['andreani_envio'] = '';
-        return $columns;
-    }
-
-    /**
-     * Mostrar contenido de la columna de envío
-     */
-    public function show_shipping_column( $column, $order_id ) {
-        if ( 'andreani_envio' !== $column ) return;
-
-        $order = wc_get_order( $order_id );
-        if ( ! $order ) return;
-
-        foreach ( $order->get_shipping_methods() as $method ) {
-            if ( $method->get_method_id() === ANDREANI_SHIPPING_METHOD_ID ) {
-                $logo_url = ANDREANI_PLUGIN_URL . 'includes/assets/img/andreani.png';
-                echo '<img src="' . esc_url( $logo_url ) . '" alt="Andreani" style="width: 60px; height: auto;" />';
-                return;
-            }
-        }
-
-        echo '';
     }
 
     /**

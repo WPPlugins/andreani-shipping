@@ -14,9 +14,8 @@
       this.initCollapsibleCards();
       this.initCredentialVisibility();
       this.initCredentialEdit();
-      this.initEnvioGratisToggle();
       this.initRefreshContratos();
-      this.initContratosToggle();
+      this.initConfigPorModo();
     },
 
     initCollapsibleCards() {
@@ -147,102 +146,86 @@
       });
     },
 
-    initContratosToggle() {
-      const $checkboxes = $('.andreani-contrato-checkbox');
-      const $hiddenField = $('input[id*="contratos_deshabilitados"]');
+    /**
+     * Inicializa la configuración unificada por modo/contrato
+     * Maneja: enabled, costo_adicional, motivo, envio_gratis, envio_gratis_monto
+     */
+    initConfigPorModo() {
+      const $cards = $('.andreani-modo-card');
+      const $hiddenField = $('input[id*="config_por_modo"]');
 
-      if ($checkboxes.length === 0 || $hiddenField.length === 0) return;
+      if ($cards.length === 0 || $hiddenField.length === 0) return;
 
-      $checkboxes.on('change', function() {
-        const $checkbox = $(this);
-        const $item = $checkbox.closest('.andreani-contrato-item');
-        const $card = $checkbox.closest('.andreani-settings-card');
+      const self = this;
 
-        if ($checkbox.is(':checked')) {
-          $item.removeClass('andreani-contrato-item--disabled');
+      // Actualiza el campo hidden con toda la config
+      const syncConfig = () => {
+        const config = {};
+
+        $cards.each(function() {
+          const $card = $(this);
+          const modo = $card.data('modo');
+
+          config[modo] = {
+            enabled: $card.find('.andreani-modo-enabled').is(':checked'),
+            costo_adicional: parseFloat($card.find('.andreani-modo-costo').val()) || 0,
+            motivo: $card.find('.andreani-modo-motivo').val() || '',
+            envio_gratis: $card.find('.andreani-modo-gratis').is(':checked'),
+            envio_gratis_monto: parseFloat($card.find('.andreani-modo-monto').val()) || 0
+          };
+        });
+
+        $hiddenField.val(JSON.stringify(config));
+      };
+
+      // Expandir/colapsar card al hacer click en header o botón
+      $cards.on('click', '.andreani-modo-card__header', function(e) {
+        if ($(e.target).closest('.andreani-modo-card__toggle').length) return;
+
+        const $card = $(this).closest('.andreani-modo-card');
+        $card.toggleClass('andreani-modo-card--collapsed andreani-modo-card--expanded');
+      });
+
+      // Toggle enabled/disabled visual
+      $cards.on('change', '.andreani-modo-enabled', function() {
+        const $card = $(this).closest('.andreani-modo-card');
+        const $settingsCard = $card.closest('.andreani-settings-card');
+
+        if ($(this).is(':checked')) {
+          $card.removeClass('andreani-modo-card--disabled');
         } else {
-          $item.addClass('andreani-contrato-item--disabled');
+          $card.addClass('andreani-modo-card--disabled');
         }
 
-        AndreaniAdmin.updateContratosDeshabilitados();
-        AndreaniAdmin.updateContratosStats($card);
+        self.updateModoStats($settingsCard);
+        syncConfig();
       });
+
+      // Toggle envío gratis -> mostrar/ocultar monto
+      $cards.on('change', '.andreani-modo-gratis', function() {
+        const $card = $(this).closest('.andreani-modo-card');
+        const $montoField = $card.find('.andreani-modo-card__field--monto');
+
+        if ($(this).is(':checked')) {
+          $montoField.removeClass('andreani-hidden');
+        } else {
+          $montoField.addClass('andreani-hidden');
+        }
+
+        syncConfig();
+      });
+
+      // Inputs de texto y numéricos
+      $cards.on('input change', '.andreani-modo-costo, .andreani-modo-monto, .andreani-modo-motivo', syncConfig);
     },
 
-    updateContratosStats($card) {
-      const $checkboxes = $card.find('.andreani-contrato-checkbox');
-      const total = $checkboxes.length;
-      const enabled = $checkboxes.filter(':checked').length;
+    updateModoStats($card) {
+      const $modoCards = $card.find('.andreani-modo-card');
+      const total = $modoCards.length;
+      const enabled = $modoCards.find('.andreani-modo-enabled:checked').length;
 
       const $stats = $card.find('.andreani-contratos-stats');
       $stats.find('.andreani-contratos-stats__count').text(enabled + '/' + total);
-    },
-
-    updateContratosDeshabilitados() {
-      const $hiddenField = $('input[id*="contratos_deshabilitados"]');
-      const deshabilitados = [];
-
-      $('.andreani-contrato-checkbox').each(function() {
-        if (!$(this).is(':checked')) {
-          deshabilitados.push($(this).data('contrato'));
-        }
-      });
-
-      $hiddenField.val(deshabilitados.join(','));
-    },
-
-    initEnvioGratisToggle() {
-      const $envioGratisCheckbox = $('input[id*="envio_gratis"]').not('[id*="monto_minimo"]');
-      const $montoMinimoInput = $('input[id*="envio_gratis_monto_minimo"]');
-      const $montoMinimoRow = $montoMinimoInput.closest('tr');
-
-      if ($envioGratisCheckbox.length === 0 || $montoMinimoInput.length === 0) return;
-
-      $montoMinimoRow.hide();
-
-      const $checkboxLabel = $envioGratisCheckbox.closest('label');
-      const $fieldset = $checkboxLabel.closest('fieldset');
-      const $container = $fieldset.length > 0 ? $fieldset : $checkboxLabel.parent();
-
-      const $inlineWrapper = $('<div class="andreani-monto-minimo-wrapper"></div>');
-      $inlineWrapper.css({
-        'margin-top': '10px',
-        'padding-left': '24px',
-        'display': 'flex',
-        'align-items': 'center',
-        'gap': '8px'
-      });
-
-      const $label = $('<label></label>').css({
-        'font-weight': 'normal',
-        'color': '#50575e',
-        'white-space': 'nowrap'
-      }).text('Aplicar solo en compras mayores a $');
-
-      const $newInput = $montoMinimoInput.clone();
-      $newInput.css({
-        'width': '120px',
-        'margin': '0'
-      });
-
-      $newInput.on('input', function() {
-        $montoMinimoInput.val($(this).val());
-      });
-
-      $inlineWrapper.append($label).append($newInput);
-      $container.append($inlineWrapper);
-
-      if (!$envioGratisCheckbox.is(':checked')) {
-        $inlineWrapper.hide();
-      }
-
-      $envioGratisCheckbox.on('change', () => {
-        if ($envioGratisCheckbox.is(':checked')) {
-          $inlineWrapper.slideDown(200);
-        } else {
-          $inlineWrapper.slideUp(200);
-        }
-      });
     },
 
     bindEvents() {
@@ -255,7 +238,7 @@
         const hasChanged = currentVal !== AndreaniAdmin.originalCredential;
 
         $(".andreani-cancel-edit").toggle(hasChanged);
-        $(".andreani-badge").toggleClass("andreani-badge--hidden", hasChanged);
+        $(".andreani-cliente-info").toggleClass("andreani-cliente-info--hidden", hasChanged);
         $(".andreani-settings-card--contratos").toggleClass("andreani-settings-card--hidden", hasChanged);
       });
 
@@ -269,7 +252,7 @@
       const $credentialField = $('input[id*="hash_andreani"]');
       $credentialField.val(this.originalCredential);
       $(".andreani-cancel-edit").hide();
-      $(".andreani-badge").removeClass("andreani-badge--hidden");
+      $(".andreani-cliente-info").removeClass("andreani-cliente-info--hidden");
       $(".andreani-settings-card--contratos").removeClass("andreani-settings-card--hidden");
       $credentialField.blur();
     },

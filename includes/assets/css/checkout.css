@@ -1,20 +1,27 @@
+/* ==========================================================================
+   Andreani Shipping - Checkout Styles
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Sucursales Selector
+   -------------------------------------------------------------------------- */
 .andreani-sucursales-row th {
-    text-align: left;
-    padding: 10px 0;
-    font-weight: 600;
+  text-align: left;
+  padding: 10px 0;
+  font-weight: 600;
 }
 
 .andreani-sucursales-row td {
-    padding: 10px 0;
+  padding: 10px 0;
 }
 
 .andreani-sucursales-row select {
-    width: 100%;
-    padding: 8px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
 }
 
 .andreani-sucursales-row .required {
-    color: #ee2c2c;
+  color: #ee2c2c;
 }

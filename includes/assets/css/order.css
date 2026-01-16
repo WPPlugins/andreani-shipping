@@ -1,3 +1,10 @@
+/* ==========================================================================
+   Andreani Shipping - Order Page Styles
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Card Base
+   -------------------------------------------------------------------------- */
 .andreani-card {
   background-color: #f8f9fa;
   padding: 20px;
@@ -12,6 +19,9 @@
   margin-top: 250px;
 }
 
+/* --------------------------------------------------------------------------
+   WooCommerce Customer Details Context
+   -------------------------------------------------------------------------- */
 .woocommerce-customer-details .andreani-wrapper {
   margin-top: 0;
   margin-bottom: 0;
@@ -45,6 +55,9 @@
   max-height: 20px;
 }
 
+/* --------------------------------------------------------------------------
+   Card Logo
+   -------------------------------------------------------------------------- */
 .andreani-card__logo {
   position: absolute;
   top: 10px;
@@ -67,13 +80,18 @@
   vertical-align: middle;
 }
 
+/* --------------------------------------------------------------------------
+   Card Panel
+   -------------------------------------------------------------------------- */
 .andreani-card__panel {
   border-left: 4px solid transparent;
   padding-left: 15px;
   margin-top: 35px;
 }
 
-/* Header */
+/* --------------------------------------------------------------------------
+   Card Header
+   -------------------------------------------------------------------------- */
 .andreani-card__header {
   display: flex;
   align-items: center;
@@ -100,6 +118,9 @@
   font-size: 14px;
 }
 
+/* --------------------------------------------------------------------------
+   Card Order Info
+   -------------------------------------------------------------------------- */
 .andreani-card__order {
   background-color: #fff;
   padding: 15px;
@@ -112,6 +133,7 @@
   margin: 5px 0;
   font-size: 14px;
 }
+
 .andreani-card__order-code {
   font-family: monospace;
   background-color: #f8f9fa;
@@ -120,49 +142,9 @@
   color: #007bff;
 }
 
-.andreani-copy-number {
-  cursor: pointer;
-  transition: all 0.2s ease;
-  user-select: none;
-}
-
-.andreani-copy-number:hover {
-  box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
-  transform: translateY(-1px);
-}
-
-.andreani-copy-number:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 4px rgba(0, 123, 255, 0.2);
-}
-
-.andreani-copy-number.copied {
-  animation: copySuccess 0.6s ease;
-}
-
-.andreani-inline-copied {
-  display: inline-block;
-  margin-left: 8px;
-  color: #59635b7c;
-  font-size: 12px;
-  font-weight: 600;
-  vertical-align: middle;
-}
-
-@keyframes copySuccess {
-  0% {
-    box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
-  }
-  50% {
-    box-shadow: 0 4px 16px rgba(40, 167, 69, 0.5);
-    transform: scale(1.05);
-  }
-  100% {
-    box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
-    transform: scale(1);
-  }
-}
-
+/* --------------------------------------------------------------------------
+   Card Description & Info
+   -------------------------------------------------------------------------- */
 .andreani-card__desc {
   margin-bottom: 15px;
   color: #6c757d;
@@ -179,6 +161,9 @@
   margin: 15px 0;
 }
 
+/* --------------------------------------------------------------------------
+   Card Actions
+   -------------------------------------------------------------------------- */
 .andreani-card__actions {
   text-align: center;
   margin-top: 20px;
@@ -189,25 +174,9 @@
   align-items: center;
 }
 
-@media (max-width: 768px) {
-  .andreani-card__actions {
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .andreani-btn,
-  .andreani-retry.button {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-@media (max-width: 480px) {
-  .andreani-card__actions {
-    margin-top: 15px;
-  }
-}
-
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
 .andreani-btn,
 .andreani-retry.button {
   background-color: #e31e24 !important;
@@ -225,24 +194,6 @@
   font-size: 12px !important;
 }
 
-@media (max-width: 768px) {
-  .andreani-btn,
-  .andreani-retry.button {
-    padding: 3px 6px !important;
-    font-size: 11px !important;
-    gap: 3px !important;
-  }
-}
-
-@media (max-width: 480px) {
-  .andreani-btn,
-  .andreani-retry.button {
-    padding: 2px 4px !important;
-    font-size: 10px !important;
-    gap: 2px !important;
-  }
-}
-
 .andreani-btn:hover {
   background-color: #c71a1f !important;
   color: #fff !important;
@@ -253,12 +204,50 @@
   cursor: not-allowed;
 }
 
+/* --------------------------------------------------------------------------
+   Copy Number Interaction
+   -------------------------------------------------------------------------- */
+.andreani-copy-number {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.andreani-copy-number:hover {
+  box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.andreani-copy-number:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 4px rgba(0, 123, 255, 0.2);
+}
+
+.andreani-copy-number.copied {
+  animation: andreani-copy-success 0.6s ease;
+}
+
+.andreani-inline-copied {
+  display: inline-block;
+  margin-left: 8px;
+  color: #28a745;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+  animation: andreani-fade-in 0.3s ease;
+}
+
+/* --------------------------------------------------------------------------
+   Card State Modifiers
+   -------------------------------------------------------------------------- */
 .andreani-card--success .andreani-card__panel {
   border-left-color: #28a745;
 }
+
 .andreani-card--success .andreani-card__icon {
   background-color: #28a745;
 }
+
 .andreani-card--success .andreani-card__title {
   color: #28a745;
 }
@@ -266,9 +255,11 @@
 .andreani-card--error .andreani-card__panel {
   border-left-color: #dc3545;
 }
+
 .andreani-card--error .andreani-card__icon {
   background-color: #dc3545;
 }
+
 .andreani-card--error .andreani-card__title {
   color: #dc3545;
 }
@@ -276,9 +267,11 @@
 .andreani-card--warning .andreani-card__panel {
   border-left-color: #ffc107;
 }
+
 .andreani-card--warning .andreani-card__icon {
   background-color: #ffc107;
 }
+
 .andreani-card--warning .andreani-card__title {
   color: #ffc107;
 }
@@ -286,27 +279,71 @@
 .andreani-card--info .andreani-card__panel {
   border-left-color: #17a2b8;
 }
+
 .andreani-card--info .andreani-card__icon {
   background-color: #17a2b8;
 }
+
 .andreani-card--info .andreani-card__title {
   color: #17a2b8;
 }
 
-.column-andreani_envio {
-  width: 50px;
-  text-align: center;
+/* --------------------------------------------------------------------------
+   Animations
+   -------------------------------------------------------------------------- */
+@keyframes andreani-copy-success {
+  0% {
+    box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 4px 16px rgba(40, 167, 69, 0.5);
+    transform: scale(1.05);
+  }
+  100% {
+    box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+    transform: scale(1);
+  }
 }
 
-.manage-column.column-andreani_envio {
-  text-align: center;
+@keyframes andreani-fade-in {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
-.column-andreani_envio img {
-  vertical-align: middle;
-  transition: transform 0.2s ease;
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .andreani-card__actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .andreani-btn,
+  .andreani-retry.button {
+    width: 100%;
+    justify-content: center;
+    padding: 3px 6px !important;
+    font-size: 11px !important;
+    gap: 3px !important;
+  }
 }
 
-.column-andreani_envio img:hover {
-  transform: scale(1.1);
+@media (max-width: 480px) {
+  .andreani-card__actions {
+    margin-top: 15px;
+  }
+
+  .andreani-btn,
+  .andreani-retry.button {
+    padding: 2px 4px !important;
+    font-size: 10px !important;
+    gap: 2px !important;
+  }
 }

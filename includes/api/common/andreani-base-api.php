@@ -18,8 +18,6 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 	protected $api_endpoints = array();
 	protected $cp_origen;
 	protected $mostrar_sin_decimales;
-	protected $envio_gratis;
-	protected $envio_gratis_monto_minimo;
 	protected $hash_andreani;
 	protected $info_cliente;
 
@@ -46,12 +44,10 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 	 * @throws Exception Si no se puede validar el hash
 	 */
 	public function init_with_credentials( $settings = array() ) {
-		$this->cp_origen                   = $settings['cp_origen'];
-		$this->hash_andreani               = $settings['hash_andreani'];
-		$this->mostrar_sin_decimales       = isset( $settings['mostrar_sin_decimales'] ) ? $settings['mostrar_sin_decimales'] === 'yes' : false;
-		$this->envio_gratis                = isset( $settings['envio_gratis'] ) ? $settings['envio_gratis'] : false;
-		$this->envio_gratis_monto_minimo   = isset( $settings['envio_gratis_monto_minimo'] ) ? floatval( $settings['envio_gratis_monto_minimo'] ) : 0;
-		$this->info_cliente                = $this->get_client_info();
+		$this->cp_origen             = $settings['cp_origen'];
+		$this->hash_andreani         = $settings['hash_andreani'];
+		$this->mostrar_sin_decimales = isset( $settings['mostrar_sin_decimales'] ) ? $settings['mostrar_sin_decimales'] === 'yes' : false;
+		$this->info_cliente          = $this->get_client_info();
 
 		if ( empty( $this->info_cliente ) ) {
 			if ( ! $this->validate_hash( $this->hash_andreani ) ) {
@@ -106,6 +102,8 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			return new WP_Error( 'invalid_postal_code', 'Debe proporcionar un Código Postal para obtener las sucursales.' );
 		}
 
+		$codigo_postal = Andreani_Api_Utils::normalize_postcode( $codigo_postal );
+
 		$headers = array(
 			'Content-Type'  => 'application/json',
 			'X-Auth-Token'  => $this->info_cliente['accessToken'],
@@ -147,6 +145,9 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			);
 		}
 
+		$cp_destino = Andreani_Api_Utils::normalize_postcode( $cp_destino );
+		$package['destination']['postcode'] = $cp_destino;
+
 		Andreani_Utils::set_session_data( 'cp_destino', $cp_destino );
 
 		$headers = array(
@@ -174,8 +175,6 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			$rates      = Andreani_Api_Utils::create_shipping_rate_from_response(
 				$result,
 				static::SHIPPING_METHOD_PREFIX,
-				$this->envio_gratis,
-				$this->envio_gratis_monto_minimo,
 				$cart_total
 			);
 		}

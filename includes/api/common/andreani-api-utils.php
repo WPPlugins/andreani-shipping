@@ -9,6 +9,27 @@ defined( 'ABSPATH' ) || exit;
 
 class Andreani_Api_Utils {
     /**
+     * Normaliza un código postal argentino extrayendo los 4 dígitos
+     * Soporta formato CPA (C1292ABC) y numérico (1292)
+     *
+     * @param string $postcode Código postal en cualquier formato
+     * @return string Código postal de 4 dígitos o el original si no matchea
+     */
+    public static function normalize_postcode( $postcode ) {
+        $postcode = trim( $postcode );
+
+        if ( preg_match( '/^\d{4}$/', $postcode ) ) {
+            return $postcode;
+        }
+
+        if ( preg_match( '/^[A-Za-z](\d{4})[A-Za-z]{0,3}$/', $postcode, $matches ) ) {
+            return $matches[1];
+        }
+
+        return $postcode;
+    }
+
+    /**
      * Validar que el package de WooCommerce tenga productos válidos para envío
      *
      * @param array $package Datos del paquete de WooCommerce
@@ -73,47 +94,66 @@ class Andreani_Api_Utils {
      *
      * @param array $rates Tarifas de la API
      * @param string $prefix Prefijo del método de envío
-     * @param bool $envio_gratis Si el envío es gratis para el cliente
-     * @param float $monto_minimo Monto mínimo de compra para aplicar envío gratis (0 = sin mínimo)
      * @param float $cart_total Total del carrito
      * @return array Tarifas de envío formateadas
      */
-    public static function create_shipping_rate_from_response($rates, $prefix, $envio_gratis = false, $monto_minimo = 0, $cart_total = 0) {
+    public static function create_shipping_rate_from_response( $rates, $prefix, $cart_total = 0 ) {
         $shipping_rates = array();
         $codes_used = array();
 
-        $contratos_deshabilitados = Andreani_Settings_Service::get( 'contratos_deshabilitados', '' );
-        $deshabilitados_arr = ! empty( $contratos_deshabilitados ) ? array_map( 'trim', explode( ',', $contratos_deshabilitados ) ) : array();
+        $config_json = Andreani_Settings_Service::get( 'config_por_modo', '{}' );
+        $config_por_modo = json_decode( $config_json, true ) ?: array();
 
-        $aplicar_envio_gratis = false;
-        if ( $envio_gratis ) {
-            $aplicar_envio_gratis = ( $monto_minimo <= 0 ) || ( $cart_total >= $monto_minimo );
-        }
-
-        foreach ($rates as $rate) {
+        foreach ( $rates as $rate ) {
             $code = $rate['code'];
 
-            if ( in_array( $code, $deshabilitados_arr, true ) ) {
+            if ( in_array( $code, $codes_used, true ) ) {
                 continue;
             }
 
-            if (!in_array($code, $codes_used)) {
-                $cost = $aplicar_envio_gratis ? 0 : $rate['total'];
-                $label = "Andreani (" . sprintf("%s", $rate['code']) . ")";
+            $modo_config = isset( $config_por_modo[ $code ] ) ? $config_por_modo[ $code ] : array();
+            $is_enabled = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
 
-                if ( $aplicar_envio_gratis ) {
-                    $label .= ' - ¡Envío gratis!';
-                }
-
-                $shipping_rates[] = array(
-                    'id' => $prefix . "$code",
-                    'label' => $label,
-                    'cost' => $cost,
-                    'calc_tax' => 'per_item',
-                    'sort' => 0
-                );
-                $codes_used[] = $code;
+            if ( ! $is_enabled ) {
+                continue;
             }
+
+            $envio_gratis = isset( $modo_config['envio_gratis'] ) ? $modo_config['envio_gratis'] : false;
+            $envio_gratis_monto = isset( $modo_config['envio_gratis_monto'] ) ? floatval( $modo_config['envio_gratis_monto'] ) : 0;
+            $costo_adicional = isset( $modo_config['costo_adicional'] ) ? floatval( $modo_config['costo_adicional'] ) : 0;
+            $motivo = isset( $modo_config['motivo'] ) ? trim( $modo_config['motivo'] ) : '';
+
+            $aplicar_gratis = false;
+            if ( $envio_gratis ) {
+                $aplicar_gratis = ( $envio_gratis_monto <= 0 ) || ( $cart_total >= $envio_gratis_monto );
+            }
+
+            $cost = $aplicar_gratis ? 0 : $rate['total'];
+            
+            if ( ! $aplicar_gratis && $costo_adicional > 0 ) {
+                $cost += $costo_adicional;
+            }
+
+            $label = 'Andreani (' . $rate['code'] . ')';
+
+            if ( $aplicar_gratis ) {
+                $label .= ' - ¡Envío gratis!';
+            } elseif ( $costo_adicional > 0 ) {
+                if ( ! empty( $motivo ) ) {
+                    $label .= ' + Costos adicionales (' . esc_html( $motivo ) . ')';
+                } else {
+                    $label .= ' + Costos adicionales';
+                }
+            }
+
+            $shipping_rates[] = array(
+                'id'       => $prefix . $code,
+                'label'    => $label,
+                'cost'     => $cost,
+                'calc_tax' => 'per_item',
+                'sort'     => 0,
+            );
+            $codes_used[] = $code;
         }
 
         return $shipping_rates;
@@ -225,7 +265,7 @@ class Andreani_Api_Utils {
             'use_shipping' => $use_shipping,
             'address' => $destination_address,
             'address_2' => $destination_address_2,
-            'postcode' => $destination_postcode,
+            'postcode' => self::normalize_postcode( $destination_postcode ),
             'city' => $destination_city
         );
     }
