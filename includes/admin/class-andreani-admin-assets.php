@@ -24,9 +24,6 @@ class Andreani_Admin_Assets {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	}
 
-	/**
-	 * Encolar assets en admin
-	 */
 	public function enqueue_assets( $hook ) {
 		if ( ! $this->user_can_manage_orders() ) {
 			return;
@@ -50,6 +47,10 @@ class Andreani_Admin_Assets {
 			return true;
 		}
 
+		if ( $this->is_wc_settings_page( $screen ) ) {
+			return true;
+		}
+
 		if ( $this->is_order_page( $hook, $screen ) ) {
 			return true;
 		}
@@ -62,6 +63,13 @@ class Andreani_Admin_Assets {
 	 */
 	private function is_andreani_page( $hook ) {
 		return 'toplevel_page_andreani-shipping' === $hook;
+	}
+
+	/**
+	 * Es pagina de WooCommerce Settings (donde está config de Andreani Shipping)
+	 */
+	private function is_wc_settings_page( $screen ) {
+		return $screen && 'woocommerce_page_wc-settings' === $screen->id;
 	}
 
 	/**

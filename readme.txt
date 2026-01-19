@@ -4,7 +4,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.4.4
+Stable tag: 1.4.5
 Contributors: integracionandreani
 Donate link: 
 Tags: woocommerce, shipping, andreani, envio, logistica
@@ -65,6 +65,11 @@ Este plugin se conecta a las APIs de Andreani para obtener información de enví
 **Política de privacidad:** https://www.andreani.com/politica-de-privacidad
 
 == Changelog ==
+
+= 1.4.5 =
+* Nueva funcionalidad: Cotizador de envío en páginas de producto
+* Mejora: Configuración individual de costo adicional y envío gratis por modo de entrega
+* Fix: Correcciones en la visualización de información de cliente
 
 = 1.4.4 =
 * Fix: Corrección de duplicación de costos adicionales en el total

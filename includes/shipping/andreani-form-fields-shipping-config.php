@@ -52,4 +52,26 @@ return array(
 		'description' => __( 'Los logs se ven en WooCommerce > Estado > Registros.', 'andreani-shipping' ),
 		'desc_tip'    => true,
 	),
+
+	'cotizador_producto' => array(
+		'title'       => __( 'Cotizador en producto', 'andreani-shipping' ),
+		'type'        => 'cotizador_config',
+		'default'     => 'no',
+	),
+
+	// Estos campos se renderizan dentro de cotizador_config, no como campos separados
+	'cotizador_tema' => array(
+		'type'    => 'cotizador_subfield',
+		'default' => 'light',
+	),
+
+	'cotizador_modo' => array(
+		'type'    => 'cotizador_subfield',
+		'default' => 'auto',
+	),
+
+	'cotizador_posicion' => array(
+		'type'    => 'cotizador_subfield',
+		'default' => 'after_add_to_cart',
+	),
 );

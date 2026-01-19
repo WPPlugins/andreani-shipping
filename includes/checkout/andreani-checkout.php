@@ -32,9 +32,6 @@ class Andreani_Checkout {
         add_action('woocommerce_cart_calculate_fees', array($this, 'agregar_costo_adicional'));
     }
 
-    /**
-     * Agregar campos personalizados y modificar labels del checkout
-     */
     public function update_checkout_fields($fields) {
         $fields['billing']['billing_dni'] = array(
             'label'       => __('DNI', 'andreani-shipping'),
@@ -74,9 +71,6 @@ class Andreani_Checkout {
         return $fields;
     }
 
-    /**
-     * Actualizar códigos postales con el CP de destino de la sesión
-     */
     public function update_cp_from_session() {
         $cp_destino = Andreani_Utils::get_session_data('cp_destino', '');
         if (!empty($cp_destino)) {
@@ -104,9 +98,6 @@ class Andreani_Checkout {
             && strpos( $method_lower, 'sucursal' ) !== false;
     }
 
-    /**
-     * Muestra select de sucursales Andreani
-     */
     public function get_andreani_sucursales() {
         $chosen_methods = WC()->session->get('chosen_shipping_methods');
         $show_sucursales = false;
@@ -251,9 +242,6 @@ class Andreani_Checkout {
         }
     }
 
-    /**
-     * Inyecta scripts y estilos dependiendo del tipo de cliente
-     */
     public function add_checkout_scripts() {
         if (is_checkout()) {
             wp_enqueue_style('andreani-checkout', ANDREANI_PLUGIN_URL . '/includes/assets/css/checkout.css', array(), ANDREANI_PLUGIN_VERSION);
@@ -276,9 +264,6 @@ class Andreani_Checkout {
         return $tag;
     }
 
-    /**
-     * Procesa datos después del cálculo de envío
-     */
     public function process_after_shipping_calculator() {
         if ( empty( $_POST ) || ( ! is_cart() && ! is_checkout() ) ) {
             return;
@@ -378,9 +363,6 @@ class Andreani_Checkout {
         }
     }
 
-    /**
-     * AJAX handler para obtener sucursales
-     */
     public function ajax_get_sucursales() {
         if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'update-order-review' ) ) {
             wp_send_json_error(array('message' => 'Nonce inválido'));
@@ -394,7 +376,7 @@ class Andreani_Checkout {
 
         $postcode = sanitize_text_field( wp_unslash( $_POST['postcode'] ) );
         
-        if ( ! $this->validate_postcode( $postcode ) ) {
+        if ( ! Andreani_Api_Utils::validate_postcode( $postcode ) ) {
             wp_send_json_error( array( 
                 'message' => __( 'Formato de código postal inválido. Debe ser de 4 dígitos o formato CPA (ej: C1425ABC).', 'andreani-shipping' )
             ) );
@@ -444,29 +426,6 @@ class Andreani_Checkout {
         return preg_match( '/^\d{7,8}$/', $dni );
     }
 
-    /**
-     * Validar formato de código postal argentino
-     *
-     * @param string $postcode Código postal a validar
-     * @return bool True si es válido
-     */
-    private function validate_postcode( $postcode ) {
-        $postcode = trim( $postcode );
-        
-        if ( preg_match( '/^\d{4}$/', $postcode ) ) {
-            return true;
-        }
-        
-        if ( preg_match( '/^[A-Z]\d{4}[A-Z]{3}$/i', $postcode ) ) {
-            return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Validar que se haya seleccionado una sucursal cuando el método de envío lo requiere
-     */
     public function validate_sucursal_field() {
         $chosen_methods = WC()->session->get('chosen_shipping_methods');
         $needs_sucursal = false;
@@ -490,9 +449,6 @@ class Andreani_Checkout {
         }
     }
 
-    /**
-     * Agregar costo adicional como fee según el modo de entrega seleccionado
-     */
     public function agregar_costo_adicional() {
         if ( is_admin() && ! defined( 'DOING_AJAX' ) ) {
             return;
@@ -520,6 +476,12 @@ class Andreani_Checkout {
         }
 
         $modo_config = isset( $config_por_modo[ $modo ] ) ? $config_por_modo[ $modo ] : array();
+        $costo_adicional_enabled = isset( $modo_config['costo_adicional_enabled'] ) ? $modo_config['costo_adicional_enabled'] : false;
+
+        if ( ! $costo_adicional_enabled ) {
+            return;
+        }
+
         $costo = isset( $modo_config['costo_adicional'] ) ? floatval( $modo_config['costo_adicional'] ) : 0;
 
         if ( $costo <= 0 ) {

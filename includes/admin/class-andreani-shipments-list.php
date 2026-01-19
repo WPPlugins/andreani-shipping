@@ -17,8 +17,8 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 	public function __construct() {
 		parent::__construct( array(
-			'singular' => __( 'Envio', 'andreani-shipping' ),
-			'plural'   => __( 'Envios', 'andreani-shipping' ),
+			'singular' => __( 'Envío', 'andreani-shipping' ),
+			'plural'   => __( 'Envíos', 'andreani-shipping' ),
 			'ajax'     => false,
 		) );
 	}
@@ -511,18 +511,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 			}
 		}
 
-		$status = 'not_created';
-		if ( $created ) {
-			if ( 'corporativo' === $client_type && ! empty( $tracking ) ) {
-				$status = 'success';
-			} elseif ( 'pyme' === $client_type && ! empty( $pedido_id ) ) {
-				$status = 'success';
-			} else {
-				$status = 'success';
-			}
-		} else {
-			$status = 'error';
-		}
+		$status = $created ? 'success' : 'error';
 
 		$display_tracking = $tracking;
 		if ( 'pyme' === $client_type && ! empty( $pedido_id ) ) {

@@ -16,6 +16,59 @@
       this.initCredentialEdit();
       this.initRefreshContratos();
       this.initConfigPorModo();
+      this.initEmailToggle();
+      this.initCotizadorConfig();
+    },
+
+    initEmailToggle() {
+      const $toggle = $('.andreani-email-toggle');
+      if ($toggle.length === 0) return;
+
+      $toggle.on('click', function(e) {
+        e.preventDefault();
+        const $btn = $(this);
+        const $value = $btn.siblings('.andreani-email-field__value');
+        const isVisible = $btn.hasClass('andreani-email-toggle--visible');
+
+        if (isVisible) {
+          $value.text($value.data('masked'));
+          $btn.removeClass('andreani-email-toggle--visible');
+        } else {
+          $value.text($value.data('email'));
+          $btn.addClass('andreani-email-toggle--visible');
+        }
+      });
+    },
+
+    initCotizadorConfig() {
+      const $checkbox = $('.andreani-cotizador-enabled');
+      if ($checkbox.length === 0) return;
+
+      const $config = $checkbox.closest('.andreani-cotizador-config');
+      const $optionsSection = $config.find('.andreani-cotizador-config__options');
+      const $modoSelect = $config.find('.andreani-cotizador-modo');
+      const $posicionRow = $config.find('.andreani-cotizador-config__posicion');
+      const $shortcodeInfo = $config.find('.andreani-cotizador-config__shortcode');
+
+      $checkbox.on('change', function() {
+        if ($(this).is(':checked')) {
+          $optionsSection.removeClass('andreani-hidden');
+        } else {
+          $optionsSection.addClass('andreani-hidden');
+        }
+      });
+
+      $modoSelect.on('change', function() {
+        const modo = $(this).val();
+
+        if (modo === 'auto') {
+          $posicionRow.removeClass('andreani-hidden');
+          $shortcodeInfo.addClass('andreani-hidden');
+        } else {
+          $posicionRow.addClass('andreani-hidden');
+          $shortcodeInfo.removeClass('andreani-hidden');
+        }
+      });
     },
 
     initCollapsibleCards() {
@@ -146,10 +199,6 @@
       });
     },
 
-    /**
-     * Inicializa la configuración unificada por modo/contrato
-     * Maneja: enabled, costo_adicional, motivo, envio_gratis, envio_gratis_monto
-     */
     initConfigPorModo() {
       const $cards = $('.andreani-modo-card');
       const $hiddenField = $('input[id*="config_por_modo"]');
@@ -158,7 +207,6 @@
 
       const self = this;
 
-      // Actualiza el campo hidden con toda la config
       const syncConfig = () => {
         const config = {};
 
@@ -168,6 +216,7 @@
 
           config[modo] = {
             enabled: $card.find('.andreani-modo-enabled').is(':checked'),
+            costo_adicional_enabled: $card.find('.andreani-modo-costo-enabled').is(':checked'),
             costo_adicional: parseFloat($card.find('.andreani-modo-costo').val()) || 0,
             motivo: $card.find('.andreani-modo-motivo').val() || '',
             envio_gratis: $card.find('.andreani-modo-gratis').is(':checked'),
@@ -178,7 +227,6 @@
         $hiddenField.val(JSON.stringify(config));
       };
 
-      // Expandir/colapsar card al hacer click en header o botón
       $cards.on('click', '.andreani-modo-card__header', function(e) {
         if ($(e.target).closest('.andreani-modo-card__toggle').length) return;
 
@@ -186,7 +234,6 @@
         $card.toggleClass('andreani-modo-card--collapsed andreani-modo-card--expanded');
       });
 
-      // Toggle enabled/disabled visual
       $cards.on('change', '.andreani-modo-enabled', function() {
         const $card = $(this).closest('.andreani-modo-card');
         const $settingsCard = $card.closest('.andreani-settings-card');
@@ -201,7 +248,19 @@
         syncConfig();
       });
 
-      // Toggle envío gratis -> mostrar/ocultar monto
+      $cards.on('change', '.andreani-modo-costo-enabled', function() {
+        const $card = $(this).closest('.andreani-modo-card');
+        const $costoField = $card.find('.andreani-modo-card__field--costo');
+
+        if ($(this).is(':checked')) {
+          $costoField.removeClass('andreani-hidden');
+        } else {
+          $costoField.addClass('andreani-hidden');
+        }
+
+        syncConfig();
+      });
+
       $cards.on('change', '.andreani-modo-gratis', function() {
         const $card = $(this).closest('.andreani-modo-card');
         const $montoField = $card.find('.andreani-modo-card__field--monto');
@@ -215,7 +274,6 @@
         syncConfig();
       });
 
-      // Inputs de texto y numéricos
       $cards.on('input change', '.andreani-modo-costo, .andreani-modo-monto, .andreani-modo-motivo', syncConfig);
     },
 
@@ -377,9 +435,6 @@
       this.bindCopyNumbers();
     },
 
-    /**
-     * Bind retry order buttons
-     */
     bindRetryButtons: function() {
       $(document).on('click', '.andreani-retry:not([disabled])', function(e) {
         e.preventDefault();
@@ -403,9 +458,6 @@
       });
     },
 
-    /**
-     * Bind download label buttons
-     */
     bindDownloadButtons: function() {
       $(document).on('click', '.andreani-download-label:not([disabled])', function(e) {
         e.preventDefault();
@@ -428,9 +480,6 @@
       });
     },
 
-    /**
-     * Bind copy to clipboard
-     */
     bindCopyNumbers: function() {
       $(document).on('click', '.andreani-copy-number, .andreani-tracking-copy', function() {
         const $el = $(this);
@@ -444,9 +493,6 @@
       });
     },
 
-    /**
-     * Handle AJAX action
-     */
     handleAjaxAction: function($btn, options) {
       const orderId = $btn.data('order-id');
       const ajaxUrl = $btn.data('ajax-url') || AndreaniShipments.config.ajax_url || window.ajaxurl;
@@ -496,9 +542,6 @@
       });
     },
 
-    /**
-     * Download PDF from base64
-     */
     downloadPdf: function(base64, filename) {
       try {
         const byteCharacters = atob(base64.replace(/^data:application\/pdf;base64,/, ''));
@@ -527,9 +570,6 @@
       }
     },
 
-    /**
-     * Copy text to clipboard
-     */
     copyToClipboard: function(text) {
       return new Promise(function(resolve, reject) {
         if (navigator.clipboard && window.isSecureContext) {
@@ -542,9 +582,6 @@
       });
     },
 
-    /**
-     * Fallback copy method
-     */
     fallbackCopy: function(text) {
       try {
         const textarea = document.createElement('textarea');
@@ -561,9 +598,6 @@
       }
     },
 
-    /**
-     * Show copy success feedback
-     */
     showCopySuccess: function($el) {
       $el.addClass('copied');
 
@@ -572,9 +606,6 @@
       }, 1500);
     },
 
-    /**
-     * Show notice near element
-     */
     showNotice: function($el, message, type) {
       const $container = $el.closest('.andreani-metabox, .andreani-shipments-wrap, .woocommerce-column--andreani');
 
@@ -604,9 +635,6 @@
       }, 5000);
     },
 
-    /**
-     * Escape HTML
-     */
     escapeHtml: function(str) {
       const div = document.createElement('div');
       div.textContent = str;

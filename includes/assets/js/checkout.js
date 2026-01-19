@@ -263,10 +263,7 @@
       $field.find(".error-message").remove();
     },
 
-    setupPostcodeValidation() {
-      // No modificamos los campos de CP globales para evitar conflictos con otros plugins
-      // La validación de formato se hace en el backend (validate_postcode)
-    },
+    setupPostcodeValidation() {},
   };
 
   $(document).ready(() => {

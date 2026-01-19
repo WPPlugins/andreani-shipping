@@ -91,11 +91,12 @@
 
 .andreani-settings-card__header {
   background-color: var(--andreani-gray-lighter);
-  padding: 15px 20px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--andreani-border-light);
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 60px;
 }
 
 .andreani-settings-card__icon {
@@ -203,6 +204,9 @@
    Email Field (read-only above credential)
    -------------------------------------------------------------------------- */
 .andreani-email-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   width: fit-content;
   padding: 10px 14px;
   margin-bottom: 15px;
@@ -210,6 +214,11 @@
   border: 1px solid var(--andreani-border-light);
   border-radius: var(--andreani-radius-md);
   transition: opacity 0.3s ease, max-height 0.3s ease;
+}
+
+.andreani-email-field__icon {
+  fill: var(--andreani-gray-medium);
+  flex-shrink: 0;
 }
 
 .andreani-email-field__label {
@@ -222,6 +231,49 @@
   font-size: 14px;
   font-weight: 500;
   color: var(--andreani-gray-dark);
+  font-family: monospace;
+  letter-spacing: 0.3px;
+}
+
+.andreani-email-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  border-radius: var(--andreani-radius-sm);
+  transition: background-color 0.2s ease;
+}
+
+.andreani-email-toggle:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.andreani-email-toggle svg {
+  fill: var(--andreani-gray-medium);
+  transition: fill 0.2s ease;
+}
+
+.andreani-email-toggle:hover svg {
+  fill: var(--andreani-gray-dark);
+}
+
+.andreani-email-toggle .eye-open {
+  display: none;
+}
+
+.andreani-email-toggle .eye-closed {
+  display: block;
+}
+
+.andreani-email-toggle--visible .eye-open {
+  display: block;
+}
+
+.andreani-email-toggle--visible .eye-closed {
+  display: none;
 }
 
 .andreani-email-field.andreani-cliente-info--hidden {
@@ -307,13 +359,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 20px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   transition: opacity 0.3s ease, transform 0.3s ease;
+  height: 28px;
+  box-sizing: border-box;
+  line-height: 1;
 }
 
 .andreani-badge svg {
@@ -346,8 +401,75 @@
 .andreani-cliente-info {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.andreani-settings-card__header .andreani-cliente-info {
+  margin-left: auto;
+  margin-right: 8px;
+  gap: 8px;
+  display: flex;
+  align-items: center;
+}
+
+.andreani-settings-card__header .andreani-email-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  margin: 0;
+  border-radius: 20px;
+  border: 1px solid var(--andreani-border-input);
+  background: #fff;
+  font-size: 11px;
+  color: var(--andreani-gray-dark);
+  height: 28px;
+  box-sizing: border-box;
+  line-height: 1;
+}
+
+.andreani-settings-card__header .andreani-email-field__icon {
+  width: 14px;
+  height: 14px;
+  fill: var(--andreani-gray-medium);
+  flex-shrink: 0;
+}
+
+.andreani-settings-card__header .andreani-email-field__value {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.andreani-settings-card__header .andreani-email-toggle {
+  padding: 0;
+  margin-left: 2px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.andreani-settings-card__header .andreani-email-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: var(--andreani-gray-medium);
+}
+
+.andreani-settings-card__header .andreani-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 4px 10px;
+  font-size: 11px;
+  line-height: 1;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  border: 1px solid transparent;
 }
 
 .andreani-cliente-info--hidden {
@@ -1213,6 +1335,223 @@
 /* Utility class */
 .andreani-hidden {
   display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Cotizador Config Field (checkbox + opciones)
+   -------------------------------------------------------------------------- */
+.andreani-cotizador-config {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.andreani-cotizador-config__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--andreani-gray-dark);
+}
+
+.andreani-cotizador-config__toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--andreani-radius);
+  cursor: pointer;
+  accent-color: var(--andreani-primary);
+}
+
+.andreani-cotizador-config .description {
+  margin: 0 0 0 26px;
+  color: var(--andreani-gray-medium);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.andreani-cotizador-config__options {
+  margin-left: 26px;
+  padding: 16px;
+  background: var(--andreani-gray-lighter);
+  border: 1px solid var(--andreani-border-light);
+  border-radius: var(--andreani-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.andreani-cotizador-config__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.andreani-cotizador-config__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.andreani-cotizador-config__field--full {
+  flex: 1 1 100%;
+}
+
+.andreani-cotizador-config__field label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--andreani-gray-dark);
+  white-space: nowrap;
+}
+
+.andreani-cotizador-config__field select {
+  width: auto !important;
+  min-width: 140px !important;
+  padding: 6px 10px;
+  border: 1px solid var(--andreani-border-input);
+  border-radius: var(--andreani-radius);
+  font-size: 13px;
+  height: auto;
+  background-color: #fff;
+}
+
+.andreani-cotizador-config__field select:focus {
+  border-color: var(--andreani-primary);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(227, 30, 36, 0.1);
+}
+
+.andreani-cotizador-config__field select.andreani-cotizador-posicion {
+  min-width: 340px !important;
+  max-width: 400px;
+}
+
+@media (max-width: 782px) {
+  .andreani-cotizador-config__row {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .andreani-cotizador-config__field {
+    width: 100%;
+  }
+
+  .andreani-cotizador-config__field select {
+    width: 100% !important;
+    min-width: unset !important;
+    max-width: 100%;
+  }
+
+  .andreani-cotizador-config__field select.andreani-cotizador-posicion {
+    min-width: unset !important;
+    max-width: 100%;
+  }
+}
+
+.andreani-cotizador-config__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--andreani-gray-dark);
+  cursor: pointer;
+}
+
+.andreani-cotizador-config__checkbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--andreani-radius);
+  cursor: pointer;
+  accent-color: var(--andreani-primary);
+}
+
+.andreani-cotizador-config__shortcode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px dashed var(--andreani-border);
+  border-radius: var(--andreani-radius);
+}
+
+.andreani-cotizador-config__shortcode-label {
+  font-size: 12px;
+  color: var(--andreani-gray-medium);
+}
+
+.andreani-cotizador-config__shortcode-code {
+  font-family: monospace;
+  font-size: 13px;
+  background: var(--andreani-gray-light);
+  padding: 4px 10px;
+  border-radius: var(--andreani-radius);
+  color: var(--andreani-primary-dark);
+  user-select: all;
+}
+
+/* Legacy tema field - mantener por compatibilidad */
+.andreani-cotizador-config__tema {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: 26px;
+  padding: 10px 14px;
+  background: var(--andreani-gray-lighter);
+  border: 1px solid var(--andreani-border-light);
+  border-radius: var(--andreani-radius-md);
+  width: fit-content;
+}
+
+.andreani-cotizador-config__tema label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--andreani-gray-dark);
+  white-space: nowrap;
+}
+
+.andreani-cotizador-config__tema select.andreani-cotizador-tema {
+  width: 90px !important;
+  min-width: 90px !important;
+  max-width: 90px !important;
+  padding: 5px 8px;
+  border: 1px solid var(--andreani-border-input);
+  border-radius: var(--andreani-radius);
+  font-size: 13px;
+  height: auto;
+  background-color: #fff;
+}
+
+.andreani-cotizador-config__tema select.andreani-cotizador-tema:focus {
+  border-color: var(--andreani-primary);
+  outline: none;
+}
+
+@media screen and (max-width: 782px) {
+  .andreani-cotizador-config__options {
+    margin-left: 0;
+  }
+
+  .andreani-cotizador-config__row {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .andreani-cotizador-config__field select {
+    width: 100% !important;
+  }
+
+  .andreani-cotizador-config__tema {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-left: 0;
+  }
+
+  .andreani-cotizador-config__tema select {
+    width: 100% !important;
+  }
 }
 
 /* Responsive */

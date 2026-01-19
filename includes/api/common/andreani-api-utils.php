@@ -69,24 +69,42 @@ class Andreani_Api_Utils {
 
     
     /**
-     * Convierte el peso a gramos según la unidad configurada en WooCommerce
+     * Convierte el peso a la unidad especificada según la unidad configurada en WooCommerce
      *
-     * @param float $weight Peso del producto
-     * @return float Peso en la unidad especificada (kg por defecto)
+     * @param float  $weight Peso del producto
+     * @param string $unit   Unidad destino: 'kg' o 'gr'
+     * @return float Peso en la unidad especificada
      */
-    public static function convert_weight_to_unit($weight, $unit = 'kg') {
-        $weight = floatval($weight);
-        $woocommerce_weight_unit = get_option('woocommerce_weight_unit', 'kg');
+    public static function convert_weight_to_unit( $weight, $unit = 'kg' ) {
+        $weight = floatval( $weight );
+        $wc_unit = get_option( 'woocommerce_weight_unit', 'kg' );
 
-        if ($woocommerce_weight_unit === $unit) {
+        if ( $wc_unit === $unit ) {
             return $weight;
         }
 
-        if ($woocommerce_weight_unit === 'kg' && $unit === 'gr') {
-            return $weight * 1000;
-        } elseif ($woocommerce_weight_unit === 'gr' && $unit === 'kg') {
-            return $weight / 1000;
+        $weight_in_kg = $weight;
+        switch ( $wc_unit ) {
+            case 'g':
+                $weight_in_kg = $weight / 1000;
+                break;
+            case 'lbs':
+                $weight_in_kg = $weight * 0.453592;
+                break;
+            case 'oz':
+                $weight_in_kg = $weight * 0.0283495;
+                break;
+            case 'kg':
+            default:
+                $weight_in_kg = $weight;
+                break;
         }
+
+        if ( 'gr' === $unit || 'g' === $unit ) {
+            return $weight_in_kg * 1000;
+        }
+
+        return $weight_in_kg;
     }
 
     /**
@@ -120,8 +138,6 @@ class Andreani_Api_Utils {
 
             $envio_gratis = isset( $modo_config['envio_gratis'] ) ? $modo_config['envio_gratis'] : false;
             $envio_gratis_monto = isset( $modo_config['envio_gratis_monto'] ) ? floatval( $modo_config['envio_gratis_monto'] ) : 0;
-            $costo_adicional = isset( $modo_config['costo_adicional'] ) ? floatval( $modo_config['costo_adicional'] ) : 0;
-            $motivo = isset( $modo_config['motivo'] ) ? trim( $modo_config['motivo'] ) : '';
 
             $aplicar_gratis = false;
             if ( $envio_gratis ) {
@@ -445,5 +461,29 @@ class Andreani_Api_Utils {
         Andreani_Utils::andreani_log( '[COTIZACION] Tarifas obtenidas: ' . implode( ', ', $rate_summary ), 'info' );
 
         return $rates;
+    }
+
+    /**
+     * Valida el formato de un código postal argentino
+     *
+     * Formatos válidos:
+     * - 4 dígitos numéricos (ej: 1425)
+     * - CPA: letra + 4 dígitos + 3 letras (ej: C1425ABC)
+     *
+     * @param string $postcode Código postal a validar
+     * @return bool True si el formato es válido
+     */
+    public static function validate_postcode( $postcode ) {
+        $postcode = trim( $postcode );
+
+        if ( preg_match( '/^\d{4}$/', $postcode ) ) {
+            return true;
+        }
+
+        if ( preg_match( '/^[A-Z]\d{4}[A-Z]{3}$/i', $postcode ) ) {
+            return true;
+        }
+
+        return false;
     }
 }

@@ -50,8 +50,8 @@ class Andreani_Admin_Menu {
 
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Envios', 'andreani-shipping' ),
-			__( 'Envios', 'andreani-shipping' ),
+			__( 'Envíos', 'andreani-shipping' ),
+			__( 'Envíos', 'andreani-shipping' ),
 			self::CAPABILITY,
 			self::MENU_SLUG,
 			array( $this, 'render_shipments_page' )
