@@ -9,6 +9,42 @@ defined( 'ABSPATH' ) || exit;
 
 class Andreani_Api_Utils {
     /**
+     * Separa una dirección argentina en calle y número (altura)
+     *
+     * @param string $address Dirección completa
+     * @return array Array con 'street' y 'number'
+     */
+    public static function parse_address_street_number( $address ) {
+        $address = trim( $address );
+
+        if ( empty( $address ) ) {
+            return array(
+                'street' => '',
+                'number' => 'S/N',
+            );
+        }
+
+        // Buscar el último número de 2+ dígitos (la altura típicamente es el último número grande)
+        // Soporta sufijos como "1234-A", "1234bis", "1234/2"
+        if ( preg_match( '/^(.+)\s+(\d{2,}(?:[-\/]?\w*)?)\s*(?:piso|depto|dto|dpto|pb|pa|of|oficina|local|casa|lote|mza?|uf)?.*$/iu', $address, $matches ) ) {
+            $street = trim( $matches[1] );
+            $number = trim( $matches[2] );
+
+            if ( ! empty( $street ) && ! empty( $number ) ) {
+                return array(
+                    'street' => $street,
+                    'number' => $number,
+                );
+            }
+        }
+
+        return array(
+            'street' => $address,
+            'number' => 'S/N',
+        );
+    }
+
+    /**
      * Normaliza un código postal argentino extrayendo los 4 dígitos
      * Soporta formato CPA (C1292ABC) y numérico (1292)
      *
@@ -67,7 +103,6 @@ class Andreani_Api_Utils {
         return true;
     }
 
-    
     /**
      * Convierte el peso a la unidad especificada según la unidad configurada en WooCommerce
      *
@@ -267,12 +302,16 @@ class Andreani_Api_Utils {
             return null;
         }
 
+        $parsed_address = self::parse_address_street_number( $destination_address );
+
         return array(
             'use_shipping' => $use_shipping,
-            'address' => $destination_address,
-            'address_2' => $destination_address_2,
-            'postcode' => self::normalize_postcode( $destination_postcode ),
-            'city' => $destination_city
+            'address'      => $destination_address,
+            'street'       => $parsed_address['street'],
+            'number'       => $parsed_address['number'],
+            'address_2'    => $destination_address_2,
+            'postcode'     => self::normalize_postcode( $destination_postcode ),
+            'city'         => $destination_city,
         );
     }
 
@@ -411,18 +450,44 @@ class Andreani_Api_Utils {
         }
 
         $options = array();
+        $details = array();
+
         foreach ( $branches as $sucursal ) {
             $key = isset( $sucursal['Codigo'] ) ? $sucursal['Codigo'] : '';
             if ( $key === '' ) {
                 continue;
             }
-            $provincia = isset( $sucursal['Direccion']['Provincia'] ) ? $sucursal['Direccion']['Provincia'] : '';
+
             $descripcion = isset( $sucursal['Descripcion'] ) ? $sucursal['Descripcion'] : '';
+            $localidad = isset( $sucursal['Direccion']['Localidad'] ) ? $sucursal['Direccion']['Localidad'] : '';
+            $provincia = isset( $sucursal['Direccion']['Provincia'] ) ? $sucursal['Direccion']['Provincia'] : '';
             $calle = isset( $sucursal['Direccion']['Calle'] ) ? $sucursal['Direccion']['Calle'] : '';
             $numero = isset( $sucursal['Direccion']['Numero'] ) ? $sucursal['Direccion']['Numero'] : '';
+            $cp = isset( $sucursal['Direccion']['CodigoPostal'] ) ? $sucursal['Direccion']['CodigoPostal'] : '';
 
-            $value = sprintf( '%s - %s - %s %s', $provincia, $descripcion, $calle, $numero );
-            $options[ $key ] = trim( $value );
+            $options[ $key ] = $descripcion;
+
+            $address_parts = array();
+            if ( ! empty( $calle ) && ! empty( $numero ) ) {
+                $address_parts[] = $calle . ' ' . $numero;
+            } elseif ( ! empty( $calle ) ) {
+                $address_parts[] = $calle;
+            }
+
+            if ( ! empty( $localidad ) ) {
+                $address_parts[] = $localidad;
+            } elseif ( ! empty( $provincia ) ) {
+                $address_parts[] = $provincia;
+            }
+
+            if ( ! empty( $cp ) ) {
+                $address_parts[] = 'CP ' . $cp;
+            }
+
+            $details[ $key ] = array(
+                'descripcion' => $descripcion,
+                'direccion'   => implode( ', ', $address_parts ),
+            );
         }
 
         if ( empty( $options ) ) {
@@ -431,7 +496,11 @@ class Andreani_Api_Utils {
         }
 
         Andreani_Utils::andreani_log( '[SUCURSALES] ' . count( $options ) . ' sucursales encontradas', 'debug' );
-        return $options;
+
+        return array(
+            'options' => $options,
+            'details' => $details,
+        );
     }
 
     /**

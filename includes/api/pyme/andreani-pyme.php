@@ -114,8 +114,8 @@ class Andreani_Pyme_Api extends Andreani_Base_Api {
 				'postal_code' => $this->cp_origen,
 			),
 			'destination'    => array(
-				'street'      => $destination_data['address'],
-				'number'      => '-',
+				'street'      => $destination_data['street'],
+				'number'      => $destination_data['number'],
 				'floor'       => ! empty( $destination_data['address_2'] ) ? $destination_data['address_2'] : '',
 				'postal_code' => $destination_data['postcode'],
 				'locality'    => $destination_data['city'],

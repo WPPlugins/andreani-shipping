@@ -3,6 +3,7 @@
 
   const AndreaniCheckout = {
     loadedPostcodes: {},
+    sucursalesDetails: {},
     isLoading: false,
     debounceTimer: null,
     lastPostcode: null,
@@ -19,6 +20,7 @@
       this.setupPostcodeValidation();
       this.checkSucursalesVisibility();
       this.observeShippingChanges();
+      this.updateSucursalDetails();
     },
 
     observeShippingChanges() {
@@ -52,6 +54,7 @@
 
       $(document).on("change", "#sucursales_andreani", () => {
         this.clearErrors();
+        this.updateSucursalDetails();
       });
 
       $("form.checkout").on("checkout_place_order.andreani", () => {
@@ -71,6 +74,7 @@
       const optionsCount = $select.find("option").length;
       if (optionsCount <= 1) {
         delete this.loadedPostcodes[postcode];
+        this.sucursalesDetails = {};
       }
 
       if (postcode === this.lastPostcode && this.loadedPostcodes[postcode]) return;
@@ -114,6 +118,7 @@
 
       if (!needsSucursales) {
         $row.hide();
+        $("#andreani-sucursal-details").hide().empty();
         return;
       }
 
@@ -130,6 +135,7 @@
         const currentCacheKey = Object.keys(this.loadedPostcodes)[0];
         if (currentCacheKey && currentCacheKey !== postcode) {
           this.loadedPostcodes = {};
+          this.sucursalesDetails = {};
           this.showMessage("Seleccione una sucursal");
         } else {
           const optionsCount = $select.find("option").length;
@@ -192,7 +198,12 @@
               }
             });
 
+            if (response.data.details) {
+              this.sucursalesDetails = response.data.details;
+            }
+
             this.loadedPostcodes[postcode] = true;
+            this.updateSucursalDetails();
           } else {
             this.showMessage("No hay sucursales disponibles");
           }
@@ -212,6 +223,7 @@
     showMessage(message) {
       const $select = $("#sucursales_andreani");
       $select.empty().append(`<option value="0">${message}</option>`);
+      $("#andreani-sucursal-details").hide().empty();
     },
 
     validateSucursalUX() {
@@ -261,6 +273,53 @@
       $select.removeClass("woocommerce-invalid");
       $field.removeClass("woocommerce-invalid");
       $field.find(".error-message").remove();
+    },
+
+    updateSucursalDetails() {
+      const $details = $("#andreani-sucursal-details");
+      const $select = $("#sucursales_andreani");
+      const selectedValue = $select.val();
+
+      if (!selectedValue || selectedValue === "0") {
+        $details.hide().empty();
+        $("#sucursal_nombre").val("");
+        $("#sucursal_direccion").val("");
+        return;
+      }
+
+      let descripcion = "";
+      let direccion = "";
+
+      if (this.sucursalesDetails[selectedValue]) {
+        const details = this.sucursalesDetails[selectedValue];
+        descripcion = details.descripcion;
+        direccion = details.direccion;
+      } else {
+        const selectedText = $select.find("option:selected").text();
+        const parts = selectedText.split(" - ");
+        if (parts.length >= 2) {
+          descripcion = parts.slice(0, 2).join(" - ");
+          direccion = parts.slice(2).join(" - ");
+        } else {
+          descripcion = selectedText;
+        }
+      }
+
+      if (!descripcion) {
+        $details.hide().empty();
+        return;
+      }
+
+      $("#sucursal_nombre").val(descripcion);
+      $("#sucursal_direccion").val(direccion);
+
+      let html = `<div class="andreani-sucursal-info"><strong>${descripcion}</strong>`;
+      if (direccion) {
+        html += `<div class="andreani-sucursal-direccion">${direccion}</div>`;
+      }
+      html += `</div>`;
+
+      $details.html(html).fadeIn(200);
     },
 
     setupPostcodeValidation() {},

@@ -1,10 +1,10 @@
-=== Andreani WooCommerce Shipping ===
+=== Andreani WooCommerce ===
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.4.5
+Stable tag: 1.4.6
 Contributors: integracionandreani
 Donate link: 
 Tags: woocommerce, shipping, andreani, envio, logistica
@@ -65,6 +65,11 @@ Este plugin se conecta a las APIs de Andreani para obtener información de enví
 **Política de privacidad:** https://www.andreani.com/politica-de-privacidad
 
 == Changelog ==
+
+= 1.4.6 =
+* Rediseño de la grilla de envíos con carga asíncrona y mejoras visuales
+* Nueva opción para volver un envío a estado pendiente
+* Mejoras en búsqueda y manejo de direcciones
 
 = 1.4.5 =
 * Nueva funcionalidad: Cotizador de envío en páginas de producto

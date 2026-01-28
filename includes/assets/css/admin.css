@@ -377,11 +377,16 @@
   fill: currentColor;
 }
 
-.andreani-badge--pyme,
 .andreani-badge--corpo {
-  background: linear-gradient(135deg, var(--andreani-primary) 0%, var(--andreani-primary-dark) 100%);
+  background: #0066a1;
   color: #fff;
-  box-shadow: var(--andreani-shadow-primary);
+  box-shadow: 0 2px 4px rgba(0, 102, 161, 0.3);
+}
+
+.andreani-badge--pyme {
+  background: #dc2626;
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(220, 38, 38, 0.3);
 }
 
 .andreani-badge--delivery {
@@ -1372,6 +1377,7 @@
 
 .andreani-cotizador-config__options {
   margin-left: 26px;
+  margin-top: 12px;
   padding: 16px;
   background: var(--andreani-gray-lighter);
   border: 1px solid var(--andreani-border-light);
@@ -1379,6 +1385,21 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  max-height: 500px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 0.3s ease, opacity 0.2s ease, padding 0.3s ease, margin-top 0.3s ease;
+}
+
+.andreani-cotizador-config__options.andreani-hidden {
+  display: flex !important;
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 0;
+  border-color: transparent;
+  pointer-events: none;
 }
 
 .andreani-cotizador-config__row {
@@ -1474,6 +1495,35 @@
   background: #fff;
   border: 1px dashed var(--andreani-border);
   border-radius: var(--andreani-radius);
+  max-height: 100px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 0.25s ease, opacity 0.2s ease, padding 0.25s ease;
+}
+
+.andreani-cotizador-config__shortcode.andreani-hidden {
+  display: flex !important;
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-color: transparent;
+  pointer-events: none;
+}
+
+.andreani-cotizador-config__posicion {
+  max-height: 100px;
+  opacity: 1;
+  overflow: visible;
+  transition: max-height 0.25s ease, opacity 0.2s ease;
+}
+
+.andreani-cotizador-config__posicion.andreani-hidden {
+  display: flex !important;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .andreani-cotizador-config__shortcode-label {
@@ -1798,6 +1848,152 @@
 }
 
 /* --------------------------------------------------------------------------
+   Action Buttons
+   -------------------------------------------------------------------------- */
+.andreani-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.andreani-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: #fff;
+  border: 1px solid var(--andreani-border);
+  border-radius: 50%;
+  color: var(--andreani-gray);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all var(--andreani-transition);
+  flex-shrink: 0;
+}
+
+.andreani-action-btn:hover {
+  background: var(--andreani-gray-light);
+  border-color: var(--andreani-primary);
+  color: var(--andreani-primary);
+}
+
+.andreani-action-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.andreani-action-btn--tracking {
+  color: var(--andreani-primary);
+  border-color: var(--andreani-primary);
+}
+
+.andreani-action-btn--tracking:hover {
+  background: var(--andreani-primary);
+  color: #fff;
+}
+
+.andreani-actions .button {
+  border-radius: 50% !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.andreani-actions .button .dashicons {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  line-height: 1;
+}
+
+.andreani-actions .button:hover,
+.andreani-actions .button:focus {
+  border-color: var(--andreani-primary) !important;
+  color: var(--andreani-primary);
+}
+
+.andreani-action-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Loading state for action buttons */
+.andreani-actions .button:disabled,
+.andreani-actions .andreani-action-btn:disabled {
+  opacity: 1;
+  cursor: wait;
+  background: var(--andreani-gray-lighter);
+  border-color: var(--andreani-primary);
+}
+
+.andreani-actions .button:disabled .dashicons,
+.andreani-actions .button:disabled .andreani-spin {
+  color: var(--andreani-primary) !important;
+}
+
+.andreani-spin {
+  animation: andreani-spin 1s linear infinite;
+  color: var(--andreani-primary) !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --------------------------------------------------------------------------
+   Inline Confirm (Corpo shipped)
+   -------------------------------------------------------------------------- */
+.andreani-inline-confirm {
+  display: inline-flex;
+  gap: 4px;
+  animation: andreani-fade-in 0.2s ease;
+}
+
+.andreani-inline-confirm button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--andreani-transition);
+}
+
+.andreani-inline-confirm button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.andreani-confirm-yes {
+  border: 2px solid var(--andreani-success);
+  color: var(--andreani-success);
+}
+
+.andreani-confirm-yes:hover {
+  background: var(--andreani-success);
+  color: #fff;
+}
+
+.andreani-confirm-no {
+  border: 2px solid var(--andreani-error);
+  color: var(--andreani-error);
+}
+
+.andreani-confirm-no:hover {
+  background: var(--andreani-error);
+  color: #fff;
+}
+
+/* --------------------------------------------------------------------------
    Shipments Table
    -------------------------------------------------------------------------- */
 .andreani-shipments-wrap {
@@ -2061,6 +2257,11 @@
 
   .andreani-shipments-wrap .wp-list-table td.column-actions {
     text-align: right;
+  }
+
+  .andreani-shipments-wrap .andreani-actions {
+    display: inline-flex;
+    gap: 4px;
   }
 
   .andreani-shipments-wrap .andreani-actions {

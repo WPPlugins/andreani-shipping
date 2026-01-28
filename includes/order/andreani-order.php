@@ -33,7 +33,9 @@ class Andreani_Order {
 
         add_action( 'woocommerce_thankyou', array( $this, 'send_order_to_andreani' ) );
 
-        add_action( 'woocommerce_order_details_after_customer_details', array( $this, 'display_tracking_info_order_view' ) );
+        add_action( 'woocommerce_order_details_after_customer_details', array( $this, 'display_sucursal_info' ) );
+
+        add_action( 'woocommerce_email_order_meta', array( $this, 'display_sucursal_in_email' ), 20, 3 );
 
         add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_front_assets' ) );
     }
@@ -51,30 +53,6 @@ class Andreani_Order {
     }
 
     /**
-     * Mostrar información de tracking en la vista de la orden (customer)
-     *
-     * @param WC_Order $order Objeto de la orden
-     */
-    public function display_tracking_info_order_view( $order ) {
-        if ( ! $order ) {
-            return;
-        }
-
-        $order_id = $order->get_id();
-        $saved_client_type = $order->get_meta( '_order_andreani_client_type', true );
-        if ( empty( $saved_client_type ) ) {
-            $saved_client_type = Andreani_Api_Manager::get_client_type();
-        }
-
-        if ( 'corporativo' === $saved_client_type ) {
-            $tracking_number = $order->get_meta( '_order_andreani_tracking_number', true );
-            if ( ! empty( $tracking_number ) ) {
-                echo wp_kses_post( Andreani_Tracking_Display::render_display( $order_id, null, 'order_view' ) );
-            }
-        }
-    }
-
-    /**
      * Mostrar DNI en admin de orden
      *
      * @param WC_Order $order Objeto de la orden
@@ -84,6 +62,191 @@ class Andreani_Order {
         if ( $dni ) {
             echo '<p><strong>' . esc_html__( 'DNI', 'andreani-shipping' ) . ':</strong> ' . esc_html( $dni ) . '</p>';
         }
+    }
+
+    /**
+     * Extraer datos de envío Andreani de una orden
+     *
+     * @param WC_Order $order Objeto de la orden
+     * @return array|null Datos del envío o null si no hay info
+     */
+    private function get_shipping_data( $order ) {
+        $client_type = $order->get_meta( '_order_andreani_client_type', true );
+        $order_created = (bool) $order->get_meta( '_order_andreani_created', true );
+        $sucursal_nombre = $order->get_meta( '_andreani_sucursal_nombre', true );
+        $sucursal_direccion = $order->get_meta( '_andreani_sucursal_direccion', true );
+        $tracking_number = $order->get_meta( '_order_andreani_tracking_number', true );
+        $pedido_id = $order->get_meta( '_order_andreani_pedido_id', true );
+        $pyme_shipped = (bool) $order->get_meta( '_andreani_pyme_shipped', true );
+        $pyme_manual_tracking = $order->get_meta( '_andreani_pyme_manual_tracking', true );
+        $corpo_shipped = (bool) $order->get_meta( '_andreani_corpo_shipped', true );
+
+        $is_pyme = ( 'pyme' === $client_type && $order_created );
+        $is_corpo = ( 'corporativo' === $client_type && ! empty( $tracking_number ) );
+        $has_sucursal = ! empty( $sucursal_nombre );
+
+        if ( ! $has_sucursal && ! $is_pyme && ! $is_corpo ) {
+            return null;
+        }
+
+        $title = __( 'Envío Andreani', 'andreani-shipping' );
+
+        // Determinar tracking
+        $final_tracking = '';
+        $final_tracking_url = '';
+
+        if ( $is_corpo && ! empty( $tracking_number ) ) {
+            $final_tracking = $tracking_number;
+            $final_tracking_url = 'https://www.andreani.com/envio/' . $tracking_number;
+        } elseif ( $is_pyme && ! empty( $pyme_manual_tracking ) ) {
+            $final_tracking = $pyme_manual_tracking;
+            $final_tracking_url = 'https://www.andreani.com/envio/' . $pyme_manual_tracking;
+        }
+
+        return array(
+            'title'              => $title,
+            'is_pyme'            => $is_pyme,
+            'is_pyme_shipped'    => $is_pyme && $pyme_shipped,
+            'is_corpo'           => $is_corpo,
+            'has_sucursal'       => $has_sucursal,
+            'sucursal_nombre'    => $sucursal_nombre,
+            'sucursal_direccion' => $sucursal_direccion,
+            'tracking_number'    => $final_tracking,
+            'tracking_url'       => $final_tracking_url,
+            'orden_id'           => $is_pyme && ! empty( $pedido_id ) ? '#' . $order->get_order_number() . '-' . $pedido_id : '',
+        );
+    }
+
+    /**
+     * Mostrar info de sucursal en página de pedido (Mi cuenta y Thank you)
+     *
+     * @param WC_Order $order Objeto de la orden
+     */
+    public function display_sucursal_info( $order ) {
+        $data = $this->get_shipping_data( $order );
+        if ( ! $data ) {
+            return;
+        }
+
+        echo '<section class="woocommerce-shipping-details andreani-shipping-details">';
+        echo '<h2 class="woocommerce-column__title">' . esc_html( $data['title'] ) . '</h2>';
+
+        echo '<dl class="andreani-details-list">';
+
+        if ( $data['has_sucursal'] ) {
+            echo '<div class="andreani-details-row">';
+            echo '<dt>' . esc_html__( 'Punto de retiro', 'andreani-shipping' ) . '</dt>';
+            echo '<dd>';
+            echo '<strong>' . esc_html( $data['sucursal_nombre'] ) . '</strong>';
+            if ( ! empty( $data['sucursal_direccion'] ) ) {
+                echo '<br><span class="andreani-address">' . esc_html( $data['sucursal_direccion'] ) . '</span>';
+            }
+            echo '</dd>';
+            echo '</div>';
+        }
+
+        if ( ! empty( $data['orden_id'] ) ) {
+            echo '<div class="andreani-details-row">';
+            echo '<dt>' . esc_html__( 'Orden', 'andreani-shipping' ) . '</dt>';
+            echo '<dd><code>' . esc_html( $data['orden_id'] ) . '</code></dd>';
+            echo '</div>';
+        }
+
+        if ( ! empty( $data['tracking_number'] ) ) {
+            echo '<div class="andreani-details-row">';
+            echo '<dt>' . esc_html__( 'N° de seguimiento', 'andreani-shipping' ) . '</dt>';
+            echo '<dd>';
+            echo '<code>' . esc_html( $data['tracking_number'] ) . '</code>';
+            echo '<a href="' . esc_url( $data['tracking_url'] ) . '" target="_blank" rel="noopener" class="andreani-track-link" title="' . esc_attr__( 'Seguir envío', 'andreani-shipping' ) . '">';
+            echo '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 1.892.402 3.13 1.5 4.5L12 22l6.5-7.5c1.098-1.37 1.5-2.608 1.5-4.5a8 8 0 0 0-8-8z"/></svg>';
+            echo '</a>';
+            echo '</dd>';
+            echo '</div>';
+        }
+
+        echo '</dl>';
+        echo '</section>';
+    }
+
+    /**
+     * Mostrar info de sucursal en emails de WooCommerce
+     *
+     * @param WC_Order $order Objeto de la orden
+     * @param bool     $sent_to_admin Si el email es para admin
+     * @param bool     $plain_text Si es texto plano
+     */
+    public function display_sucursal_in_email( $order, $sent_to_admin, $plain_text ) {
+        $data = $this->get_shipping_data( $order );
+        if ( ! $data ) {
+            return;
+        }
+
+        if ( $plain_text ) {
+            $this->render_email_plain_text( $data );
+        } else {
+            $this->render_email_html( $data );
+        }
+    }
+
+    /**
+     * Render email en texto plano
+     */
+    private function render_email_plain_text( $data ) {
+        echo "\n\n";
+        echo "==========\n";
+        echo esc_html( mb_strtoupper( $data['title'] ) ) . "\n";
+        echo "==========\n\n";
+
+        if ( $data['has_sucursal'] ) {
+            echo esc_html__( 'Punto de retiro:', 'andreani-shipping' ) . ' ' . esc_html( $data['sucursal_nombre'] ) . "\n";
+            if ( ! empty( $data['sucursal_direccion'] ) ) {
+                echo esc_html( $data['sucursal_direccion'] ) . "\n";
+            }
+            echo "\n";
+        }
+
+        if ( ! empty( $data['orden_id'] ) ) {
+            echo esc_html__( 'Orden:', 'andreani-shipping' ) . ' ' . esc_html( $data['orden_id'] ) . "\n\n";
+        }
+
+        if ( ! empty( $data['tracking_number'] ) ) {
+            echo esc_html__( 'N° de seguimiento:', 'andreani-shipping' ) . ' ' . esc_html( $data['tracking_number'] ) . "\n";
+            echo esc_html__( 'Seguí tu envío en:', 'andreani-shipping' ) . ' ' . esc_url( $data['tracking_url'] ) . "\n";
+        }
+    }
+
+    /**
+     * Render email en HTML
+     */
+    private function render_email_html( $data ) {
+        echo '<div style="margin: 20px 0; padding: 15px; background-color: #f8f8f8; border-radius: 4px;">';
+        echo '<h3 style="margin: 0 0 10px;">' . esc_html( $data['title'] ) . '</h3>';
+
+        if ( $data['has_sucursal'] ) {
+            echo '<p style="margin: 0 0 8px;">';
+            echo esc_html__( 'Punto de retiro:', 'andreani-shipping' ) . ' ';
+            echo '<strong>' . esc_html( $data['sucursal_nombre'] ) . '</strong>';
+            if ( ! empty( $data['sucursal_direccion'] ) ) {
+                echo '<br>' . esc_html( $data['sucursal_direccion'] );
+            }
+            echo '</p>';
+        }
+
+        if ( ! empty( $data['orden_id'] ) ) {
+            echo '<p style="margin: 0 0 8px;">';
+            echo esc_html__( 'Orden:', 'andreani-shipping' ) . ' ';
+            echo '<code style="font-family: monospace;">' . esc_html( $data['orden_id'] ) . '</code>';
+            echo '</p>';
+        }
+
+        if ( ! empty( $data['tracking_number'] ) ) {
+            echo '<p style="margin: 0;">';
+            echo esc_html__( 'N° de seguimiento:', 'andreani-shipping' ) . ' ';
+            echo '<a href="' . esc_url( $data['tracking_url'] ) . '">' . esc_html( $data['tracking_number'] ) . '</a>';
+            echo '</p>';
+        }
+
+        echo '</div>';
     }
 
     /**
@@ -133,16 +296,6 @@ class Andreani_Order {
                 ANDREANI_PLUGIN_URL . 'includes/assets/css/order.css',
                 array(),
                 ANDREANI_PLUGIN_VERSION
-            );
-        }
-
-        if ( ! wp_script_is( $handle, 'enqueued' ) ) {
-            wp_enqueue_script(
-                $handle,
-                ANDREANI_PLUGIN_URL . 'includes/assets/js/order.js',
-                array( 'jquery' ),
-                ANDREANI_PLUGIN_VERSION,
-                true
             );
         }
     }

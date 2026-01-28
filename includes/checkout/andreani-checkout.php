@@ -33,23 +33,48 @@ class Andreani_Checkout {
     }
 
     public function update_checkout_fields($fields) {
-        $fields['billing']['billing_dni'] = array(
-            'label'       => __('DNI', 'andreani-shipping'),
-            'placeholder' => _x('DNI', 'placeholder', 'andreani-shipping'),
-            'required'    => true,
-            'class'       => array('form-row-wide'),
-            'clear'       => true,
-            'priority'    => 25,
-        );
+        $dni_field_names = array('billing_dni', 'billing_vat', 'billing_cedula', 'billing_document', 'billing_cuit');
 
-        $fields['shipping']['shipping_dni'] = array(
-            'label'       => __('DNI', 'andreani-shipping'),
-            'placeholder' => _x('DNI', 'placeholder', 'andreani-shipping'),
-            'required'    => true,
-            'class'       => array('form-row-wide'),
-            'clear'       => true,
-            'priority'    => 25,
-        );
+        $billing_dni_exists = false;
+        foreach ($dni_field_names as $field_name) {
+            if (isset($fields['billing'][$field_name])) {
+                $billing_dni_exists = true;
+                $fields['billing'][$field_name]['required'] = true;
+                break;
+            }
+        }
+
+        if (!$billing_dni_exists) {
+            $fields['billing']['billing_dni'] = array(
+                'label'       => __('DNI', 'andreani-shipping'),
+                'placeholder' => _x('DNI', 'placeholder', 'andreani-shipping'),
+                'required'    => true,
+                'class'       => array('form-row-wide'),
+                'clear'       => true,
+                'priority'    => 25,
+            );
+        }
+
+        $shipping_dni_field_names = array('shipping_dni', 'shipping_vat', 'shipping_cedula', 'shipping_document', 'shipping_cuit');
+        $shipping_dni_exists = false;
+        foreach ($shipping_dni_field_names as $field_name) {
+            if (isset($fields['shipping'][$field_name])) {
+                $shipping_dni_exists = true;
+                $fields['shipping'][$field_name]['required'] = true;
+                break;
+            }
+        }
+
+        if (!$shipping_dni_exists) {
+            $fields['shipping']['shipping_dni'] = array(
+                'label'       => __('DNI', 'andreani-shipping'),
+                'placeholder' => _x('DNI', 'placeholder', 'andreani-shipping'),
+                'required'    => true,
+                'class'       => array('form-row-wide'),
+                'clear'       => true,
+                'priority'    => 25,
+            );
+        }
 
         $fields['shipping']['shipping_phone'] = array(
             'label'       => __('Teléfono', 'andreani-shipping'),
@@ -127,6 +152,9 @@ class Andreani_Checkout {
             printf( '<option value="0">%s</option>', esc_html__( 'Seleccione una sucursal', 'andreani-shipping' ) );
         }
         echo '</select>';
+        echo '<input type="hidden" name="sucursal_nombre" id="sucursal_nombre" value="">';
+        echo '<input type="hidden" name="sucursal_direccion" id="sucursal_direccion" value="">';
+        echo '<div id="andreani-sucursal-details" class="andreani-sucursal-details" style="display:none;"></div>';
         echo '</td>';
         echo '</tr>';
     }
@@ -334,20 +362,32 @@ class Andreani_Checkout {
             }
         }
 
-        if ( ! empty( $_POST['billing_dni'] ) ) {
-            $dni = sanitize_text_field( wp_unslash( $_POST['billing_dni'] ) );
-            if ( $this->validate_dni( $dni ) ) {
-                $order->update_meta_data( '_billing_dni', $dni );
-                $meta_updated = true;
+        $billing_dni_fields = array('billing_dni', 'billing_vat', 'billing_cedula', 'billing_document', 'billing_cuit');
+        $billing_dni = '';
+        foreach ($billing_dni_fields as $field_name) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            if ( ! empty( $_POST[$field_name] ) ) {
+                $billing_dni = sanitize_text_field( wp_unslash( $_POST[$field_name] ) );
+                break;
             }
         }
+        if ( ! empty( $billing_dni ) && $this->validate_dni( $billing_dni ) ) {
+            $order->update_meta_data( '_billing_dni', $billing_dni );
+            $meta_updated = true;
+        }
 
-        if ( ! empty( $_POST['shipping_dni'] ) ) {
-            $dni = sanitize_text_field( wp_unslash( $_POST['shipping_dni'] ) );
-            if ( $this->validate_dni( $dni ) ) {
-                $order->update_meta_data( '_shipping_dni', $dni );
-                $meta_updated = true;
+        $shipping_dni_fields = array('shipping_dni', 'shipping_vat', 'shipping_cedula', 'shipping_document', 'shipping_cuit');
+        $shipping_dni = '';
+        foreach ($shipping_dni_fields as $field_name) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            if ( ! empty( $_POST[$field_name] ) ) {
+                $shipping_dni = sanitize_text_field( wp_unslash( $_POST[$field_name] ) );
+                break;
             }
+        }
+        if ( ! empty( $shipping_dni ) && $this->validate_dni( $shipping_dni ) ) {
+            $order->update_meta_data( '_shipping_dni', $shipping_dni );
+            $meta_updated = true;
         }
 
         if ( ! empty( $_POST['sucursales_andreani'] ) ) {
@@ -355,6 +395,19 @@ class Andreani_Checkout {
             $order->update_meta_data( 'sucursal_andreani', $sucursal );
             $order->update_meta_data( '_shipping_branch_code', $sucursal );
             $meta_updated = true;
+
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            if ( ! empty( $_POST['sucursal_nombre'] ) ) {
+                $nombre = sanitize_text_field( wp_unslash( $_POST['sucursal_nombre'] ) );
+                $order->update_meta_data( '_andreani_sucursal_nombre', $nombre );
+            }
+
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            if ( ! empty( $_POST['sucursal_direccion'] ) ) {
+                $direccion = sanitize_text_field( wp_unslash( $_POST['sucursal_direccion'] ) );
+                $order->update_meta_data( '_andreani_sucursal_direccion', $direccion );
+            }
+
             Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Sucursal seleccionada: {$sucursal}", 'info' );
         }
 
@@ -391,25 +444,38 @@ class Andreani_Checkout {
         Andreani_Utils::set_session_data('cp_destino', $postcode);
         Andreani_Utils::andreani_log("[CHECKOUT] Solicitando sucursales para CP: {$postcode}", 'debug');
 
-        $options = Andreani_Api_Manager::get_sucursales($postcode);
+        $result = Andreani_Api_Manager::get_sucursales($postcode);
 
-        if (is_wp_error($options)) {
-            Andreani_Utils::andreani_log("[CHECKOUT] Error al obtener sucursales para CP {$postcode}: " . $options->get_error_message(), 'error');
-            wp_send_json_error(array('message' => $options->get_error_message()));
+        if (is_wp_error($result)) {
+            Andreani_Utils::andreani_log("[CHECKOUT] Error al obtener sucursales para CP {$postcode}: " . $result->get_error_message(), 'error');
+            wp_send_json_error(array('message' => $result->get_error_message()));
             return;
         }
 
-        if (empty($options)) {
+        if (empty($result)) {
             Andreani_Utils::andreani_log("[CHECKOUT] No se encontraron sucursales para CP {$postcode}", 'warning');
-            $response_options = array("0" => "No se encontraron sucursales para el código postal " . $postcode);
-        } else {
-            $count = is_array($options) ? count($options) : 0;
-            Andreani_Utils::andreani_log("[CHECKOUT] Enviando {$count} sucursales al frontend para CP {$postcode}", 'debug');
-            $response_options = $options;
+            wp_send_json_success(array(
+                'options' => array("0" => "No se encontraron sucursales para el código postal " . $postcode),
+                'details' => array(),
+                'postcode' => $postcode
+            ));
+            return;
         }
 
+        if (isset($result['options'])) {
+            $options = $result['options'];
+            $details = isset($result['details']) ? $result['details'] : array();
+        } else {
+            $options = $result;
+            $details = array();
+        }
+
+        $count = is_array($options) ? count($options) : 0;
+        Andreani_Utils::andreani_log("[CHECKOUT] Enviando {$count} sucursales al frontend para CP {$postcode}", 'debug');
+
         wp_send_json_success(array(
-            'options' => $response_options,
+            'options' => $options,
+            'details' => $details,
             'postcode' => $postcode
         ));
     }

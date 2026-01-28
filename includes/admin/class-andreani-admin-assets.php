@@ -33,7 +33,7 @@ class Andreani_Admin_Assets {
 			return;
 		}
 
-		$this->enqueue_styles();
+		$this->enqueue_styles( $hook );
 		$this->enqueue_scripts();
 	}
 
@@ -97,7 +97,7 @@ class Andreani_Admin_Assets {
 	/**
 	 * Encolar estilos
 	 */
-	private function enqueue_styles() {
+	private function enqueue_styles( $hook = '' ) {
 		if ( wp_style_is( self::HANDLE, 'enqueued' ) ) {
 			return;
 		}
@@ -108,6 +108,17 @@ class Andreani_Admin_Assets {
 			array(),
 			ANDREANI_PLUGIN_VERSION
 		);
+
+		if ( $this->is_andreani_page( $hook ) ) {
+			$css_file = 'shipments-table.css';
+
+			wp_enqueue_style(
+				'andreani-shipments-table',
+				ANDREANI_PLUGIN_URL . 'includes/assets/css/' . $css_file,
+				array( self::HANDLE ),
+				ANDREANI_PLUGIN_VERSION
+			);
+		}
 	}
 
 	/**
@@ -127,18 +138,48 @@ class Andreani_Admin_Assets {
 		);
 
 		wp_localize_script( self::HANDLE, 'andreani_admin', array(
-			'ajax_url'       => admin_url( 'admin-ajax.php' ),
-			'nonce_retry'    => wp_create_nonce( 'andreani_retry_order' ),
-			'nonce_etiqueta' => wp_create_nonce( 'andreani_get_etiqueta' ),
-			'i18n'           => array(
-				'retry_loading'   => __( 'Reintentando...', 'andreani-shipping' ),
-				'retry_success'   => __( 'Envio reintentado correctamente.', 'andreani-shipping' ),
-				'retry_error'     => __( 'Error al reintentar. Intenta nuevamente.', 'andreani-shipping' ),
-				'label_loading'   => __( 'Generando etiqueta...', 'andreani-shipping' ),
-				'label_success'   => __( 'Etiqueta descargada correctamente.', 'andreani-shipping' ),
-				'label_error'     => __( 'Error al obtener la etiqueta.', 'andreani-shipping' ),
-				'copy_success'    => __( 'Copiado!', 'andreani-shipping' ),
-				'network_error'   => __( 'Error de red. Intenta nuevamente.', 'andreani-shipping' ),
+			'ajax_url'            => admin_url( 'admin-ajax.php' ),
+			'nonce_retry'         => wp_create_nonce( 'andreani_retry_order' ),
+			'nonce_etiqueta'      => wp_create_nonce( 'andreani_get_etiqueta' ),
+			'nonce_shipped'        => wp_create_nonce( 'andreani_mark_shipped' ),
+			'nonce_unmark_shipped' => wp_create_nonce( 'andreani_unmark_shipped' ),
+			'nonce_bulk_shipped'   => wp_create_nonce( 'andreani_bulk_shipped' ),
+			'nonce_export'        => wp_create_nonce( 'andreani_export_shipments' ),
+			'nonce_load_table'    => wp_create_nonce( 'andreani_load_shipments' ),
+			'logo_path'           => 'M1852 2575 c-35 -8 -75 -16 -90 -18 -87 -14 -331 -87 -407 -122 -190 -87 -263 -126 -368 -197 -318 -214 -521 -466 -571 -711 -29 -137 -18 -233 40 -352 73 -154 253 -283 470 -340 150 -39 469 -43 674 -9 459 77 963 364 1209 687 244 321 252 631 22 854 -41 40 -78 73 -83 73 -5 0 -26 11 -47 25 -48 32 -176 82 -261 101 -96 22 -504 29 -588 9z m498 -95 c215 -32 400 -150 477 -308 36 -73 38 -80 38 -176 0 -56 -6 -123 -14 -151 -37 -132 -133 -277 -274 -411 -87 -84 -127 -110 -150 -101 -16 6 -37 71 -92 282 -111 431 -180 661 -204 689 -21 24 -59 43 -101 51 -46 8 -56 -3 -161 -180 -180 -306 -670 -1077 -712 -1122 -27 -30 -81 -30 -150 -1 -186 78 -299 217 -320 393 -9 70 -7 91 11 163 62 243 254 463 567 647 52 30 96 55 99 55 2 0 34 14 69 30 36 17 69 30 74 30 4 0 20 6 35 14 42 22 201 66 333 92 104 21 140 23 265 19 80 -3 174 -9 210 -15z m-428 -573 c29 -118 76 -320 82 -354 l6 -33 -195 0 c-107 0 -195 3 -195 7 0 14 274 462 280 457 3 -3 13 -38 22 -77z m-26 -516 l150 -1 17 -72 c38 -172 33 -193 -56 -233 -67 -29 -248 -74 -362 -91 -22 -3 -51 -7 -64 -9 -61 -10 -192 -17 -215 -11 -51 13 -51 38 -1 134 25 48 72 130 103 182 l57 95 65 5 c36 3 85 4 110 4 25 -1 113 -2 196 -3z',
+			'i18n'                => array(
+				'retry_loading'      => __( 'Reintentando...', 'andreani-shipping' ),
+				'retry_success'      => __( 'Envio reintentado correctamente.', 'andreani-shipping' ),
+				'retry_error'        => __( 'Error al reintentar. Intenta nuevamente.', 'andreani-shipping' ),
+				'label_loading'      => __( 'Generando etiqueta...', 'andreani-shipping' ),
+				'label_success'      => __( 'Etiqueta descargada correctamente.', 'andreani-shipping' ),
+				'label_error'        => __( 'Error al obtener la etiqueta.', 'andreani-shipping' ),
+				'copy_success'       => __( 'Copiado!', 'andreani-shipping' ),
+				'network_error'      => __( 'Error de red. Intenta nuevamente.', 'andreani-shipping' ),
+				'shipped_loading'    => __( 'Procesando...', 'andreani-shipping' ),
+				'shipped_success'    => __( 'Envío marcado como enviado.', 'andreani-shipping' ),
+				'shipped_error'      => __( 'Error al marcar como enviado.', 'andreani-shipping' ),
+				'unmark_loading'     => __( 'Actualizando...', 'andreani-shipping' ),
+				'unmark_success'     => __( 'Estado actualizado correctamente.', 'andreani-shipping' ),
+				'unmark_error'       => __( 'Error al actualizar el estado.', 'andreani-shipping' ),
+				'shipped_confirm'    => __( 'Confirmar', 'andreani-shipping' ),
+				'mark_shipped_title' => __( 'Marcar como enviado', 'andreani-shipping' ),
+				'mark_shipped_hint'  => __( 'Si lo cargás, se mostrará al cliente en su pedido.', 'andreani-shipping' ),
+				'edit_tracking_title'       => __( 'Editar seguimiento', 'andreani-shipping' ),
+				'edit_status_title'         => __( 'Estado del envío', 'andreani-shipping' ),
+				'edit_tracking_hint'        => __( 'Dejá vacío para quitar el número de seguimiento.', 'andreani-shipping' ),
+				'tracking_updated'          => __( 'Número de seguimiento actualizado.', 'andreani-shipping' ),
+				'bulk_shipped_loading'     => __( 'Cargando órdenes...', 'andreani-shipping' ),
+				'bulk_shipped_processing'  => __( 'Guardando...', 'andreani-shipping' ),
+				'bulk_shipped_no_selected' => __( 'Seleccioná al menos una orden.', 'andreani-shipping' ),
+				'bulk_shipped_error'       => __( 'Error al procesar las órdenes.', 'andreani-shipping' ),
+				'export_loading'           => __( 'Exportando...', 'andreani-shipping' ),
+				'export_success'           => __( 'Exportación completada.', 'andreani-shipping' ),
+				'export_error'             => __( 'Error al exportar.', 'andreani-shipping' ),
+				'table_loading'            => __( 'Cargando envíos...', 'andreani-shipping' ),
+				'table_error'              => __( 'Error al cargar los envíos. Intentá de nuevo.', 'andreani-shipping' ),
+				'table_refreshing'         => __( 'Actualizando...', 'andreani-shipping' ),
+				'table_retry'              => __( 'Reintentar', 'andreani-shipping' ),
 			),
 		) );
 	}
