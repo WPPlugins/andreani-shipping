@@ -63,7 +63,7 @@ class Andreani_Upgrader {
 				try {
 					call_user_func( array( __CLASS__, $method ) );
 					Andreani_Utils::andreani_log( "[UPGRADE] Migración a v{$version} completada", 'info' );
-				} catch ( Exception $e ) {
+				} catch ( \Throwable $e ) {
 					Andreani_Utils::andreani_log( "[UPGRADE] Error en migración a v{$version}: " . $e->getMessage(), 'error' );
 				}
 			}
@@ -128,6 +128,9 @@ class Andreani_Upgrader {
 			$changed = false;
 
 			foreach ( $config_por_modo as $modo_id => &$modo_config ) {
+				if ( ! is_array( $modo_config ) ) {
+					continue;
+				}
 				if ( ! isset( $modo_config['costo_adicional_enabled'] ) ) {
 					$tiene_costo = isset( $modo_config['costo_adicional'] ) && $modo_config['costo_adicional'] > 0;
 					$modo_config['costo_adicional_enabled'] = $tiene_costo;

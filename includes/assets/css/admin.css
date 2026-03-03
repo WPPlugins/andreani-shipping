@@ -235,47 +235,6 @@
   letter-spacing: 0.3px;
 }
 
-.andreani-email-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  padding: 4px;
-  cursor: pointer;
-  border-radius: var(--andreani-radius-sm);
-  transition: background-color 0.2s ease;
-}
-
-.andreani-email-toggle:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-.andreani-email-toggle svg {
-  fill: var(--andreani-gray-medium);
-  transition: fill 0.2s ease;
-}
-
-.andreani-email-toggle:hover svg {
-  fill: var(--andreani-gray-dark);
-}
-
-.andreani-email-toggle .eye-open {
-  display: none;
-}
-
-.andreani-email-toggle .eye-closed {
-  display: block;
-}
-
-.andreani-email-toggle--visible .eye-open {
-  display: block;
-}
-
-.andreani-email-toggle--visible .eye-closed {
-  display: none;
-}
-
 .andreani-email-field.andreani-cliente-info--hidden {
   opacity: 0;
   max-height: 0;
@@ -298,51 +257,17 @@
 .andreani-credential-wrapper input[type="text"],
 .andreani-credential-wrapper input[type="password"] {
   width: 350px;
-  max-width: calc(100% - 44px);
+  max-width: 100%;
 }
 
 .andreani-credential-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: var(--andreani-gray-lighter);
-  border: 1px solid var(--andreani-border-input);
-  border-radius: var(--andreani-radius-md);
-  color: var(--andreani-gray-medium);
   cursor: pointer;
-  transition: all var(--andreani-transition);
-  flex-shrink: 0;
+  color: #666;
+  font-size: 20px;
 }
 
 .andreani-credential-toggle:hover {
-  background-color: #fff;
-  border-color: var(--andreani-primary);
-  color: var(--andreani-primary);
-}
-
-.andreani-credential-toggle svg {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
-}
-
-.andreani-credential-toggle .eye-open {
-  display: none;
-}
-
-.andreani-credential-toggle .eye-closed {
-  display: block;
-}
-
-.andreani-credential-toggle--visible .eye-open {
-  display: block;
-}
-
-.andreani-credential-toggle--visible .eye-closed {
-  display: none;
+  color: #d4001a;
 }
 
 .andreani-credential-wrapper + .andreani-cancel-edit {
@@ -350,6 +275,31 @@
   margin-top: 8px;
   margin-left: 0;
   text-align: left;
+}
+
+/* --------------------------------------------------------------------------
+   CP Origen Validation
+   -------------------------------------------------------------------------- */
+.andreani-cp-status {
+  display: none;
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  clear: both;
+  width: 100%;
+}
+
+.andreani-cp-status--success {
+  color: #00a32a;
+}
+
+.andreani-cp-status--error {
+  color: #dc3232;
+}
+
+.andreani-field-success {
+  border-color: #00a32a !important;
+  box-shadow: 0 0 0 3px rgba(0, 163, 42, 0.15) !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -585,8 +535,8 @@
 .andreani-settings-card input[type="text"]:focus,
 .andreani-settings-card input[type="number"]:focus,
 .andreani-settings-card select:focus {
-  border-color: var(--andreani-primary);
-  box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.1);
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
   outline: none;
 }
 
@@ -608,6 +558,167 @@
 .andreani-field-error {
   border-color: #dc3232 !important;
   box-shadow: 0 0 0 3px rgba(220, 50, 50, 0.15) !important;
+}
+
+.andreani-field-error:focus,
+.andreani-field-success:focus {
+  border-color: #2271b1 !important;
+  box-shadow: 0 0 0 1px #2271b1 !important;
+}
+
+/* --------------------------------------------------------------------------
+   Products Warning Notice
+   -------------------------------------------------------------------------- */
+.andreani-products-warning {
+  max-width: 800px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+  background-color: var(--andreani-warning-bg);
+  border: 1px solid var(--andreani-warning);
+  border-left: 4px solid var(--andreani-warning);
+  border-radius: var(--andreani-radius-lg);
+  overflow: hidden;
+}
+
+.andreani-products-warning__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--andreani-transition);
+}
+
+.andreani-products-warning__header:hover {
+  background-color: rgba(219, 166, 23, 0.1);
+}
+
+.andreani-products-warning__icon {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--andreani-warning);
+  flex-shrink: 0;
+}
+
+.andreani-products-warning__icon svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.andreani-products-warning__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--andreani-gray-dark);
+  flex-grow: 1;
+}
+
+.andreani-products-warning__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: none;
+  border-radius: var(--andreani-radius);
+  color: var(--andreani-gray-medium);
+  cursor: pointer;
+  transition: all var(--andreani-transition);
+  flex-shrink: 0;
+}
+
+.andreani-products-warning__toggle:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: var(--andreani-gray-dark);
+}
+
+.andreani-products-warning__toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  transition: transform 0.3s ease;
+}
+
+.andreani-products-warning--collapsed .andreani-products-warning__toggle svg {
+  transform: rotate(-90deg);
+}
+
+.andreani-products-warning__body {
+  padding: 0 20px 16px;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.andreani-products-warning--collapsed .andreani-products-warning__body {
+  max-height: 0;
+  padding: 0 20px;
+  opacity: 0;
+}
+
+.andreani-products-warning--expanded .andreani-products-warning__body {
+  max-height: 1000px;
+  opacity: 1;
+}
+
+.andreani-products-warning__desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--andreani-gray);
+  line-height: 1.5;
+}
+
+.andreani-products-warning__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.andreani-products-warning__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(219, 166, 23, 0.2);
+  font-size: 13px;
+}
+
+.andreani-products-warning__item:last-child {
+  border-bottom: none;
+}
+
+.andreani-products-warning__product-name {
+  color: var(--andreani-gray-dark);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.andreani-products-warning__edit-link {
+  color: var(--andreani-primary);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 12px;
+  margin-left: 12px;
+  flex-shrink: 0;
+}
+
+.andreani-products-warning__edit-link:hover {
+  text-decoration: underline;
+}
+
+.andreani-products-warning__more {
+  margin: 8px 0 0;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--andreani-gray);
+  font-style: italic;
 }
 
 /* --------------------------------------------------------------------------
@@ -1033,8 +1144,8 @@
 
 .andreani-costo-input:focus,
 .andreani-dias-input:focus {
-  border-color: var(--andreani-primary);
-  box-shadow: 0 0 0 2px rgba(227, 30, 36, 0.1);
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
   outline: none;
 }
 
@@ -1304,8 +1415,8 @@
 .andreani-modo-motivo:focus,
 .andreani-modo-costo:focus,
 .andreani-modo-monto:focus {
-  border-color: var(--andreani-primary) !important;
-  box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.1) !important;
+  border-color: #2271b1 !important;
+  box-shadow: 0 0 0 1px #2271b1 !important;
   outline: none;
 }
 
@@ -1438,9 +1549,9 @@
 }
 
 .andreani-cotizador-config__field select:focus {
-  border-color: var(--andreani-primary);
+  border-color: #2271b1;
   outline: none;
-  box-shadow: 0 0 0 2px rgba(227, 30, 36, 0.1);
+  box-shadow: 0 0 0 1px #2271b1;
 }
 
 .andreani-cotizador-config__field select.andreani-cotizador-posicion {
@@ -1574,8 +1685,9 @@
 }
 
 .andreani-cotizador-config__tema select.andreani-cotizador-tema:focus {
-  border-color: var(--andreani-primary);
+  border-color: #2271b1;
   outline: none;
+  box-shadow: 0 0 0 1px #2271b1;
 }
 
 @media screen and (max-width: 782px) {
@@ -2108,6 +2220,189 @@
     opacity: 1;
     transform: translateX(0);
   }
+}
+
+/* --------------------------------------------------------------------------
+   Error Display - Metabox
+   -------------------------------------------------------------------------- */
+.andreani-metabox__error {
+  background: var(--andreani-error-bg);
+  border: 1px solid var(--andreani-error);
+  border-radius: var(--andreani-radius);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.andreani-metabox__error-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  color: #721c24;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.andreani-metabox__error-toggle:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.andreani-metabox__error-toggle .dashicons-warning {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  color: var(--andreani-error);
+}
+
+.andreani-metabox__error-arrow {
+  margin-left: auto;
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  transition: transform var(--andreani-transition);
+}
+
+.andreani-metabox__error--collapsed .andreani-metabox__error-body {
+  display: none;
+}
+
+.andreani-metabox__error--expanded .andreani-metabox__error-arrow {
+  transform: rotate(180deg);
+}
+
+.andreani-metabox__error-body {
+  padding: 0 10px 10px;
+}
+
+.andreani-metabox__error-message {
+  display: block;
+  font-size: 11px;
+  font-family: monospace;
+  background: rgba(255, 255, 255, 0.6);
+  padding: 6px 8px;
+  border-radius: 3px;
+  word-break: break-word;
+  white-space: pre-wrap;
+  color: #721c24;
+  margin-bottom: 8px;
+}
+
+.andreani-metabox__error-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid var(--andreani-error);
+  border-radius: var(--andreani-radius);
+  color: #721c24;
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all var(--andreani-transition);
+}
+
+.andreani-metabox__error-copy:hover {
+  background: var(--andreani-error);
+  color: #fff;
+}
+
+.andreani-metabox__error-copy .dashicons {
+  font-size: 12px;
+  width: 12px;
+  height: 12px;
+}
+
+.andreani-metabox__error-copy.copied {
+  background: var(--andreani-success);
+  border-color: var(--andreani-success);
+  color: #fff;
+}
+
+/* --------------------------------------------------------------------------
+   Error Display - Grid Tooltip
+   -------------------------------------------------------------------------- */
+.andreani-error-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--andreani-error);
+  cursor: pointer;
+  padding: 2px;
+  vertical-align: middle;
+  margin-left: 2px;
+}
+
+.andreani-error-trigger .dashicons {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+}
+
+.andreani-error-trigger:hover {
+  color: #721c24;
+}
+
+.andreani-error-tooltip {
+  position: absolute;
+  z-index: 100;
+  background: #fff;
+  color: var(--andreani-gray-dark);
+  border: 1px solid var(--andreani-border);
+  border-radius: var(--andreani-radius-md);
+  padding: 10px 12px;
+  max-width: 350px;
+  min-width: 200px;
+  box-shadow: var(--andreani-shadow-md);
+  margin-top: 4px;
+  right: 0;
+}
+
+.andreani-error-tooltip__content code {
+  display: block;
+  font-size: 11px;
+  font-family: monospace;
+  color: #721c24;
+  background: var(--andreani-error-bg);
+  padding: 6px 8px;
+  border-radius: 3px;
+  word-break: break-word;
+  white-space: pre-wrap;
+  margin-bottom: 8px;
+}
+
+.andreani-error-tooltip__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid var(--andreani-border);
+  border-radius: var(--andreani-radius);
+  color: var(--andreani-gray-dark);
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all var(--andreani-transition);
+}
+
+.andreani-error-tooltip__copy:hover {
+  background: var(--andreani-gray-light);
+  border-color: var(--andreani-gray);
+}
+
+.andreani-error-tooltip__copy.copied {
+  background: var(--andreani-success-bg);
+  border-color: var(--andreani-success);
+  color: var(--andreani-success);
+}
+
+.andreani-shipments-wrap .column-status {
+  position: relative;
 }
 
 /* --------------------------------------------------------------------------

@@ -7,6 +7,9 @@
     isLoading: false,
     debounceTimer: null,
     lastPostcode: null,
+    savedSucursalCode: null,
+    savedSucursalNombre: null,
+    savedSucursalDireccion: null,
 
     debounce(func, wait) {
       return (...args) => {
@@ -16,11 +19,58 @@
     },
 
     init() {
+      this.ensureSyncFields();
       this.bindEvents();
       this.setupPostcodeValidation();
       this.checkSucursalesVisibility();
       this.observeShippingChanges();
       this.updateSucursalDetails();
+    },
+
+    /**
+     * Crear campos ocultos de sincronización FUERA del order review,
+     * para que no se pierdan cuando WooCommerce reemplaza el HTML.
+     */
+    ensureSyncFields() {
+      const $form = $("form.checkout");
+      if ($form.length === 0) return;
+
+      if ($("#sucursales_andreani_sync").length === 0) {
+        $form.append(
+          '<input type="hidden" name="sucursales_andreani_sync" id="sucursales_andreani_sync" value="">' +
+          '<input type="hidden" name="sucursal_nombre_sync" id="sucursal_nombre_sync" value="">' +
+          '<input type="hidden" name="sucursal_direccion_sync" id="sucursal_direccion_sync" value="">'
+        );
+      }
+    },
+
+    /**
+     * Guardar la selección actual en las propiedades del objeto y en los campos sync.
+     */
+    saveCurrentSelection() {
+      const val = $("#sucursales_andreani").val();
+      if (val && val !== "0") {
+        this.savedSucursalCode = val;
+        this.savedSucursalNombre = $("#sucursal_nombre").val() || "";
+        this.savedSucursalDireccion = $("#sucursal_direccion").val() || "";
+        $("#sucursales_andreani_sync").val(this.savedSucursalCode);
+        $("#sucursal_nombre_sync").val(this.savedSucursalNombre);
+        $("#sucursal_direccion_sync").val(this.savedSucursalDireccion);
+      }
+    },
+
+    /**
+     * Restaurar la selección guardada en el select y campos ocultos.
+     */
+    restoreSavedSelection() {
+      if (!this.savedSucursalCode) return;
+
+      const $select = $("#sucursales_andreani");
+      const $option = $select.find(`option[value="${this.savedSucursalCode}"]`);
+      if ($option.length) {
+        $select.val(this.savedSucursalCode);
+        this.updateSucursalDetails();
+      }
     },
 
     observeShippingChanges() {
@@ -44,7 +94,13 @@
       $(document).on("change blur", "#billing_postcode, #shipping_postcode", debouncedCheck);
       $(document).on("change", "#ship-to-different-address-checkbox", debouncedCheck);
 
+      // Guardar selección ANTES de que WooCommerce reemplace el order review
+      $(document.body).on("update_checkout", () => {
+        this.saveCurrentSelection();
+      });
+
       $(document.body).on("updated_checkout", () => {
+        this.ensureSyncFields();
         debouncedCheck();
       });
 
@@ -203,6 +259,15 @@
             }
 
             this.loadedPostcodes[postcode] = true;
+
+            // Restaurar selección previa si existe
+            if (this.savedSucursalCode) {
+              const $savedOption = $select.find(`option[value="${this.savedSucursalCode}"]`);
+              if ($savedOption.length) {
+                $select.val(this.savedSucursalCode);
+              }
+            }
+
             this.updateSucursalDetails();
           } else {
             this.showMessage("No hay sucursales disponibles");
@@ -232,7 +297,19 @@
         return true;
       }
 
-      const selectedValue = $("#sucursales_andreani").val();
+      let selectedValue = $("#sucursales_andreani").val();
+
+      // Fallback: si el select fue reseteado por WooCommerce, usar el campo sync
+      if ((!selectedValue || selectedValue === "0") && this.savedSucursalCode) {
+        selectedValue = this.savedSucursalCode;
+        // Sincronizar el select visible con el valor guardado
+        const $select = $("#sucursales_andreani");
+        const $option = $select.find(`option[value="${this.savedSucursalCode}"]`);
+        if ($option.length) {
+          $select.val(this.savedSucursalCode);
+          this.updateSucursalDetails();
+        }
+      }
 
       if (!selectedValue || selectedValue === "0") {
         this.showError("Por favor seleccione una sucursal para el envío.");
@@ -284,6 +361,8 @@
         $details.hide().empty();
         $("#sucursal_nombre").val("");
         $("#sucursal_direccion").val("");
+        // No limpiar los sync fields aquí — solo limpiarlos si el usuario
+        // explícitamente deselecciona (no por reemplazo de HTML de WooCommerce)
         return;
       }
 
@@ -312,6 +391,14 @@
 
       $("#sucursal_nombre").val(descripcion);
       $("#sucursal_direccion").val(direccion);
+
+      // Sincronizar campos fuera del order review
+      this.savedSucursalCode = selectedValue;
+      this.savedSucursalNombre = descripcion;
+      this.savedSucursalDireccion = direccion;
+      $("#sucursales_andreani_sync").val(selectedValue);
+      $("#sucursal_nombre_sync").val(descripcion);
+      $("#sucursal_direccion_sync").val(direccion);
 
       let html = `<div class="andreani-sucursal-info"><strong>${descripcion}</strong>`;
       if (direccion) {

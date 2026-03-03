@@ -23,7 +23,7 @@ return array(
 
 	'hash_andreani' => array(
 		'title'       => __( 'Credencial ID (*)', 'andreani-shipping' ),
-		'type'        => 'text',
+		'type'        => 'password',
 		'description' => __( 'Ingresa la Credencial ID proporcionada por Andreani.', 'andreani-shipping' ),
 		'desc_tip'    => true,
 	),
@@ -33,6 +33,7 @@ return array(
 		'type'        => 'text',
 		'description' => __( 'Código postal de donde salen los envíos.', 'andreani-shipping' ),
 		'desc_tip'    => true,
+		'default'     => get_option( 'woocommerce_store_postcode', '' ),
 	),
 
 	'mostrar_sin_decimales' => array(

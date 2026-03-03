@@ -201,6 +201,28 @@ class Andreani_Api_Utils {
     }
 
     /**
+     * Obtiene los bultos adicionales de un producto
+     *
+     * @param int $product_id ID del producto
+     * @return array Array de bultos adicionales o vacío
+     */
+    public static function get_bultos_adicionales( $product_id ) {
+        $json = get_post_meta( $product_id, '_andreani_bultos_adicionales', true );
+
+        if ( empty( $json ) ) {
+            return array();
+        }
+
+        $bultos = json_decode( $json, true );
+
+        if ( ! is_array( $bultos ) ) {
+            return array();
+        }
+
+        return $bultos;
+    }
+
+    /**
      * Prepara los productos para la cotización
      *
      * @param array $package Datos del paquete
@@ -216,19 +238,33 @@ class Andreani_Api_Utils {
                 continue;
             }
 
-            $width = (int) round($product_data->get_width());
-            $height = (int) round($product_data->get_height());
-            $depth = (int) round($product_data->get_length());
+            $weight = floatval($product_data->get_weight());
+            $width = (int) round(floatval($product_data->get_width()));
+            $height = (int) round(floatval($product_data->get_height()));
+            $depth = (int) round(floatval($product_data->get_length()));
 
-            if (!($width && $height && $depth)) {
-                continue;
+            if (!$weight || !($width && $height && $depth)) {
+                return array();
             }
 
             $price = $mostrar_sin_decimales ? round($product_data->get_price()) : $product_data->get_price();
 
+            // Obtener bultos adicionales del producto
+            $product_id = $product_data->get_id();
+            $bultos_adicionales = self::get_bultos_adicionales( $product_id );
+
+            // Si es variación, buscar también en el producto padre
+            if ( empty( $bultos_adicionales ) && $product_data->is_type( 'variation' ) ) {
+                $bultos_adicionales = self::get_bultos_adicionales( $product_data->get_parent_id() );
+            }
+
+            $total_bultos = 1 + count( $bultos_adicionales );
+            $price_per_bulto = (int) ( $price / $total_bultos );
+
+            // Bulto principal
             $products[] = array(
                 'quantity' => (int) $values['quantity'],
-                'price' => (int) $price,
+                'price' => $price_per_bulto,
                 'dimensions' => array(
                     'width' => $width,
                     'height' => $height,
@@ -236,6 +272,29 @@ class Andreani_Api_Utils {
                     'grams' => self::convert_weight_to_unit($product_data->get_weight(), "gr"),
                 ),
             );
+
+            // Bultos adicionales
+            foreach ( $bultos_adicionales as $bulto ) {
+                $b_width  = (int) round( floatval( $bulto['width'] ) );
+                $b_height = (int) round( floatval( $bulto['height'] ) );
+                $b_depth  = (int) round( floatval( $bulto['length'] ) );
+                $b_weight = floatval( $bulto['weight'] );
+
+                if ( ! ( $b_width && $b_height && $b_depth && $b_weight ) ) {
+                    continue;
+                }
+
+                $products[] = array(
+                    'quantity' => (int) $values['quantity'],
+                    'price' => $price_per_bulto,
+                    'dimensions' => array(
+                        'width' => $b_width,
+                        'height' => $b_height,
+                        'depth' => $b_depth,
+                        'grams' => self::convert_weight_to_unit( $b_weight, "gr" ),
+                    ),
+                );
+            }
         }
 
         return $products;
@@ -368,7 +427,8 @@ class Andreani_Api_Utils {
         $products = array();
 
         foreach ($order->get_items() as $item_id => $item) {
-            $product = wc_get_product($item->get_product_id());
+            $product_id = $item->get_variation_id() ? $item->get_variation_id() : $item->get_product_id();
+            $product = wc_get_product( $product_id );
             if (!$product || !$product->needs_shipping()) {
                 continue;
             }
@@ -384,14 +444,43 @@ class Andreani_Api_Utils {
                 Andreani_Utils::andreani_log("[ORDEN] Producto sin peso: \"{$product->get_name()}\" (ID: {$product->get_id()}) - usando peso por defecto", 'warning');
             }
 
+            // Obtener bultos adicionales
+            $bultos_adicionales = self::get_bultos_adicionales( $product_id );
+
+            // Si es variación, buscar también en el producto padre
+            if ( empty( $bultos_adicionales ) && $product->is_type( 'variation' ) ) {
+                $bultos_adicionales = self::get_bultos_adicionales( $product->get_parent_id() );
+            }
+
+            $total_bultos = 1 + count( $bultos_adicionales );
+            $price_per_bulto = floatval( $price ) / $total_bultos;
+
+            // Bulto principal
             $products[] = array(
-                'price' => floatval($price),
+                'price' => floatval( $price_per_bulto ),
                 'quantity' => intval($quantity),
                 'kgrams' => floatval(self::convert_weight_to_unit($weight, "kg")),
                 'width' => floatval($width),
                 'depth' => floatval($depth),
                 'height' => floatval($height)
             );
+
+            // Bultos adicionales
+            foreach ( $bultos_adicionales as $bulto ) {
+                $b_width  = floatval( $bulto['width'] ) ?: 1;
+                $b_height = floatval( $bulto['height'] ) ?: 1;
+                $b_depth  = floatval( $bulto['length'] ) ?: 1;
+                $b_weight = floatval( $bulto['weight'] ) ?: 1;
+
+                $products[] = array(
+                    'price' => floatval( $price_per_bulto ),
+                    'quantity' => intval( $quantity ),
+                    'kgrams' => floatval( self::convert_weight_to_unit( $b_weight, "kg" ) ),
+                    'width' => $b_width,
+                    'depth' => $b_depth,
+                    'height' => $b_height,
+                );
+            }
         }
 
         return $products;

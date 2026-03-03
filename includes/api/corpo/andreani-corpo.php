@@ -28,14 +28,16 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 			return null;
 		}
 
+		$products = Andreani_Api_Utils::prepare_products_for_cotizacion( $package, $this->mostrar_sin_decimales );
+		if ( empty( $products ) ) {
+			return null;
+		}
+
 		$body = array(
 			'cl'                      => $this->info_cliente['cl'],
 			'postal_code_origin'      => $this->cp_origen,
 			'postal_code_destination' => $package['destination']['postcode'],
-			'products'                => Andreani_Api_Utils::prepare_products_for_cotizacion(
-				$package,
-				$this->mostrar_sin_decimales
-			),
+			'products'                => $products,
 			'Contracts'               => array(),
 		);
 
@@ -167,6 +169,7 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 			$order->update_meta_data( '_order_andreani_tracking_number', sanitize_text_field( $tracking_number ) );
 			$order->update_meta_data( '_order_andreani_created', true );
 			$order->update_meta_data( '_order_andreani_client_type', static::$client_type );
+			$order->delete_meta_data( '_andreani_last_error' );
 
 			$shipping_method = $order->get_meta( '_chosen_shipping', true );
 			$delivery_mode   = Andreani_Api_Utils::get_delivery_mode_from_shipping_method( $shipping_method, static::SHIPPING_METHOD_PREFIX );
@@ -199,12 +202,15 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 					$tipo_envio = isset( $contrato['tipoDeEnvioNombre'] )
 						? strtolower( $contrato['tipoDeEnvioNombre'] )
 						: '';
-					return in_array( $tipo_envio, array( 'encomienda', 'paquetes' ), true );
+					return in_array( $tipo_envio, array( 'encomienda', 'paquetes', 'bigger' ), true );
 				} )
 			);
 
 			foreach ( $data['contratos'] as &$contrato ) {
-				if ( isset( $contrato['modoDeEntregaNombre'] ) ) {
+				$tipo_envio = isset( $contrato['tipoDeEnvioNombre'] ) ? strtolower( $contrato['tipoDeEnvioNombre'] ) : '';
+				if ( 'bigger' === $tipo_envio ) {
+					$contrato['modoDeEntregaNombre'] = 'bigger';
+				} elseif ( isset( $contrato['modoDeEntregaNombre'] ) ) {
 					$contrato['modoDeEntregaNombre'] = $this->normalize_modo_entrega_nombre(
 						$contrato['modoDeEntregaNombre']
 					);

@@ -189,12 +189,33 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 		$config = isset( $configs[ $config_key ] ) ? $configs[ $config_key ] : $configs['not_created'];
 
-		return sprintf(
+		$output = sprintf(
 			'<span class="andreani-status %s" title="%s">%s</span>',
 			esc_attr( $config['class'] ),
 			esc_attr( $config['hint'] ),
 			esc_html( $config['label'] )
 		);
+
+		if ( 'error' === $status && ! empty( $item['last_error'] ) ) {
+			$output .= sprintf(
+				'<button type="button" class="andreani-error-trigger" data-error="%s" title="%s">
+					<span class="dashicons dashicons-warning"></span>
+				</button>
+				<div class="andreani-error-tooltip" style="display:none;">
+					<div class="andreani-error-tooltip__content">
+						<code>%s</code>
+						<button type="button" class="andreani-error-tooltip__copy" data-copy-text="%s">%s</button>
+					</div>
+				</div>',
+				esc_attr( $item['last_error'] ),
+				esc_attr__( 'Ver error', 'andreani-shipping' ),
+				esc_html( $item['last_error'] ),
+				esc_attr( $item['last_error'] ),
+				esc_html__( 'Copiar', 'andreani-shipping' )
+			);
+		}
+
+		return $output;
 	}
 
 	/**
@@ -604,11 +625,10 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$tracking        = $order->get_meta( '_order_andreani_tracking_number', true );
 		$pedido_id       = $order->get_meta( '_order_andreani_pedido_id', true );
 		$delivery_mode   = $order->get_meta( '_order_andreani_delivery_mode', true );
-		$retry_count     = (int) $order->get_meta( '_andreani_retry_count', true );
 		$pyme_shipped    = (bool) $order->get_meta( '_andreani_pyme_shipped', true );
 		$corpo_shipped   = (bool) $order->get_meta( '_andreani_corpo_shipped', true );
 		$manual_tracking = $order->get_meta( '_andreani_pyme_manual_tracking', true );
-		$max_retries     = 3;
+		$last_error      = $order->get_meta( '_andreani_last_error', true );
 
 		if ( empty( $client_type ) ) {
 			$client_type = Andreani_Api_Manager::get_client_type();
@@ -666,10 +686,11 @@ class Andreani_Shipments_List extends WP_List_Table {
 			'display_tracking'   => $display_tracking,
 			'manual_tracking'    => $manual_tracking,
 			'date_created'       => $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d H:i:s' ) : '',
-			'can_retry'          => ! $created && $retry_count < $max_retries,
+			'can_retry'          => ! $created,
 			'can_mark_shipped'   => $created && ! $shipped,
 			'can_edit_tracking'  => $created && $shipped,
 			'is_pyme'            => $is_pyme,
+			'last_error'         => $last_error,
 		);
 	}
 

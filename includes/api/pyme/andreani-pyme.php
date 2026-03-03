@@ -22,13 +22,14 @@ class Andreani_Pyme_Api extends Andreani_Base_Api {
 	 * @return array Body para la API
 	 */
 	protected function build_cotizacion_body( $package ) {
+		$products = Andreani_Api_Utils::prepare_products_for_cotizacion( $package, $this->mostrar_sin_decimales );
+		if ( empty( $products ) ) {
+			return null;
+		}
 		return array(
 			'postal_code_origin'      => $this->cp_origen,
 			'postal_code_destination' => $package['destination']['postcode'],
-			'products'                => Andreani_Api_Utils::prepare_products_for_cotizacion(
-				$package,
-				$this->mostrar_sin_decimales
-			),
+			'products'                => $products,
 		);
 	}
 
@@ -142,6 +143,7 @@ class Andreani_Pyme_Api extends Andreani_Base_Api {
 			$order->update_meta_data( '_order_andreani_pedido_id', sanitize_text_field( $pedido_id ) );
 			$order->update_meta_data( '_order_andreani_created', true );
 			$order->update_meta_data( '_order_andreani_client_type', static::$client_type );
+			$order->delete_meta_data( '_andreani_last_error' );
 
 			$shipping_method = $order->get_meta( '_chosen_shipping', true );
 			$delivery_mode   = Andreani_Api_Utils::get_delivery_mode_from_shipping_method( $shipping_method, static::SHIPPING_METHOD_PREFIX );

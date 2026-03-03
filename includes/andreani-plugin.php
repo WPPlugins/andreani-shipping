@@ -52,6 +52,7 @@ class Andreani_Plugin {
                 'includes/admin/class-andreani-order-metabox.php',
                 'includes/admin/class-andreani-ajax-handler.php',
                 'includes/admin/class-andreani-admin-assets.php',
+                'includes/admin/class-andreani-product-bultos.php',
             );
 
             foreach ( $admin_files as $file ) {
@@ -92,7 +93,6 @@ class Andreani_Plugin {
         add_filter( 'woocommerce_shipping_methods', array( $this, 'add_andreani_shipping_method' ) );
         add_action( 'woocommerce_shipping_init', array( $this, 'init_andreani_shipping_method' ) );
         add_action( 'wp_ajax_andreani_refresh_contratos', array( $this, 'ajax_refresh_contratos' ) );
-
         $this->init_frontend_classes();
         $this->init_admin_classes();
     }
@@ -141,6 +141,10 @@ class Andreani_Plugin {
 
         if ( class_exists( 'Andreani_Admin_Assets' ) ) {
             Andreani_Admin_Assets::get_instance();
+        }
+
+        if ( class_exists( 'Andreani_Product_Bultos' ) ) {
+            Andreani_Product_Bultos::get_instance();
         }
     }
 
@@ -215,11 +219,20 @@ class Andreani_Plugin {
         check_ajax_referer( 'andreani_refresh_contratos', 'nonce' );
 
         if ( ! current_user_can( 'manage_woocommerce' ) ) {
-            wp_send_json_error( 
+            wp_send_json_error(
                 array( 'message' => __( 'No tienes permisos para realizar esta acción.', 'andreani-shipping' ) ),
                 403
             );
         }
+
+        $lock_key = 'andreani_refresh_contratos_lock';
+        if ( get_transient( $lock_key ) ) {
+            wp_send_json_error(
+                array( 'message' => __( 'Por favor esperá un momento antes de volver a actualizar.', 'andreani-shipping' ) ),
+                429
+            );
+        }
+        set_transient( $lock_key, 1, 60 );
 
         $hash_andreani = Andreani_Settings_Service::get( 'hash_andreani', '' );
         $tipo_cliente  = Andreani_Settings_Service::get_client_type();
@@ -248,4 +261,5 @@ class Andreani_Plugin {
 
         wp_send_json_success( array( 'message' => __( 'Contratos actualizados correctamente.', 'andreani-shipping' ) ) );
     }
+
 }

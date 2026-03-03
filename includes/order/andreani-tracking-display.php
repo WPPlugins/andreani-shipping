@@ -9,7 +9,7 @@
 defined( 'ABSPATH' ) || exit;
 
 if ( ! defined( 'ANDREANI_PYME_HISTORIAL_URL' ) ) {
-    define( 'ANDREANI_PYME_HISTORIAL_URL', 'https://pymes.andreani.com/ver-envios' );
+    define( 'ANDREANI_PYME_HISTORIAL_URL', 'https://pymes.andreani.com/ver-envios?tab=integraciones' );
 }
 if ( ! defined( 'ANDREANI_PYME_HACER_ENVIO_URL' ) ) {
     define( 'ANDREANI_PYME_HACER_ENVIO_URL', 'https://pymes.andreani.com/hacer-envio/' );

@@ -13,10 +13,13 @@
 
 .andreani-sucursales-row td {
   padding: 10px 0;
+  overflow: hidden;
 }
 
 .andreani-sucursales-row select {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid #ddd;
   border-radius: 4px;
@@ -24,6 +27,9 @@
   line-height: 1.5;
   background-color: #fff;
   transition: border-color 0.2s ease;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .andreani-sucursales-row select:hover {
@@ -54,6 +60,8 @@
   border-radius: 4px;
   font-size: 13px;
   line-height: 1.5;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 .andreani-sucursal-info strong {
@@ -68,3 +76,15 @@
   color: #666;
   line-height: 1.6;
 }
+
+/* Evitar que la fila de sucursales desborde la tabla del order review */
+.woocommerce-checkout-review-order-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.woocommerce-checkout-review-order-table .andreani-sucursales-row td {
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+

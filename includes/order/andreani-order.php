@@ -46,8 +46,20 @@ class Andreani_Order {
      * @param int $order_id ID de la orden
      */
     public function send_order_to_andreani( $order_id ) {
+        $order = wc_get_order( $order_id );
+        if ( ! $order ) {
+            return;
+        }
+
+        if ( $order->get_meta( '_order_andreani_created', true ) ) {
+            return;
+        }
+
         $response = Andreani_Api_Manager::create_orden( $order_id );
         if ( is_wp_error( $response ) ) {
+            Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Error al crear envio: " . $response->get_error_message(), 'error' );
+            $order->update_meta_data( '_andreani_last_error', $response->get_error_message() );
+            $order->save();
             return;
         }
     }

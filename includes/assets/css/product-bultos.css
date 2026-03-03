@@ -1,0 +1,114 @@
+/* Andreani — Bultos adicionales repeater */
+
+#woocommerce-product-data .andreani-bultos-panel {
+	padding: 12px !important;
+	border-top: 1px solid #e0e0e0;
+	margin-top: 12px;
+}
+
+/* Toggle checkbox */
+.andreani-bultos-toggle-field {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: 0 0 8px;
+}
+
+.andreani-bultos-logo {
+	height: 20px;
+	width: auto;
+	opacity: 0.7;
+}
+
+.woocommerce_options_panel .andreani-bultos-toggle-field label {
+	display: inline-flex !important;
+	align-items: center;
+	float: none !important;
+	width: auto !important;
+	margin: 0 !important;
+	font-weight: 600;
+	font-size: 13px;
+	color: #333;
+	cursor: pointer;
+}
+
+.woocommerce_options_panel .andreani-bultos-toggle-field input[type="checkbox"] {
+	width: auto !important;
+	margin: 0 6px 0 0 !important;
+	float: none !important;
+}
+
+/* Contenido colapsable */
+#andreani-bultos-content {
+	display: none;
+	padding-top: 8px;
+}
+
+#andreani-bultos-content.active {
+	display: block;
+}
+
+.andreani-bultos-help {
+	color: #666;
+	font-size: 12px;
+	margin: 0 0 10px;
+}
+
+/* Filas de bultos */
+#woocommerce-product-data .andreani-bulto-row {
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+	margin-bottom: 8px;
+	padding: 8px;
+	background: #f9f9f9;
+	border: 1px solid #e0e0e0;
+	border-radius: 3px;
+}
+
+#woocommerce-product-data .andreani-bulto-row label {
+	display: flex;
+	flex-direction: column;
+	font-size: 12px;
+	color: #555;
+	flex: 1;
+	float: none;
+	width: auto;
+	margin: 0;
+	padding: 0;
+}
+
+#woocommerce-product-data .andreani-bulto-row input[type="number"] {
+	width: 100% !important;
+	margin-top: 2px;
+	float: none;
+	min-height: 0;
+}
+
+#woocommerce-product-data .andreani-bulto-label {
+	font-weight: 600;
+	font-size: 12px;
+	min-width: 55px;
+	color: #333;
+	align-self: center;
+}
+
+#woocommerce-product-data .andreani-remove-bulto {
+	color: #a00 !important;
+	border-color: #a00 !important;
+	font-size: 16px;
+	line-height: 1;
+	padding: 2px 8px !important;
+	min-height: 28px;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+#woocommerce-product-data .andreani-remove-bulto:hover {
+	background: #a00 !important;
+	color: #fff !important;
+}
+
+#woocommerce-product-data #andreani-add-bulto {
+	margin-top: 8px;
+}

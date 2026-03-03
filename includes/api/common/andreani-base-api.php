@@ -257,22 +257,25 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['orden'], $andreani_data, $headers, 3 );
 
 		if ( is_wp_error( $response ) ) {
+			$error_msg = sprintf( 'Error al crear orden %d en Andreani %s: %s', $order_id, $tipo, $response->get_error_message() );
 			Andreani_Utils::andreani_log(
 				"[ORDEN #{$order_id}] Error al crear en Andreani {$tipo}: " . $response->get_error_message(),
 				'error'
 			);
-			return new WP_Error(
-				'andreani_order_creation_error',
-				sprintf( 'Error al crear orden %d en Andreani %s: %s', $order_id, $tipo, $response->get_error_message() )
-			);
+			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->save();
+			return new WP_Error( 'andreani_order_creation_error', $error_msg );
 		}
 
 		$decoded_response = Andreani_Api_Utils::decode_api_response( $response );
 		if ( is_wp_error( $decoded_response ) ) {
+			$error_msg = sprintf( 'Respuesta inválida de Andreani para orden %d: %s', $order_id, $decoded_response->get_error_message() );
 			Andreani_Utils::andreani_log(
 				"[ORDEN #{$order_id}] Respuesta inválida de Andreani: " . $decoded_response->get_error_message(),
 				'error'
 			);
+			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->save();
 			return $decoded_response;
 		}
 

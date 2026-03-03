@@ -4,7 +4,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 Contributors: integracionandreani
 Donate link: 
 Tags: woocommerce, shipping, andreani, envio, logistica
@@ -65,6 +65,11 @@ Este plugin se conecta a las APIs de Andreani para obtener información de enví
 **Política de privacidad:** https://www.andreani.com/politica-de-privacidad
 
 == Changelog ==
+
+= 1.4.7 =
+* Nueva configuración de múltiples bultos por producto desde la ficha de producto
+* Fix: Corrección de error al agregar productos sin peso o dimensiones al carrito
+* Mejoras de interfaz y estilos en configuración
 
 = 1.4.6 =
 * Rediseño de la grilla de envíos con carga asíncrona y mejoras visuales

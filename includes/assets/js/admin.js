@@ -4,16 +4,26 @@
 (function($) {
   'use strict';
 
+  /* --- Shared utility --- */
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
   /* ========================================
    * SETTINGS PAGE (AndreaniAdmin)
    * ======================================== */
   const AndreaniAdmin = {
     originalCredential: '',
 
+    config: window.andreani_admin || {},
+
     init() {
       this.bindFormEvents();
       this.initCollapsibleCards();
       this.initCredentialField();
+      this.initCpOrigenValidation();
       this.initRefreshContratos();
       this.initConfigPorModo();
       this.initToggles();
@@ -35,6 +45,11 @@
         const $card = $(e.currentTarget).closest('.andreani-settings-card');
         $card.toggleClass('andreani-settings-card--collapsed andreani-settings-card--expanded');
       });
+
+      $('.andreani-products-warning').on('click', '.andreani-products-warning__header', (e) => {
+        const $warning = $(e.currentTarget).closest('.andreani-products-warning');
+        $warning.toggleClass('andreani-products-warning--collapsed andreani-products-warning--expanded');
+      });
     },
 
     /* --- Credential Field --- */
@@ -44,28 +59,21 @@
 
       this.originalCredential = $field.val();
 
-      // Wrap and add toggle button
-      $field.wrap('<div class="andreani-credential-wrapper"></div>').attr('type', 'password');
+      // Wrap field
+      $field.wrap('<div class="andreani-credential-wrapper"></div>');
 
-      const $toggle = $(`
-        <button type="button" class="andreani-credential-toggle" title="Mostrar/ocultar credencial">
-          <svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>
-          <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-        </button>
-      `);
-
+      // Add visibility toggle
+      const $toggle = $('<span class="andreani-credential-toggle dashicons dashicons-visibility" title="Mostrar/ocultar credencial"></span>');
       $field.after($toggle);
+      $toggle.on('click', function() {
+        const isPassword = $field.attr('type') === 'password';
+        $field.attr('type', isPassword ? 'text' : 'password');
+        $toggle.toggleClass('dashicons-visibility dashicons-hidden');
+      });
 
       // Add cancel button
       const $cancel = $('<button type="button" class="andreani-cancel-edit">Cancelar</button>').hide();
       $field.closest('.andreani-credential-wrapper').after($cancel);
-
-      // Toggle visibility
-      $toggle.on('click', (e) => {
-        e.preventDefault();
-        const isVisible = $toggle.toggleClass('andreani-credential-toggle--visible').hasClass('andreani-credential-toggle--visible');
-        $field.attr('type', isVisible ? 'text' : 'password');
-      });
 
       // Track changes
       $field.on('input', () => {
@@ -81,6 +89,28 @@
       $field.val(this.originalCredential).blur();
       $('.andreani-cancel-edit').hide();
       $('.andreani-cliente-info, .andreani-settings-card--contratos').removeClass('andreani-cliente-info--hidden andreani-settings-card--hidden');
+    },
+
+    /* --- CP Origen Status --- */
+    initCpOrigenValidation() {
+      const $cp = $('input[id*="cp_origen"]');
+      if (!$cp.length) return;
+
+      const $status = $('<div class="andreani-cp-status"></div>');
+      $cp.closest('td, fieldset').append($status);
+
+      // Si el back marcó el CP como inválido, mostrar warning al cargar (solo si hay un CP guardado)
+      if (this.config.cp_origen_saved && this.config.cp_origen_valid === 'no') {
+        $status.text('No se encontró ninguna sucursal de Andreani que atienda este código postal.')
+          .addClass('andreani-cp-status--error').show();
+        $cp.addClass('andreani-field-error');
+      }
+
+      // Limpiar estado al editar
+      $cp.on('input', () => {
+        $status.removeClass('andreani-cp-status--success andreani-cp-status--error').text('').hide();
+        $cp.removeClass('andreani-field-error andreani-field-success');
+      });
     },
 
     /* --- Refresh Contratos --- */
@@ -163,17 +193,8 @@
         .on('input change', '.andreani-modo-costo, .andreani-modo-monto, .andreani-modo-motivo', syncConfig);
     },
 
-    /* --- Simple Toggles (Email, Cotizador) --- */
+    /* --- Simple Toggles (Cotizador) --- */
     initToggles() {
-      // Email toggle
-      $('.andreani-email-toggle').on('click', function(e) {
-        e.preventDefault();
-        const $btn = $(this);
-        const $value = $btn.siblings('.andreani-email-field__value');
-        const isVisible = $btn.toggleClass('andreani-email-toggle--visible').hasClass('andreani-email-toggle--visible');
-        $value.text($value.data(isVisible ? 'email' : 'masked'));
-      });
-
       // Cotizador config
       const $cotizador = $('.andreani-cotizador-config');
       if ($cotizador.length) {
@@ -197,9 +218,13 @@
       if (!$cp.length) return true;
 
       const errors = [];
+      const cpValue = $cp.val().trim();
 
-      if (!$cp.val().trim()) {
+      if (!cpValue) {
         errors.push('El campo "Código Postal Origen" es obligatorio.');
+        this.highlightField($cp);
+      } else if (!/^\d{4}$/.test(cpValue) && !/^[A-Za-z]\d{4}[A-Za-z]{3}$/.test(cpValue)) {
+        errors.push('El "Código Postal Origen" no tiene un formato válido (ej: 1425 o C1425ABC).');
         this.highlightField($cp);
       }
 
@@ -211,7 +236,7 @@
 
       if (errors.length) {
         e.preventDefault();
-        this.showNotice('Por favor complete los siguientes campos obligatorios:<br>• ' + errors.join('<br>• '), 'error');
+        this.showNotice('Por favor revise los siguientes campos:<br>• ' + errors.join('<br>• '), 'error');
         const $first = $('.andreani-field-error').first();
         if ($first.length) {
           $('html, body').animate({ scrollTop: $first.offset().top - 100 }, 500);
@@ -222,9 +247,9 @@
     },
 
     highlightField($field) {
-      $field.addClass('andreani-field-error').css({ 'border-color': '#dc3232', 'box-shadow': '0 0 2px rgba(220,50,50,0.8)' });
+      $field.addClass('andreani-field-error');
       $field.one('focus', function() {
-        $(this).removeClass('andreani-field-error').css({ 'border-color': '', 'box-shadow': '' });
+        $(this).removeClass('andreani-field-error');
       });
     },
 
@@ -461,7 +486,7 @@
             <line x1="12" y1="8" x2="12" y2="12"/>
             <line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
-          <p class="andreani-table-error__message">${this.escapeHtml(message)}</p>
+          <p class="andreani-table-error__message">${escapeHtml(message)}</p>
           <button type="button" class="andreani-table-error__retry">${retryText}</button>
         </div>
       `;
@@ -471,11 +496,7 @@
       this.$container.find('.andreani-table-error__retry').on('click', () => this.loadTable());
     },
 
-    escapeHtml(str) {
-      const div = document.createElement('div');
-      div.textContent = str;
-      return div.innerHTML;
-    },
+    escapeHtml: escapeHtml,
 
     t(key) {
       return this.config.i18n?.[key] || key;
@@ -496,6 +517,7 @@
       this.bindExportButton();
       this.initMobileToggle();
       this.initCollapsibleNotices();
+      this.bindErrorTooltips();
     },
 
     /* --- Collapsible Notices --- */
@@ -678,6 +700,75 @@
       });
     },
 
+    /* --- Error Tooltips & Copy --- */
+    bindErrorTooltips() {
+      const copyText = (txt, $btn) => {
+        const doCopy = () => {
+          if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(txt);
+          }
+          const ta = document.createElement('textarea');
+          ta.value = txt;
+          ta.style.cssText = 'position:fixed;left:-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          return Promise.resolve();
+        };
+        doCopy().then(() => {
+          $btn.addClass('copied');
+          const orig = $btn.text();
+          $btn.text('Copiado');
+          setTimeout(() => {
+            $btn.removeClass('copied');
+            $btn.text(orig);
+          }, 1500);
+        });
+      };
+
+      // Metabox error toggle
+      $(document).on('click', '.andreani-metabox__error-toggle', function(e) {
+        e.preventDefault();
+        $(this).closest('.andreani-metabox__error').toggleClass('andreani-metabox__error--collapsed andreani-metabox__error--expanded');
+      });
+
+      // Metabox error copy
+      $(document).on('click', '.andreani-metabox__error-copy', function(e) {
+        e.preventDefault();
+        const $btn = $(this);
+        copyText($btn.data('copy-text'), $btn);
+      });
+
+      // Grid tooltip toggle
+      $(document).on('click', '.andreani-error-trigger', function(e) {
+        e.stopPropagation();
+        const $tooltip = $(this).siblings('.andreani-error-tooltip');
+        const wasVisible = $tooltip.is(':visible');
+        $('.andreani-error-tooltip').hide();
+        if (!wasVisible) {
+          $tooltip.show();
+        }
+      });
+
+      // Grid tooltip copy
+      $(document).on('click', '.andreani-error-tooltip__copy', function(e) {
+        e.stopPropagation();
+        const $btn = $(this);
+        copyText($btn.data('copy-text'), $btn);
+      });
+
+      // Close tooltip on outside click
+      $(document).on('click', function() {
+        $('.andreani-error-tooltip').hide();
+      });
+
+      // Prevent tooltip close when clicking inside
+      $(document).on('click', '.andreani-error-tooltip', function(e) {
+        e.stopPropagation();
+      });
+    },
+
     /* --- Modal Events --- */
     bindModalEvents() {
       const self = this;
@@ -812,7 +903,9 @@
           e.preventDefault();
         });
 
-        $(document).on('mousemove', function(e) {
+        $(document).off('mousemove.andreaniDrag mouseup.andreaniDrag');
+
+        $(document).on('mousemove.andreaniDrag', function(e) {
           if (!isDragging) return;
 
           const deltaX = e.clientX - startX;
@@ -836,7 +929,7 @@
           });
         });
 
-        $(document).on('mouseup', function() {
+        $(document).on('mouseup.andreaniDrag', function() {
           if (isDragging) {
             isDragging = false;
             $container.removeClass('andreani-modal__container--dragging');
@@ -1067,7 +1160,7 @@
           self.renderBulkList(res.data.orders, res.data.has_pyme);
         } else {
           const message = res.data?.message || 'No hay órdenes elegibles.';
-          $list.html(`<div class="andreani-bulk-shipped__empty">${self.escapeHtml(message)}</div>`);
+          $list.html(`<div class="andreani-bulk-shipped__empty">${escapeHtml(message)}</div>`);
           $('#andreani-bulk-shipped-save').prop('disabled', true);
         }
       })
@@ -1254,17 +1347,13 @@
       }
 
       $container.find('.andreani-temp-notice').remove();
-      const $notice = $(`<div class="notice notice-${type || 'info'} andreani-temp-notice is-dismissible"><p>${this.escapeHtml(message)}</p></div>`);
+      const $notice = $(`<div class="notice notice-${type || 'info'} andreani-temp-notice is-dismissible"><p>${escapeHtml(message)}</p></div>`);
       $notice.append($('<button type="button" class="notice-dismiss">').on('click', () => $notice.fadeOut(function() { $(this).remove(); })));
       $container.prepend($notice);
       setTimeout(() => $notice.fadeOut(function() { $(this).remove(); }), 5000);
     },
 
-    escapeHtml(str) {
-      const div = document.createElement('div');
-      div.textContent = str;
-      return div.innerHTML;
-    },
+    escapeHtml: escapeHtml,
 
     t(key) {
       return this.config.i18n?.[key] || key;

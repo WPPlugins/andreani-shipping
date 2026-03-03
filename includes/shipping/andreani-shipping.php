@@ -153,22 +153,88 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			$cliente_email = isset( $info_corpo['email'] ) ? $info_corpo['email'] : '';
 		}
 		?>
+		<?php
+		// Consultar productos sin peso o dimensiones
+		$all_products = wc_get_products( array(
+			'status' => 'publish',
+			'limit'  => -1,
+			'return' => 'objects',
+		) );
+
+		$productos_sin_datos = array();
+		foreach ( $all_products as $prod ) {
+			$weight = $prod->get_weight();
+			$length = $prod->get_length();
+			$width  = $prod->get_width();
+			$height = $prod->get_height();
+
+			if ( '' === $weight || '' === $length || '' === $width || '' === $height ) {
+				$productos_sin_datos[] = $prod->get_id();
+			}
+		}
+
+		if ( ! empty( $productos_sin_datos ) ) :
+			$total_productos   = count( $productos_sin_datos );
+			$productos_mostrar = array_slice( $productos_sin_datos, 0, 20 );
+		?>
+		<div class="andreani-products-warning andreani-products-warning--collapsed">
+			<div class="andreani-products-warning__header">
+				<div class="andreani-products-warning__icon">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+				</div>
+				<div class="andreani-products-warning__title">
+					<?php
+					printf(
+						/* translators: %d: number of products */
+						esc_html__( 'Productos sin peso o dimensiones (%d)', 'andreani-shipping' ),
+						$total_productos
+					);
+					?>
+				</div>
+				<button type="button" class="andreani-products-warning__toggle">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+				</button>
+			</div>
+			<div class="andreani-products-warning__body">
+				<p class="andreani-products-warning__desc">
+					<?php esc_html_e( 'Los siguientes productos no tienen peso o dimensiones configuradas. Sin estos datos, Andreani no puede cotizar el envío correctamente.', 'andreani-shipping' ); ?>
+				</p>
+				<ul class="andreani-products-warning__list">
+					<?php foreach ( $productos_mostrar as $product_id ) :
+						$product = wc_get_product( $product_id );
+						if ( ! $product ) {
+							continue;
+						}
+					?>
+						<li class="andreani-products-warning__item">
+							<span class="andreani-products-warning__product-name"><?php echo esc_html( $product->get_name() ); ?></span>
+							<a href="<?php echo esc_url( get_edit_post_link( $product_id ) ); ?>" class="andreani-products-warning__edit-link" target="_blank" rel="noopener noreferrer">
+								<?php esc_html_e( 'Editar', 'andreani-shipping' ); ?>
+							</a>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+				<?php if ( $total_productos > 20 ) : ?>
+					<p class="andreani-products-warning__more">
+						<?php
+						printf(
+							/* translators: %d: number of additional products */
+							esc_html__( 'y %d más...', 'andreani-shipping' ),
+							$total_productos - 20
+						);
+						?>
+					</p>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php endif; ?>
+
 		<div class="andreani-settings-wrapper">
 			<div class="andreani-settings-header">
 				<h2 class="andreani-settings-header__title"><?php esc_html_e( 'Configuración de envíos', 'andreani-shipping' ); ?></h2>
 				<img class="andreani-settings-header__logo" src="<?php echo esc_url( $logo_url ); ?>" alt="Andreani" />
 			</div>
 
-			<?php
-			$masked_email = '';
-			if ( ! empty( $cliente_email ) ) {
-				$email_parts = explode( '@', $cliente_email );
-				$email_user = $email_parts[0];
-				$email_domain = isset( $email_parts[1] ) ? $email_parts[1] : '';
-				$masked_user = substr( $email_user, 0, 2 ) . str_repeat( '*', max( 3, strlen( $email_user ) - 2 ) );
-				$masked_email = $masked_user . '@' . $email_domain;
-			}
-			?>
 			<div class="andreani-settings-card andreani-settings-card--collapsible andreani-settings-card--expanded" data-card="credentials">
 				<div class="andreani-settings-card__header">
 					<div class="andreani-settings-card__icon">
@@ -180,12 +246,8 @@ class Andreani_Shipping extends WC_Shipping_Method {
 							<?php if ( ! empty( $cliente_email ) ) : ?>
 								<div class="andreani-email-field">
 									<svg class="andreani-email-field__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-									<span class="andreani-email-field__value" data-email="<?php echo esc_attr( $cliente_email ); ?>" data-masked="<?php echo esc_attr( $masked_email ); ?>"><?php echo esc_html( $masked_email ); ?></span>
-									<button type="button" class="andreani-email-toggle" title="<?php esc_attr_e( 'Mostrar/ocultar email', 'andreani-shipping' ); ?>">
-										<svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>
-										<svg class="eye-open" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-									</button>
-								</div>
+									<span class="andreani-email-field__value"><?php echo esc_html( $cliente_email ); ?></span>
+																	</div>
 							<?php endif; ?>
 							<?php if ( ! empty( $tipo_label ) ) : ?>
 								<span class="andreani-badge <?php echo esc_attr( $tipo_class ); ?>">
@@ -213,7 +275,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				$info_corporativo = get_option( 'andreani_corporativo_info', array() );
 				$contratos_raw = isset( $info_corporativo['contratos'] ) ? $info_corporativo['contratos'] : array();
 
-				$tipos_permitidos = array( 'paquetes', 'encomienda');
+				$tipos_permitidos = array( 'paquetes', 'encomienda', 'bigger');
 				$contratos_filtrados = array_filter( $contratos_raw, function( $contrato ) use ( $tipos_permitidos ) {
 					$tipo = isset( $contrato['tipoDeEnvioNombre'] ) ? strtolower( $contrato['tipoDeEnvioNombre'] ) : '';
 					return in_array( $tipo, $tipos_permitidos, true );
@@ -483,7 +545,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$post_data = $this->get_post_data();
 		$prefix = 'woocommerce_' . $this->id . '_';
 
-		$errors = $this->validate_required_fields( $post_data, $prefix );
+		$errors = $this->validate_settings( $post_data, $prefix );
 
 		if ( ! empty( $errors ) ) {
 			foreach ( $errors as $error ) {
@@ -500,21 +562,111 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			$_POST[ $prefix . 'tipo_cliente' ] = $tipo_cliente;
 		}
 
+		$this->sanitize_config_por_modo( $post_data, $prefix );
+
 		Andreani_Api_Manager::clear_settings_cache();
 
-		return parent::process_admin_options();
-	}
+		$saved = parent::process_admin_options();
 
-	private function validate_required_fields( $post_data, $prefix ) {
-		$errors = [];
-
-		$cp_origen = $this->get_post_field( $post_data, $prefix . 'cp_origen' );
-		if ( empty( $cp_origen ) ) {
-			$errors[] = __( 'Error: El campo Código Postal Origen (*) es obligatorio.', 'andreani-shipping' );
+		if ( $saved ) {
+			$cp_origen = $this->get_post_field( $post_data, $prefix . 'cp_origen' );
+			$this->validate_cp_origen_post_save( $cp_origen );
 		}
 
-		$hash_andreani = $this->get_post_field( $post_data, $prefix . 'hash_andreani' );
+		return $saved;
+	}
 
+	/**
+	 * Validar CP origen contra la API después de guardar.
+	 * No bloquea el guardado — solo marca el estado para que el front muestre el aviso.
+	 */
+	private function validate_cp_origen_post_save( $cp_origen ) {
+		if ( empty( $cp_origen ) || ! Andreani_Api_Utils::validate_postcode( $cp_origen ) ) {
+			update_option( 'andreani_cp_origen_valid', 'no', false );
+			return;
+		}
+
+		if ( ! Andreani_Api_Manager::is_api_available() ) {
+			// Primera configuración — todavía no hay API. Dejamos sin validar, se chequeará en el próximo guardado.
+			delete_option( 'andreani_cp_origen_valid' );
+			return;
+		}
+
+		$sucursales = Andreani_Api_Manager::get_sucursales( $cp_origen );
+
+		// null = la instancia de API no se pudo crear (problema transitorio). No marcamos estado.
+		if ( null === $sucursales ) {
+			delete_option( 'andreani_cp_origen_valid' );
+		} elseif ( is_wp_error( $sucursales ) || empty( $sucursales['options'] ) ) {
+			update_option( 'andreani_cp_origen_valid', 'no', false );
+		} else {
+			update_option( 'andreani_cp_origen_valid', 'yes', false );
+		}
+	}
+
+	/**
+	 * Sanitizar y validar el JSON de config_por_modo antes de guardarlo.
+	 */
+	private function sanitize_config_por_modo( $post_data, $prefix ) {
+		$raw_json = $this->get_post_field( $post_data, $prefix . 'config_por_modo', '{}' );
+		$config = json_decode( $raw_json, true );
+
+		if ( ! is_array( $config ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$_POST[ $prefix . 'config_por_modo' ] = '{}';
+			return;
+		}
+
+		$sanitized = array();
+		$allowed_keys = array( 'enabled', 'costo_adicional_enabled', 'costo_adicional', 'motivo', 'envio_gratis', 'envio_gratis_monto' );
+
+		foreach ( $config as $modo => $modo_config ) {
+			$modo = sanitize_text_field( $modo );
+			if ( empty( $modo ) || ! is_array( $modo_config ) ) {
+				continue;
+			}
+
+			$entry = array();
+			foreach ( $allowed_keys as $key ) {
+				if ( ! isset( $modo_config[ $key ] ) ) {
+					continue;
+				}
+
+				switch ( $key ) {
+					case 'enabled':
+					case 'costo_adicional_enabled':
+					case 'envio_gratis':
+						$entry[ $key ] = (bool) $modo_config[ $key ];
+						break;
+
+					case 'costo_adicional':
+					case 'envio_gratis_monto':
+						$entry[ $key ] = max( 0, floatval( $modo_config[ $key ] ) );
+						break;
+
+					case 'motivo':
+						$entry[ $key ] = sanitize_text_field( $modo_config[ $key ] );
+						break;
+				}
+			}
+
+			$sanitized[ $modo ] = $entry;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$_POST[ $prefix . 'config_por_modo' ] = wp_json_encode( $sanitized );
+	}
+
+	/**
+	 * Validar todos los campos del formulario de configuración.
+	 */
+	private function validate_settings( $post_data, $prefix ) {
+		$errors = array();
+
+		$hash_andreani = $this->get_post_field( $post_data, $prefix . 'hash_andreani' );
+		$cp_origen = $this->get_post_field( $post_data, $prefix . 'cp_origen' );
+
+		// --- Credencial ID ---
 		if ( empty( $hash_andreani ) ) {
 			$errors[] = __( 'Error: El campo Credencial ID (*) es obligatorio.', 'andreani-shipping' );
 		} else {
@@ -532,6 +684,13 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			}
 		}
 
+		// --- Código Postal Origen ---
+		if ( empty( $cp_origen ) ) {
+			$errors[] = __( 'Error: El campo Código Postal Origen (*) es obligatorio.', 'andreani-shipping' );
+		} elseif ( ! Andreani_Api_Utils::validate_postcode( $cp_origen ) ) {
+			$errors[] = __( 'Error: El Código Postal Origen no tiene un formato válido. Debe ser 4 dígitos (ej: 1425) o formato CPA (ej: C1425ABC).', 'andreani-shipping' );
+		}
+
 		return $errors;
 	}
 
@@ -542,6 +701,9 @@ class Andreani_Shipping extends WC_Shipping_Method {
 	}
 
 	public function calculate_shipping( $package = array() ) {
+		if ( isset( $package['destination']['postcode'] ) ) {
+			$package['destination']['postcode'] = Andreani_Api_Utils::normalize_postcode( $package['destination']['postcode'] );
+		}
 		if ( $codigo_sucursal = Andreani_Utils::get_session_data( 'codigo_sucursal', '' ) ) {
 			$package['codigo_sucursal'] = $codigo_sucursal;
 		}

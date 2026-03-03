@@ -116,7 +116,6 @@ class Andreani_Order_Metabox {
 		$pedido_id    = $order->get_meta( '_order_andreani_pedido_id', true );
 		$sucursal     = $order->get_meta( 'sucursal_andreani', true );
 		$retry_count  = (int) $order->get_meta( '_andreani_retry_count', true );
-		$max_retries  = 3;
 
 		if ( empty( $client_type ) ) {
 			$client_type = Andreani_Api_Manager::get_client_type();
@@ -146,6 +145,8 @@ class Andreani_Order_Metabox {
 			$identifier_label = __( 'ID Orden', 'andreani-shipping' );
 		}
 
+		$last_error = $order->get_meta( '_andreani_last_error', true );
+
 		return array(
 			'order_id'         => $order_id,
 			'status'           => $status,
@@ -156,9 +157,10 @@ class Andreani_Order_Metabox {
 			'identifier'       => $identifier,
 			'identifier_label' => $identifier_label,
 			'sucursal'         => $sucursal,
-			'can_retry'        => ! $created && $retry_count < $max_retries,
+			'can_retry'        => ! $created,
 			'can_download'     => 'corporativo' === $client_type && ! empty( $tracking ),
 			'created'          => $created,
+			'last_error'       => $last_error,
 		);
 	}
 }

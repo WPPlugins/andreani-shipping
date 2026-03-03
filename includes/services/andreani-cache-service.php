@@ -200,11 +200,40 @@ class Andreani_Cache_Service {
 	/**
 	 * Generar hash único para un paquete
 	 *
+	 * Normaliza las keys relevantes para evitar cache misses por orden diferente.
+	 *
 	 * @param array $package Paquete de WooCommerce
 	 * @return string Hash MD5
 	 */
 	private static function hash_package( $package ) {
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Necesario para generar hash único del paquete
-		return md5( serialize( $package ) );
+		$key_data = array();
+
+		if ( isset( $package['destination']['postcode'] ) ) {
+			$key_data['postcode'] = $package['destination']['postcode'];
+		}
+
+		if ( isset( $package['contents'] ) ) {
+			$items = array();
+			foreach ( $package['contents'] as $item ) {
+				$items[] = array(
+					'id'  => isset( $item['product_id'] ) ? $item['product_id'] : 0,
+					'qty' => isset( $item['quantity'] ) ? $item['quantity'] : 1,
+				);
+			}
+			usort( $items, function( $a, $b ) {
+				return $a['id'] - $b['id'];
+			} );
+			$key_data['items'] = $items;
+		}
+
+		if ( isset( $package['contents_cost'] ) ) {
+			$key_data['cost'] = $package['contents_cost'];
+		}
+
+		if ( isset( $package['codigo_sucursal'] ) ) {
+			$key_data['sucursal'] = $package['codigo_sucursal'];
+		}
+
+		return md5( wp_json_encode( $key_data ) );
 	}
 }

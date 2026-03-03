@@ -24,6 +24,23 @@ $type_class   = 'corporativo' === $data['client_type'] ? 'andreani-badge--corpo'
 		<span class="andreani-badge <?php echo esc_attr( $type_class ); ?>"><?php echo esc_html( $type_label ); ?></span>
 	</div>
 
+	<?php if ( 'error' === $data['status'] && ! empty( $data['last_error'] ) ) : ?>
+		<div class="andreani-metabox__error andreani-metabox__error--collapsed">
+			<button type="button" class="andreani-metabox__error-toggle">
+				<span class="dashicons dashicons-warning"></span>
+				<strong><?php esc_html_e( 'Último error', 'andreani-shipping' ); ?></strong>
+				<span class="andreani-metabox__error-arrow dashicons dashicons-arrow-down-alt2"></span>
+			</button>
+			<div class="andreani-metabox__error-body">
+				<code class="andreani-metabox__error-message"><?php echo esc_html( $data['last_error'] ); ?></code>
+				<button type="button" class="andreani-metabox__error-copy" data-copy-text="<?php echo esc_attr( $data['last_error'] ); ?>">
+					<span class="dashicons dashicons-clipboard"></span>
+					<?php esc_html_e( 'Copiar error', 'andreani-shipping' ); ?>
+				</button>
+			</div>
+		</div>
+	<?php endif; ?>
+
 	<?php if ( ! empty( $data['identifier'] ) ) : ?>
 		<div class="andreani-metabox__tracking">
 			<label><?php echo esc_html( $data['identifier_label'] ); ?></label>

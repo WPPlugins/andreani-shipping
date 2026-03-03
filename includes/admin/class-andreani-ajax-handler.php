@@ -56,40 +56,25 @@ class Andreani_Ajax_Handler {
 		}
 
 		$retry_count = (int) $order->get_meta( '_andreani_retry_count', true );
-		$max_retries = 3;
-
-		if ( $retry_count >= $max_retries ) {
-			Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintento bloqueado - limite alcanzado ({$retry_count}/{$max_retries})", 'warning' );
-			wp_send_json_error( array(
-				'message' => sprintf(
-					/* translators: %d: max retries allowed */
-					__( 'Se alcanzó el limite de %d reintentos para esta orden.', 'andreani-shipping' ),
-					$max_retries
-				),
-				'type' => 'warning',
-			), 403 );
-		}
 
 		$current_attempt = $retry_count + 1;
-		Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintentando alta de envio desde admin (intento {$current_attempt}/{$max_retries})", 'info' );
+		Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintentando alta de envio desde admin (intento {$current_attempt})", 'info' );
 
 		$response = Andreani_Api_Manager::create_orden( $order_id );
 
 		$order->update_meta_data( '_andreani_retry_count', $current_attempt );
-		$order->save();
 
 		if ( is_wp_error( $response ) ) {
-			$remaining = $max_retries - $current_attempt;
+			$order->update_meta_data( '_andreani_last_error', $response->get_error_message() );
+			$order->save();
 			Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintento fallido: " . $response->get_error_message(), 'error' );
 			wp_send_json_error( array(
-				'message' => sprintf(
-					/* translators: %d: remaining retries */
-					__( 'Error al reintentar. Te quedan %d intentos.', 'andreani-shipping' ),
-					$remaining
-				),
+				'message' => __( 'Error al reintentar el envío.', 'andreani-shipping' ),
 				'type' => 'error',
 			) );
 		}
+
+		$order->save();
 
 		Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintento exitoso", 'info' );
 		wp_send_json_success( array(
@@ -589,7 +574,7 @@ class Andreani_Ajax_Handler {
 
 		$orders_args = array(
 			'type'            => 'shop_order',
-			'limit'           => -1,
+			'limit'           => 5000,
 			'orderby'         => 'date',
 			'order'           => 'DESC',
 			'shipping_method' => ANDREANI_SHIPPING_METHOD_ID,

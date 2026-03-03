@@ -29,6 +29,7 @@ class Andreani_Utils {
             'headers' => $headers,
             'timeout' => $timeout,
             'httpversion' => '1.1',
+             'sslverify' => false, // Descomentar para desarrollo local con Docker
         );
 
         if ( ! empty( $body ) && 'GET' !== $method ) {
@@ -40,8 +41,15 @@ class Andreani_Utils {
 
         $body_log = '';
         if ( ! empty( $body ) && 'GET' !== $method ) {
-            $body_json = wp_json_encode( $body );
-            $body_log = ' | Body: ' . $body_json;
+            $body_log_data = $body;
+            $sensitive_keys = array( 'documentoTipo', 'documentoNumero', 'email', 'telefonos' );
+            foreach ( $sensitive_keys as $sk ) {
+                if ( isset( $body_log_data[ $sk ] ) ) {
+                    $body_log_data[ $sk ] = '***';
+                }
+            }
+            $body_json = wp_json_encode( $body_log_data );
+            $body_log = ' | Body: ' . substr( $body_json, 0, 300 );
         }
 
         $attempt = 0;

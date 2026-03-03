@@ -93,7 +93,7 @@ class Andreani_Cotizador_Widget {
 	private function render_widget( $atts = array() ) {
 		$is_floating = isset( $atts['floating'] ) && $atts['floating'];
 		$product_id = $this->get_current_product_id();
-		$tooltip = __( 'Cotizar envío', 'andreani-shipping' );
+		$tooltip = __( 'Calcular envío', 'andreani-shipping' );
 		$logo_svg = $this->get_logo_svg();
 
 		$theme = Andreani_Settings_Service::get( 'cotizador_tema', 'light' );

@@ -22,6 +22,7 @@ class Andreani_Admin_Assets {
 
 	private function __construct() {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'admin_print_footer_scripts', array( $this, 'sync_post_save_state' ), 99 );
 	}
 
 	public function enqueue_assets( $hook ) {
@@ -137,7 +138,9 @@ class Andreani_Admin_Assets {
 			true
 		);
 
-		wp_localize_script( self::HANDLE, 'andreani_admin', array(
+		wp_localize_script( self::HANDLE, 'andreani_admin', array_merge(
+			$this->get_post_save_state(),
+			array(
 			'ajax_url'            => admin_url( 'admin-ajax.php' ),
 			'nonce_retry'         => wp_create_nonce( 'andreani_retry_order' ),
 			'nonce_etiqueta'      => wp_create_nonce( 'andreani_get_etiqueta' ),
@@ -181,7 +184,48 @@ class Andreani_Admin_Assets {
 				'table_refreshing'         => __( 'Actualizando...', 'andreani-shipping' ),
 				'table_retry'              => __( 'Reintentar', 'andreani-shipping' ),
 			),
-		) );
+		) ) );
+	}
+
+	/**
+	 * Estado dinámico que puede cambiar durante process_admin_options().
+	 *
+	 * Centraliza los valores que dependen del resultado del save.
+	 * Para agregar nuevas validaciones post-save, basta con agregar
+	 * una entrada al array devuelto.
+	 *
+	 * @return array
+	 */
+	private function get_post_save_state() {
+		return array(
+			'cp_origen_valid' => get_option( 'andreani_cp_origen_valid', '' ),
+			'cp_origen_saved' => Andreani_Settings_Service::get( 'cp_origen', '' ),
+		);
+	}
+
+	/**
+	 * Re-leer el estado dinámico después de que WooCommerce procesó el formulario.
+	 *
+	 * wp_localize_script se ejecuta en admin_enqueue_scripts, antes de que
+	 * WooCommerce llame a process_admin_options(). Esto causa que el JS reciba
+	 * valores anteriores al save. Este script en el footer sobreescribe esos
+	 * valores con los actuales, antes de que se ejecute $(document).ready().
+	 */
+	public function sync_post_save_state() {
+		if ( ! wp_script_is( self::HANDLE, 'done' ) ) {
+			return;
+		}
+
+		$state = $this->get_post_save_state();
+		?>
+		<script>
+		if (typeof andreani_admin !== 'undefined') {
+			<?php foreach ( $state as $key => $value ) : ?>
+			andreani_admin[<?php echo wp_json_encode( $key ); ?>] = <?php echo wp_json_encode( $value ); ?>;
+			<?php endforeach; ?>
+		}
+		</script>
+		<?php
 	}
 
 	/**

@@ -323,8 +323,11 @@ class Andreani_Checkout {
             Andreani_Utils::set_session_data('cp_destino', sanitize_text_field( wp_unslash( $_POST['calc_shipping_postcode'] ) ) );
         }
 
-        if ( is_checkout() && isset( $_POST['sucursales_andreani'] ) ) {
-            Andreani_Utils::set_session_data('codigo_sucursal', sanitize_text_field( wp_unslash( $_POST['sucursales_andreani'] ) ) );
+        if ( is_checkout() ) {
+            $sucursal_code = $this->get_selected_sucursal_from_post();
+            if ( ! empty( $sucursal_code ) ) {
+                Andreani_Utils::set_session_data( 'codigo_sucursal', $sucursal_code );
+            }
         }
     }
 
@@ -390,21 +393,30 @@ class Andreani_Checkout {
             $meta_updated = true;
         }
 
-        if ( ! empty( $_POST['sucursales_andreani'] ) ) {
-            $sucursal = sanitize_text_field( wp_unslash( $_POST['sucursales_andreani'] ) );
+        $sucursal = $this->get_selected_sucursal_from_post();
+
+        if ( ! empty( $sucursal ) ) {
             $order->update_meta_data( 'sucursal_andreani', $sucursal );
             $order->update_meta_data( '_shipping_branch_code', $sucursal );
             $meta_updated = true;
 
             // phpcs:ignore WordPress.Security.NonceVerification.Missing
-            if ( ! empty( $_POST['sucursal_nombre'] ) ) {
-                $nombre = sanitize_text_field( wp_unslash( $_POST['sucursal_nombre'] ) );
+            $nombre = ! empty( $_POST['sucursal_nombre'] ) ? sanitize_text_field( wp_unslash( $_POST['sucursal_nombre'] ) ) : '';
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            if ( empty( $nombre ) && ! empty( $_POST['sucursal_nombre_sync'] ) ) {
+                $nombre = sanitize_text_field( wp_unslash( $_POST['sucursal_nombre_sync'] ) );
+            }
+            if ( ! empty( $nombre ) ) {
                 $order->update_meta_data( '_andreani_sucursal_nombre', $nombre );
             }
 
             // phpcs:ignore WordPress.Security.NonceVerification.Missing
-            if ( ! empty( $_POST['sucursal_direccion'] ) ) {
-                $direccion = sanitize_text_field( wp_unslash( $_POST['sucursal_direccion'] ) );
+            $direccion = ! empty( $_POST['sucursal_direccion'] ) ? sanitize_text_field( wp_unslash( $_POST['sucursal_direccion'] ) ) : '';
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            if ( empty( $direccion ) && ! empty( $_POST['sucursal_direccion_sync'] ) ) {
+                $direccion = sanitize_text_field( wp_unslash( $_POST['sucursal_direccion_sync'] ) );
+            }
+            if ( ! empty( $direccion ) ) {
                 $order->update_meta_data( '_andreani_sucursal_direccion', $direccion );
             }
 
@@ -481,6 +493,23 @@ class Andreani_Checkout {
     }
 
     /**
+     * Extraer código de sucursal seleccionada desde POST
+     *
+     * @return string Código de sucursal o vacío
+     */
+    private function get_selected_sucursal_from_post() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $sucursal_code = isset( $_POST['sucursales_andreani'] ) && $_POST['sucursales_andreani'] !== '0'
+            ? sanitize_text_field( wp_unslash( $_POST['sucursales_andreani'] ) )
+            : '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if ( empty( $sucursal_code ) && ! empty( $_POST['sucursales_andreani_sync'] ) && $_POST['sucursales_andreani_sync'] !== '0' ) {
+            $sucursal_code = sanitize_text_field( wp_unslash( $_POST['sucursales_andreani_sync'] ) );
+        }
+        return $sucursal_code;
+    }
+
+    /**
      * Validar formato de DNI argentino
      *
      * @param string $dni DNI a validar
@@ -508,6 +537,13 @@ class Andreani_Checkout {
         if ($needs_sucursal) {
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce maneja la verificación del nonce
             $sucursal_id = isset($_POST['sucursales_andreani']) ? sanitize_text_field(wp_unslash($_POST['sucursales_andreani'])) : '';
+
+            // Fallback: si WooCommerce reemplazó el order review via AJAX y se perdió el valor
+            // del select, usar el campo sync que persiste fuera del order review
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            if (empty($sucursal_id) || $sucursal_id === '0') {
+                $sucursal_id = isset($_POST['sucursales_andreani_sync']) ? sanitize_text_field(wp_unslash($_POST['sucursales_andreani_sync'])) : '';
+            }
 
             if (empty($sucursal_id) || $sucursal_id === '0') {
                 wc_add_notice(__('Por favor seleccione una sucursal de Andreani para continuar con su pedido.', 'andreani-shipping'), 'error');
@@ -579,6 +615,7 @@ class Andreani_Checkout {
                 return str_replace( $prefix, '', $method );
             }
         }
+        Andreani_Utils::andreani_log( "[CHECKOUT] No se pudo extraer modo de entrega del método: {$method}", 'warning' );
         return null;
     }
 }
