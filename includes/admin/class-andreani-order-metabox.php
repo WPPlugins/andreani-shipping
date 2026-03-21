@@ -145,7 +145,8 @@ class Andreani_Order_Metabox {
 			$identifier_label = __( 'ID Orden', 'andreani-shipping' );
 		}
 
-		$last_error = $order->get_meta( '_andreani_last_error', true );
+		$last_error      = $order->get_meta( '_andreani_last_error', true );
+		$last_error_body = $order->get_meta( '_andreani_last_error_body', true );
 
 		return array(
 			'order_id'         => $order_id,
@@ -161,6 +162,7 @@ class Andreani_Order_Metabox {
 			'can_download'     => 'corporativo' === $client_type && ! empty( $tracking ),
 			'created'          => $created,
 			'last_error'       => $last_error,
+			'last_error_body'  => $last_error_body,
 		);
 	}
 }

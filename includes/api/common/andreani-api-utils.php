@@ -247,7 +247,7 @@ class Andreani_Api_Utils {
                 return array();
             }
 
-            $price = $mostrar_sin_decimales ? round($product_data->get_price()) : $product_data->get_price();
+            $price = $mostrar_sin_decimales ? round(floatval($product_data->get_price())) : floatval($product_data->get_price());
 
             // Obtener bultos adicionales del producto
             $product_id = $product_data->get_id();
@@ -438,7 +438,7 @@ class Andreani_Api_Utils {
             $height = $product->get_height() ?: 1;
             $depth = $product->get_length() ?: 1;
             $weight = $product->get_weight() ?: 1;
-            $price = $mostrar_sin_decimales ? round($product->get_price()) : $product->get_price();
+            $price = $mostrar_sin_decimales ? round(floatval($product->get_price())) : floatval($product->get_price());
 
             if (!$product->get_weight()) {
                 Andreani_Utils::andreani_log("[ORDEN] Producto sin peso: \"{$product->get_name()}\" (ID: {$product->get_id()}) - usando peso por defecto", 'warning');

@@ -737,7 +737,7 @@
       $(document).on('click', '.andreani-metabox__error-copy', function(e) {
         e.preventDefault();
         const $btn = $(this);
-        copyText($btn.data('copy-text'), $btn);
+        copyText($btn.attr('data-copy-text'), $btn);
       });
 
       // Grid tooltip toggle
@@ -755,7 +755,7 @@
       $(document).on('click', '.andreani-error-tooltip__copy', function(e) {
         e.stopPropagation();
         const $btn = $(this);
-        copyText($btn.data('copy-text'), $btn);
+        copyText($btn.attr('data-copy-text'), $btn);
       });
 
       // Close tooltip on outside click

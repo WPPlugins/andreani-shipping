@@ -317,7 +317,7 @@ class Andreani_Cotizador_Widget {
 	}
 
 	private function build_package( $product, $postcode, $quantity ) {
-		$product_price = $product->get_price();
+		$product_price = floatval( $product->get_price() );
 		$line_total = $product_price * $quantity;
 
 		$contents = array(

@@ -37,6 +37,16 @@ $type_class   = 'corporativo' === $data['client_type'] ? 'andreani-badge--corpo'
 					<span class="dashicons dashicons-clipboard"></span>
 					<?php esc_html_e( 'Copiar error', 'andreani-shipping' ); ?>
 				</button>
+				<?php if ( ! empty( $data['last_error_body'] ) ) : ?>
+					<div class="andreani-metabox__error-body-section">
+						<strong><?php esc_html_e( 'Body enviado', 'andreani-shipping' ); ?></strong>
+						<pre class="andreani-metabox__error-body-json"><?php echo esc_html( $data['last_error_body'] ); ?></pre>
+						<button type="button" class="andreani-metabox__error-copy" data-copy-text="<?php echo esc_attr( $data['last_error_body'] ); ?>">
+							<span class="dashicons dashicons-clipboard"></span>
+							<?php esc_html_e( 'Copiar body', 'andreani-shipping' ); ?>
+						</button>
+					</div>
+				<?php endif; ?>
 			</div>
 		</div>
 	<?php endif; ?>
@@ -265,5 +275,32 @@ $type_class   = 'corporativo' === $data['client_type'] ? 'andreani-badge--corpo'
 
 .andreani-metabox__footer a:hover {
 	color: #2271b1;
+}
+
+.andreani-metabox__error-body-section {
+	margin-top: 8px;
+	padding-top: 8px;
+	border-top: 1px dashed #dcdcde;
+}
+
+.andreani-metabox__error-body-section strong {
+	display: block;
+	font-size: 11px;
+	color: #646970;
+	margin-bottom: 4px;
+}
+
+.andreani-metabox__error-body-json {
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 3px;
+	padding: 8px;
+	font-size: 11px;
+	line-height: 1.4;
+	max-height: 200px;
+	overflow: auto;
+	white-space: pre;
+	word-break: break-all;
+	margin: 4px 0 6px;
 }
 </style>

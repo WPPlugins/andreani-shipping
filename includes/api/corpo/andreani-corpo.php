@@ -170,6 +170,7 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 			$order->update_meta_data( '_order_andreani_created', true );
 			$order->update_meta_data( '_order_andreani_client_type', static::$client_type );
 			$order->delete_meta_data( '_andreani_last_error' );
+			$order->delete_meta_data( '_andreani_last_error_body' );
 
 			$shipping_method = $order->get_meta( '_chosen_shipping', true );
 			$delivery_mode   = Andreani_Api_Utils::get_delivery_mode_from_shipping_method( $shipping_method, static::SHIPPING_METHOD_PREFIX );

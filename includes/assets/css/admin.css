@@ -2401,6 +2401,34 @@
   color: var(--andreani-success);
 }
 
+.andreani-error-tooltip__body-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--andreani-border);
+}
+
+.andreani-error-tooltip__body-section strong {
+  display: block;
+  font-size: 11px;
+  color: var(--andreani-gray-dark);
+  margin-bottom: 4px;
+}
+
+.andreani-error-tooltip__body-json {
+  background: var(--andreani-gray-light);
+  border: 1px solid var(--andreani-border);
+  border-radius: 3px;
+  padding: 8px;
+  font-size: 11px;
+  font-family: monospace;
+  line-height: 1.4;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre;
+  word-break: break-all;
+  margin: 4px 0 6px;
+}
+
 .andreani-shipments-wrap .column-status {
   position: relative;
 }

@@ -256,6 +256,8 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 
 		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['orden'], $andreani_data, $headers, 3 );
 
+		$body_json = wp_json_encode( $andreani_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+
 		if ( is_wp_error( $response ) ) {
 			$error_msg = sprintf( 'Error al crear orden %d en Andreani %s: %s', $order_id, $tipo, $response->get_error_message() );
 			Andreani_Utils::andreani_log(
@@ -263,6 +265,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 				'error'
 			);
 			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->update_meta_data( '_andreani_last_error_body', $body_json );
 			$order->save();
 			return new WP_Error( 'andreani_order_creation_error', $error_msg );
 		}
@@ -275,6 +278,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 				'error'
 			);
 			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->update_meta_data( '_andreani_last_error_body', $body_json );
 			$order->save();
 			return $decoded_response;
 		}
