@@ -152,82 +152,12 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			$info_corpo = get_option( 'andreani_corporativo_info', array() );
 			$cliente_email = isset( $info_corpo['email'] ) ? $info_corpo['email'] : '';
 		}
+
+		$config_por_modo_json = $this->get_option( 'config_por_modo', '{}' );
+		$config_por_modo = json_decode( $config_por_modo_json, true ) ?: array();
+
+		$this->render_products_warning();
 		?>
-		<?php
-		// Consultar productos sin peso o dimensiones
-		$all_products = wc_get_products( array(
-			'status' => 'publish',
-			'limit'  => -1,
-			'return' => 'objects',
-		) );
-
-		$productos_sin_datos = array();
-		foreach ( $all_products as $prod ) {
-			$weight = $prod->get_weight();
-			$length = $prod->get_length();
-			$width  = $prod->get_width();
-			$height = $prod->get_height();
-
-			if ( '' === $weight || '' === $length || '' === $width || '' === $height ) {
-				$productos_sin_datos[] = $prod->get_id();
-			}
-		}
-
-		if ( ! empty( $productos_sin_datos ) ) :
-			$total_productos   = count( $productos_sin_datos );
-			$productos_mostrar = array_slice( $productos_sin_datos, 0, 20 );
-		?>
-		<div class="andreani-products-warning andreani-products-warning--collapsed">
-			<div class="andreani-products-warning__header">
-				<div class="andreani-products-warning__icon">
-					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
-				</div>
-				<div class="andreani-products-warning__title">
-					<?php
-					printf(
-						/* translators: %d: number of products */
-						esc_html__( 'Productos sin peso o dimensiones (%d)', 'andreani-shipping' ),
-						$total_productos
-					);
-					?>
-				</div>
-				<button type="button" class="andreani-products-warning__toggle">
-					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
-				</button>
-			</div>
-			<div class="andreani-products-warning__body">
-				<p class="andreani-products-warning__desc">
-					<?php esc_html_e( 'Los siguientes productos no tienen peso o dimensiones configuradas. Sin estos datos, Andreani no puede cotizar el envío correctamente.', 'andreani-shipping' ); ?>
-				</p>
-				<ul class="andreani-products-warning__list">
-					<?php foreach ( $productos_mostrar as $product_id ) :
-						$product = wc_get_product( $product_id );
-						if ( ! $product ) {
-							continue;
-						}
-					?>
-						<li class="andreani-products-warning__item">
-							<span class="andreani-products-warning__product-name"><?php echo esc_html( $product->get_name() ); ?></span>
-							<a href="<?php echo esc_url( get_edit_post_link( $product_id ) ); ?>" class="andreani-products-warning__edit-link" target="_blank" rel="noopener noreferrer">
-								<?php esc_html_e( 'Editar', 'andreani-shipping' ); ?>
-							</a>
-						</li>
-					<?php endforeach; ?>
-				</ul>
-				<?php if ( $total_productos > 20 ) : ?>
-					<p class="andreani-products-warning__more">
-						<?php
-						printf(
-							/* translators: %d: number of additional products */
-							esc_html__( 'y %d más...', 'andreani-shipping' ),
-							$total_productos - 20
-						);
-						?>
-					</p>
-				<?php endif; ?>
-			</div>
-		</div>
-		<?php endif; ?>
 
 		<div class="andreani-settings-wrapper">
 			<div class="andreani-settings-header">
@@ -247,7 +177,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 								<div class="andreani-email-field">
 									<svg class="andreani-email-field__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
 									<span class="andreani-email-field__value"><?php echo esc_html( $cliente_email ); ?></span>
-																	</div>
+																</div>
 							<?php endif; ?>
 							<?php if ( ! empty( $tipo_label ) ) : ?>
 								<span class="andreani-badge <?php echo esc_attr( $tipo_class ); ?>">
@@ -268,40 +198,15 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			</div>
 
 			<?php
-			$config_por_modo_json = $this->get_option( 'config_por_modo', '{}' );
-			$config_por_modo = json_decode( $config_por_modo_json, true ) ?: array();
-
 			if ( 'corporativo' === $tipo_cliente && ! empty( $hash_andreani ) ) :
 				$info_corporativo = get_option( 'andreani_corporativo_info', array() );
 				$contratos_raw = isset( $info_corporativo['contratos'] ) ? $info_corporativo['contratos'] : array();
 
-				$tipos_permitidos = array( 'paquetes', 'encomienda', 'bigger');
-				$contratos_filtrados = array_filter( $contratos_raw, function( $contrato ) use ( $tipos_permitidos ) {
-					$tipo = isset( $contrato['tipoDeEnvioNombre'] ) ? strtolower( $contrato['tipoDeEnvioNombre'] ) : '';
-					return in_array( $tipo, $tipos_permitidos, true );
-				} );
-
-				$contratos = array();
-				$modos_vistos = array();
-				foreach ( $contratos_filtrados as $contrato ) {
-					$modo = $contrato['modoDeEntregaNombre'];
-					if ( ! in_array( $modo, $modos_vistos, true ) ) {
-						$modos_vistos[] = $modo;
-						$contratos[] = $contrato;
-					}
-				}
+				$contratos = $this->filter_unique_contratos( $contratos_raw, array( 'paquetes', 'encomienda', 'bigger' ) );
 
 				if ( ! empty( $contratos ) ) :
 				$total_contratos = count( $contratos );
-				$habilitados_corpo = 0;
-				foreach ( $contratos as $c ) {
-					$modo_id = $c['modoDeEntregaNombre'];
-					$modo_config = isset( $config_por_modo[ $modo_id ] ) ? $config_por_modo[ $modo_id ] : array();
-					$is_enabled = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
-					if ( $is_enabled ) {
-						$habilitados_corpo++;
-					}
-				}
+				$habilitados_corpo = $this->count_enabled_modos( $contratos, $config_por_modo );
 			?>
 			<div class="andreani-settings-card andreani-settings-card--contratos andreani-settings-card--collapsible andreani-settings-card--collapsed" data-card="contratos-corpo">
 				<div class="andreani-settings-card__header">
@@ -322,65 +227,8 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					<p class="andreani-contratos-description"><?php esc_html_e( 'Configure cada modo de entrega según sus necesidades.', 'andreani-shipping' ); ?></p>
 					<div class="andreani-modos-list">
 						<?php foreach ( $contratos as $contrato ) :
-							$modo_id = $contrato['modoDeEntregaNombre'];
-							$modo_config = isset( $config_por_modo[ $modo_id ] ) ? $config_por_modo[ $modo_id ] : array();
-							$is_enabled = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
-							$costo_adicional_enabled = isset( $modo_config['costo_adicional_enabled'] ) ? $modo_config['costo_adicional_enabled'] : false;
-							$costo_adicional = isset( $modo_config['costo_adicional'] ) ? $modo_config['costo_adicional'] : '';
-							$motivo = isset( $modo_config['motivo'] ) ? $modo_config['motivo'] : '';
-							$envio_gratis = isset( $modo_config['envio_gratis'] ) ? $modo_config['envio_gratis'] : false;
-							$envio_gratis_monto = isset( $modo_config['envio_gratis_monto'] ) ? $modo_config['envio_gratis_monto'] : '0';
-						?>
-							<div class="andreani-modo-card andreani-modo-card--collapsed <?php echo ! $is_enabled ? 'andreani-modo-card--disabled' : ''; ?>" data-modo="<?php echo esc_attr( $modo_id ); ?>">
-								<div class="andreani-modo-card__header">
-									<label class="andreani-modo-card__toggle" onclick="event.stopPropagation();">
-										<input type="checkbox" class="andreani-modo-enabled" <?php checked( $is_enabled ); ?> />
-										<span class="andreani-modo-card__slider"></span>
-									</label>
-									<div class="andreani-modo-card__info">
-										<span class="andreani-modo-card__name"><?php echo esc_html( ucfirst( $contrato['modoDeEntregaNombre'] ) ); ?></span>
-										<span class="andreani-modo-card__detail"><?php echo esc_html( $contrato['tipoDeEnvioNombre'] ); ?> - <?php echo esc_html( $contrato['numeroDeContrato'] ); ?></span>
-									</div>
-									<button type="button" class="andreani-modo-card__expand" aria-label="<?php esc_attr_e( 'Expandir/colapsar', 'andreani-shipping' ); ?>">
-										<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-									</button>
-								</div>
-								<div class="andreani-modo-card__body">
-									<div class="andreani-modo-card__form">
-										<div class="andreani-modo-card__field andreani-modo-card__field--checkbox">
-											<label>
-												<input type="checkbox" class="andreani-modo-costo-enabled" <?php checked( $costo_adicional_enabled ); ?> />
-												<?php esc_html_e( 'Agregar costo adicional', 'andreani-shipping' ); ?>
-											</label>
-										</div>
-										<div class="andreani-modo-card__field andreani-modo-card__field--costo <?php echo ! $costo_adicional_enabled ? 'andreani-hidden' : ''; ?>">
-											<label><?php esc_html_e( 'Costo adicional', 'andreani-shipping' ); ?> <span class="andreani-modo-card__label-hint">(<?php esc_html_e( 'Motivo', 'andreani-shipping' ); ?>)</span></label>
-											<div class="andreani-modo-card__inputs-row">
-												<div class="andreani-input-prefix">
-													<span>$</span>
-													<input type="number" class="andreani-modo-costo" value="<?php echo esc_attr( $costo_adicional ); ?>" min="0" step="1" placeholder="0" />
-												</div>
-												<input type="text" class="andreani-modo-motivo" value="<?php echo esc_attr( $motivo ); ?>" placeholder="<?php esc_attr_e( 'Ej: Embalaje especial', 'andreani-shipping' ); ?>" />
-											</div>
-										</div>
-										<div class="andreani-modo-card__field andreani-modo-card__field--checkbox">
-											<label>
-												<input type="checkbox" class="andreani-modo-gratis" <?php checked( $envio_gratis ); ?> />
-												<?php esc_html_e( 'Envío gratis para el cliente', 'andreani-shipping' ); ?>
-											</label>
-										</div>
-										<div class="andreani-modo-card__field andreani-modo-card__field--monto <?php echo ! $envio_gratis ? 'andreani-hidden' : ''; ?>">
-											<label><?php esc_html_e( 'Monto mínimo para envío gratis', 'andreani-shipping' ); ?></label>
-											<div class="andreani-input-prefix">
-												<span>$</span>
-												<input type="number" class="andreani-modo-monto" value="<?php echo esc_attr( $envio_gratis_monto ); ?>" min="0" step="1" placeholder="0" />
-											</div>
-											<span class="andreani-modo-card__hint"><?php esc_html_e( 'Dejar en 0 para que siempre sea gratis', 'andreani-shipping' ); ?></span>
-										</div>
-									</div>
-								</div>
-							</div>
-						<?php endforeach; ?>
+							$this->render_modo_card( $contrato, $config_por_modo, true );
+						endforeach; ?>
 					</div>
 				</div>
 			</div>
@@ -393,15 +241,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				$contratos_pyme_raw = isset( $info_pyme['contratos'] ) ? $info_pyme['contratos'] : array();
 
 				$orden_modos = array( 'llega hoy', 'estándar', 'sucursal', 'bigger' );
-				$contratos_pyme = array();
-				$modos_vistos = array();
-				foreach ( $contratos_pyme_raw as $contrato ) {
-					$modo = $contrato['modoDeEntregaNombre'];
-					if ( ! in_array( $modo, $modos_vistos, true ) ) {
-						$modos_vistos[] = $modo;
-						$contratos_pyme[] = $contrato;
-					}
-				}
+				$contratos_pyme = $this->filter_unique_contratos( $contratos_pyme_raw );
 				usort( $contratos_pyme, function( $a, $b ) use ( $orden_modos ) {
 					$pos_a = array_search( strtolower( $a['modoDeEntregaNombre'] ), $orden_modos );
 					$pos_b = array_search( strtolower( $b['modoDeEntregaNombre'] ), $orden_modos );
@@ -412,15 +252,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 
 				if ( ! empty( $contratos_pyme ) ) :
 				$total_pyme = count( $contratos_pyme );
-				$habilitados_pyme = 0;
-				foreach ( $contratos_pyme as $c ) {
-					$modo_id = $c['modoDeEntregaNombre'];
-					$modo_config = isset( $config_por_modo[ $modo_id ] ) ? $config_por_modo[ $modo_id ] : array();
-					$is_enabled = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
-					if ( $is_enabled ) {
-						$habilitados_pyme++;
-					}
-				}
+				$habilitados_pyme = $this->count_enabled_modos( $contratos_pyme, $config_por_modo );
 			?>
 			<div class="andreani-settings-card andreani-settings-card--contratos andreani-settings-card--collapsible andreani-settings-card--collapsed" data-card="contratos-pyme">
 				<div class="andreani-settings-card__header">
@@ -437,64 +269,8 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					<p class="andreani-contratos-description"><?php esc_html_e( 'Configure cada modo de entrega según sus necesidades.', 'andreani-shipping' ); ?></p>
 					<div class="andreani-modos-list">
 						<?php foreach ( $contratos_pyme as $contrato ) :
-							$modo_id = $contrato['modoDeEntregaNombre'];
-							$modo_config = isset( $config_por_modo[ $modo_id ] ) ? $config_por_modo[ $modo_id ] : array();
-							$is_enabled = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
-							$costo_adicional_enabled = isset( $modo_config['costo_adicional_enabled'] ) ? $modo_config['costo_adicional_enabled'] : false;
-							$costo_adicional = isset( $modo_config['costo_adicional'] ) ? $modo_config['costo_adicional'] : '';
-							$motivo = isset( $modo_config['motivo'] ) ? $modo_config['motivo'] : '';
-							$envio_gratis = isset( $modo_config['envio_gratis'] ) ? $modo_config['envio_gratis'] : false;
-							$envio_gratis_monto = isset( $modo_config['envio_gratis_monto'] ) ? $modo_config['envio_gratis_monto'] : '0';
-						?>
-							<div class="andreani-modo-card andreani-modo-card--collapsed <?php echo ! $is_enabled ? 'andreani-modo-card--disabled' : ''; ?>" data-modo="<?php echo esc_attr( $modo_id ); ?>">
-								<div class="andreani-modo-card__header">
-									<label class="andreani-modo-card__toggle" onclick="event.stopPropagation();">
-										<input type="checkbox" class="andreani-modo-enabled" <?php checked( $is_enabled ); ?> />
-										<span class="andreani-modo-card__slider"></span>
-									</label>
-									<div class="andreani-modo-card__info">
-										<span class="andreani-modo-card__name"><?php echo esc_html( ucfirst( $contrato['modoDeEntregaNombre'] ) ); ?></span>
-									</div>
-									<button type="button" class="andreani-modo-card__expand" aria-label="<?php esc_attr_e( 'Expandir/colapsar', 'andreani-shipping' ); ?>">
-										<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-									</button>
-								</div>
-								<div class="andreani-modo-card__body">
-									<div class="andreani-modo-card__form">
-										<div class="andreani-modo-card__field andreani-modo-card__field--checkbox">
-											<label>
-												<input type="checkbox" class="andreani-modo-costo-enabled" <?php checked( $costo_adicional_enabled ); ?> />
-												<?php esc_html_e( 'Agregar costo adicional', 'andreani-shipping' ); ?>
-											</label>
-										</div>
-										<div class="andreani-modo-card__field andreani-modo-card__field--costo <?php echo ! $costo_adicional_enabled ? 'andreani-hidden' : ''; ?>">
-											<label><?php esc_html_e( 'Costo adicional', 'andreani-shipping' ); ?> <span class="andreani-modo-card__label-hint">(<?php esc_html_e( 'Motivo', 'andreani-shipping' ); ?>)</span></label>
-											<div class="andreani-modo-card__inputs-row">
-												<div class="andreani-input-prefix">
-													<span>$</span>
-													<input type="number" class="andreani-modo-costo" value="<?php echo esc_attr( $costo_adicional ); ?>" min="0" step="1" placeholder="0" />
-												</div>
-												<input type="text" class="andreani-modo-motivo" value="<?php echo esc_attr( $motivo ); ?>" placeholder="<?php esc_attr_e( 'Ej: Embalaje especial', 'andreani-shipping' ); ?>" />
-											</div>
-										</div>
-										<div class="andreani-modo-card__field andreani-modo-card__field--checkbox">
-											<label>
-												<input type="checkbox" class="andreani-modo-gratis" <?php checked( $envio_gratis ); ?> />
-												<?php esc_html_e( 'Envío gratis para el cliente', 'andreani-shipping' ); ?>
-											</label>
-										</div>
-										<div class="andreani-modo-card__field andreani-modo-card__field--monto <?php echo ! $envio_gratis ? 'andreani-hidden' : ''; ?>">
-											<label><?php esc_html_e( 'Monto mínimo para envío gratis', 'andreani-shipping' ); ?></label>
-											<div class="andreani-input-prefix">
-												<span>$</span>
-												<input type="number" class="andreani-modo-monto" value="<?php echo esc_attr( $envio_gratis_monto ); ?>" min="0" step="1" placeholder="0" />
-											</div>
-											<span class="andreani-modo-card__hint"><?php esc_html_e( 'Dejar en 0 para que siempre sea gratis', 'andreani-shipping' ); ?></span>
-										</div>
-									</div>
-								</div>
-							</div>
-						<?php endforeach; ?>
+							$this->render_modo_card( $contrato, $config_por_modo );
+						endforeach; ?>
 					</div>
 				</div>
 			</div>
@@ -525,7 +301,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		if ( empty( $_POST ) || ( ! is_checkout() && ! is_cart() ) ) {
 			return;
 		}
-		
+
 		$nonce_action = is_checkout() ? 'update-order-review' : 'woocommerce-cart';
 		$nonce_field = is_checkout() ? 'security' : 'woocommerce-cart-nonce';
 		if ( ! isset( $_POST[ $nonce_field ] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ $nonce_field ] ) ), $nonce_action ) ) {
@@ -698,6 +474,186 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		return isset( $post_data[ $field_name ] )
 			? trim( sanitize_text_field( wp_unslash( $post_data[ $field_name ] ) ) )
 			: $default;
+	}
+
+	private function get_productos_sin_datos() {
+		global $wpdb;
+
+		return $wpdb->get_col(
+			"SELECT DISTINCT p.ID
+			FROM {$wpdb->posts} p
+			WHERE p.post_type = 'product'
+			AND p.post_status = 'publish'
+			AND (
+				NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_weight' AND pm.meta_value != '')
+				OR NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_length' AND pm.meta_value != '')
+				OR NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_width' AND pm.meta_value != '')
+				OR NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_height' AND pm.meta_value != '')
+			)"
+		);
+	}
+
+	private function render_products_warning() {
+		$productos_sin_datos = $this->get_productos_sin_datos();
+
+		if ( empty( $productos_sin_datos ) ) {
+			return;
+		}
+
+		$total_productos   = count( $productos_sin_datos );
+		$productos_mostrar = array_slice( $productos_sin_datos, 0, 20 );
+		?>
+		<div class="andreani-products-warning andreani-products-warning--collapsed">
+			<div class="andreani-products-warning__header">
+				<div class="andreani-products-warning__icon">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+				</div>
+				<div class="andreani-products-warning__title">
+					<?php
+					printf(
+						/* translators: %d: number of products */
+						esc_html__( 'Productos sin peso o dimensiones (%d)', 'andreani-shipping' ),
+						$total_productos
+					);
+					?>
+				</div>
+				<button type="button" class="andreani-products-warning__toggle">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+				</button>
+			</div>
+			<div class="andreani-products-warning__body">
+				<p class="andreani-products-warning__desc">
+					<?php esc_html_e( 'Los siguientes productos no tienen peso o dimensiones configuradas. Sin estos datos, Andreani no puede cotizar el envío correctamente.', 'andreani-shipping' ); ?>
+				</p>
+				<ul class="andreani-products-warning__list">
+					<?php foreach ( $productos_mostrar as $product_id ) :
+						$product = wc_get_product( $product_id );
+						if ( ! $product ) {
+							continue;
+						}
+					?>
+						<li class="andreani-products-warning__item">
+							<span class="andreani-products-warning__product-name"><?php echo esc_html( $product->get_name() ); ?></span>
+							<a href="<?php echo esc_url( get_edit_post_link( $product_id ) ); ?>" class="andreani-products-warning__edit-link" target="_blank" rel="noopener noreferrer">
+								<?php esc_html_e( 'Editar', 'andreani-shipping' ); ?>
+							</a>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+				<?php if ( $total_productos > 20 ) : ?>
+					<p class="andreani-products-warning__more">
+						<?php
+						printf(
+							/* translators: %d: number of additional products */
+							esc_html__( 'y %d más...', 'andreani-shipping' ),
+							$total_productos - 20
+						);
+						?>
+					</p>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
+	}
+
+	private function filter_unique_contratos( $contratos_raw, $tipos_permitidos = null ) {
+		$contratos_filtrados = $contratos_raw;
+
+		if ( null !== $tipos_permitidos ) {
+			$contratos_filtrados = array_filter( $contratos_raw, function( $contrato ) use ( $tipos_permitidos ) {
+				$tipo = isset( $contrato['tipoDeEnvioNombre'] ) ? strtolower( $contrato['tipoDeEnvioNombre'] ) : '';
+				return in_array( $tipo, $tipos_permitidos, true );
+			} );
+		}
+
+		$contratos = array();
+		$modos_vistos = array();
+		foreach ( $contratos_filtrados as $contrato ) {
+			$modo = $contrato['modoDeEntregaNombre'];
+			if ( ! in_array( $modo, $modos_vistos, true ) ) {
+				$modos_vistos[] = $modo;
+				$contratos[] = $contrato;
+			}
+		}
+
+		return $contratos;
+	}
+
+	private function count_enabled_modos( $contratos, $config_por_modo ) {
+		$habilitados = 0;
+		foreach ( $contratos as $c ) {
+			$modo_id = $c['modoDeEntregaNombre'];
+			$modo_config = isset( $config_por_modo[ $modo_id ] ) ? $config_por_modo[ $modo_id ] : array();
+			$is_enabled = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
+			if ( $is_enabled ) {
+				$habilitados++;
+			}
+		}
+		return $habilitados;
+	}
+
+	private function render_modo_card( $contrato, $config_por_modo, $show_detail = false ) {
+		$modo_id = $contrato['modoDeEntregaNombre'];
+		$modo_config = isset( $config_por_modo[ $modo_id ] ) ? $config_por_modo[ $modo_id ] : array();
+		$is_enabled = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
+		$costo_adicional_enabled = isset( $modo_config['costo_adicional_enabled'] ) ? $modo_config['costo_adicional_enabled'] : false;
+		$costo_adicional = isset( $modo_config['costo_adicional'] ) ? $modo_config['costo_adicional'] : '';
+		$motivo = isset( $modo_config['motivo'] ) ? $modo_config['motivo'] : '';
+		$envio_gratis = isset( $modo_config['envio_gratis'] ) ? $modo_config['envio_gratis'] : false;
+		$envio_gratis_monto = isset( $modo_config['envio_gratis_monto'] ) ? $modo_config['envio_gratis_monto'] : '0';
+		?>
+							<div class="andreani-modo-card andreani-modo-card--collapsed <?php echo ! $is_enabled ? 'andreani-modo-card--disabled' : ''; ?>" data-modo="<?php echo esc_attr( $modo_id ); ?>">
+								<div class="andreani-modo-card__header">
+									<label class="andreani-modo-card__toggle" onclick="event.stopPropagation();">
+										<input type="checkbox" class="andreani-modo-enabled" <?php checked( $is_enabled ); ?> />
+										<span class="andreani-modo-card__slider"></span>
+									</label>
+									<div class="andreani-modo-card__info">
+										<span class="andreani-modo-card__name"><?php echo esc_html( ucfirst( $contrato['modoDeEntregaNombre'] ) ); ?></span>
+										<?php if ( $show_detail ) : ?>
+										<span class="andreani-modo-card__detail"><?php echo esc_html( $contrato['tipoDeEnvioNombre'] ); ?> - <?php echo esc_html( $contrato['numeroDeContrato'] ); ?></span>
+										<?php endif; ?>
+									</div>
+									<button type="button" class="andreani-modo-card__expand" aria-label="<?php esc_attr_e( 'Expandir/colapsar', 'andreani-shipping' ); ?>">
+										<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+									</button>
+								</div>
+								<div class="andreani-modo-card__body">
+									<div class="andreani-modo-card__form">
+										<div class="andreani-modo-card__field andreani-modo-card__field--checkbox">
+											<label>
+												<input type="checkbox" class="andreani-modo-costo-enabled" <?php checked( $costo_adicional_enabled ); ?> />
+												<?php esc_html_e( 'Agregar costo adicional', 'andreani-shipping' ); ?>
+											</label>
+										</div>
+										<div class="andreani-modo-card__field andreani-modo-card__field--costo <?php echo ! $costo_adicional_enabled ? 'andreani-hidden' : ''; ?>">
+											<label><?php esc_html_e( 'Costo adicional', 'andreani-shipping' ); ?> <span class="andreani-modo-card__label-hint">(<?php esc_html_e( 'Motivo', 'andreani-shipping' ); ?>)</span></label>
+											<div class="andreani-modo-card__inputs-row">
+												<div class="andreani-input-prefix">
+													<span>$</span>
+													<input type="number" class="andreani-modo-costo" value="<?php echo esc_attr( $costo_adicional ); ?>" min="0" step="1" placeholder="0" />
+												</div>
+												<input type="text" class="andreani-modo-motivo" value="<?php echo esc_attr( $motivo ); ?>" placeholder="<?php esc_attr_e( 'Ej: Embalaje especial', 'andreani-shipping' ); ?>" />
+											</div>
+										</div>
+										<div class="andreani-modo-card__field andreani-modo-card__field--checkbox">
+											<label>
+												<input type="checkbox" class="andreani-modo-gratis" <?php checked( $envio_gratis ); ?> />
+												<?php esc_html_e( 'Envío gratis para el cliente', 'andreani-shipping' ); ?>
+											</label>
+										</div>
+										<div class="andreani-modo-card__field andreani-modo-card__field--monto <?php echo ! $envio_gratis ? 'andreani-hidden' : ''; ?>">
+											<label><?php esc_html_e( 'Monto mínimo para envío gratis', 'andreani-shipping' ); ?></label>
+											<div class="andreani-input-prefix">
+												<span>$</span>
+												<input type="number" class="andreani-modo-monto" value="<?php echo esc_attr( $envio_gratis_monto ); ?>" min="0" step="1" placeholder="0" />
+											</div>
+											<span class="andreani-modo-card__hint"><?php esc_html_e( 'Dejar en 0 para que siempre sea gratis', 'andreani-shipping' ); ?></span>
+										</div>
+									</div>
+								</div>
+							</div>
+		<?php
 	}
 
 	public function calculate_shipping( $package = array() ) {

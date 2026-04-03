@@ -513,17 +513,50 @@ class Andreani_Shipments_List extends WP_List_Table {
 		return $args;
 	}
 
+	public static function build_filter_meta_query( $client_type = '', $andreani_status = '' ) {
+		$conditions = array();
+
+		if ( ! empty( $client_type ) ) {
+			$conditions[] = array(
+				'key'   => '_order_andreani_client_type',
+				'value' => $client_type,
+			);
+		}
+
+		if ( 'error' === $andreani_status ) {
+			$conditions[] = array(
+				'relation' => 'OR',
+				array( 'key' => '_order_andreani_created', 'compare' => 'NOT EXISTS' ),
+				array( 'key' => '_order_andreani_created', 'value' => '' ),
+			);
+		} elseif ( 'shipped' === $andreani_status ) {
+			$conditions[] = array( 'key' => '_order_andreani_created', 'value' => '1' );
+			$conditions[] = array(
+				'relation' => 'OR',
+				array( 'key' => '_andreani_pyme_shipped', 'value' => '1' ),
+				array( 'key' => '_andreani_corpo_shipped', 'value' => '1' ),
+			);
+		} elseif ( 'success' === $andreani_status ) {
+			$conditions[] = array( 'key' => '_order_andreani_created', 'value' => '1' );
+			$conditions[] = array( 'key' => '_andreani_pyme_shipped', 'compare' => 'NOT EXISTS' );
+			$conditions[] = array( 'key' => '_andreani_corpo_shipped', 'compare' => 'NOT EXISTS' );
+		}
+
+		return $conditions;
+	}
+
 	/**
 	 * Obtener datos de envios desde pedidos WooCommerce
 	 */
 	private function get_shipments_data( $args ) {
 		$orders_args = array(
 			'type'            => 'shop_order',
-			'limit'           => -1,
 			'orderby'         => 'date',
 			'order'           => 'DESC',
 			'shipping_method' => ANDREANI_SHIPPING_METHOD_ID,
 		);
+
+		$meta_conditions = array();
 
 		if ( ! empty( $args['search'] ) ) {
 			$search = trim( $args['search'] );
@@ -533,7 +566,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 			} elseif ( ctype_digit( $search ) && strlen( $search ) <= 8 ) {
 				$orders_args['id'] = absint( $search );
 			} elseif ( ctype_digit( $search ) && strlen( $search ) > 8 ) {
-				$orders_args['meta_query'] = array(
+				$meta_conditions[] = array(
 					'relation' => 'OR',
 					array(
 						'key'     => '_order_andreani_tracking_number',
@@ -547,7 +580,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 					),
 				);
 			} else {
-				$orders_args['meta_query'] = array(
+				$meta_conditions[] = array(
 					'relation' => 'OR',
 					array(
 						'key'     => '_billing_first_name',
@@ -568,23 +601,65 @@ class Andreani_Shipments_List extends WP_List_Table {
 			}
 		}
 
+		$client_type     = isset( $args['client_type'] ) ? $args['client_type'] : '';
+		$andreani_status = isset( $args['andreani_status'] ) ? $args['andreani_status'] : '';
+		$filter_conditions = self::build_filter_meta_query( $client_type, $andreani_status );
+		foreach ( $filter_conditions as $condition ) {
+			$meta_conditions[] = $condition;
+		}
+
+		if ( 1 === count( $meta_conditions ) ) {
+			$orders_args['meta_query'] = $meta_conditions[0];
+		} elseif ( count( $meta_conditions ) > 1 ) {
+			$orders_args['meta_query'] = array_merge(
+				array( 'relation' => 'AND' ),
+				$meta_conditions
+			);
+		}
+
+		$db_sortable_fields = array(
+			'date'     => 'date',
+			'order_id' => 'ID',
+		);
+
+		$sort_field = isset( $args['orderby'] ) ? $args['orderby'] : 'date';
+		$sort_order = isset( $args['order'] ) ? $args['order'] : 'DESC';
+		$can_db_sort = isset( $db_sortable_fields[ $sort_field ] );
+
+		if ( $can_db_sort ) {
+			$orders_args['orderby'] = $db_sortable_fields[ $sort_field ];
+			$orders_args['order']   = $sort_order;
+
+			$count_args           = $orders_args;
+			$count_args['limit']  = -1;
+			$count_args['return'] = 'ids';
+			$total_ids            = wc_get_orders( $count_args );
+			$total                = count( $total_ids );
+
+			$orders_args['limit']  = $args['limit'];
+			$orders_args['offset'] = $args['offset'];
+			$orders = wc_get_orders( $orders_args );
+
+			$items = array();
+			foreach ( $orders as $order ) {
+				$items[] = $this->build_item_from_order( $order );
+			}
+
+			return array(
+				'items' => $items,
+				'total' => $total,
+			);
+		}
+
+		$orders_args['limit'] = -1;
 		$orders = wc_get_orders( $orders_args );
 
 		$items = array();
 		foreach ( $orders as $order ) {
-			$item = $this->build_item_from_order( $order );
-
-			if ( ! empty( $args['client_type'] ) && $item['client_type'] !== $args['client_type'] ) {
-				continue;
-			}
-			if ( ! empty( $args['andreani_status'] ) && $item['andreani_status'] !== $args['andreani_status'] ) {
-				continue;
-			}
-
-			$items[] = $item;
+			$items[] = $this->build_item_from_order( $order );
 		}
 
-		$items = $this->sort_items( $items, $args['orderby'], $args['order'] );
+		$items = $this->sort_items( $items, $sort_field, $sort_order );
 
 		$total = count( $items );
 
@@ -632,10 +707,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 		return $items;
 	}
 
-	/**
-	 * Construir item desde orden WC
-	 */
-	private function build_item_from_order( $order ) {
+	public static function get_order_shipment_data( $order ) {
 		$order_id        = $order->get_id();
 		$created         = (bool) $order->get_meta( '_order_andreani_created', true );
 		$client_type     = $order->get_meta( '_order_andreani_client_type', true );
@@ -645,8 +717,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$pyme_shipped    = (bool) $order->get_meta( '_andreani_pyme_shipped', true );
 		$corpo_shipped   = (bool) $order->get_meta( '_andreani_corpo_shipped', true );
 		$manual_tracking = $order->get_meta( '_andreani_pyme_manual_tracking', true );
-		$last_error      = $order->get_meta( '_andreani_last_error', true );
-		$last_error_body = $order->get_meta( '_andreani_last_error_body', true );
 
 		if ( empty( $client_type ) ) {
 			$client_type = Andreani_Api_Manager::get_client_type();
@@ -660,9 +730,9 @@ class Andreani_Shipments_List extends WP_List_Table {
 			}
 		}
 
-		$is_pyme  = 'pyme' === $client_type;
-		$is_corpo = 'corporativo' === $client_type;
-		$shipped  = $is_pyme ? $pyme_shipped : $corpo_shipped;
+		$is_pyme          = 'pyme' === $client_type;
+		$shipped          = $is_pyme ? $pyme_shipped : $corpo_shipped;
+		$display_tracking = $is_pyme ? $manual_tracking : $tracking;
 
 		if ( $created && $shipped ) {
 			$status = 'shipped';
@@ -672,13 +742,28 @@ class Andreani_Shipments_List extends WP_List_Table {
 			$status = 'error';
 		}
 
-		$andreani_pedido_id = $is_pyme ? $pedido_id : '';
+		return array(
+			'order_id'         => $order_id,
+			'order_number'     => $order->get_order_number(),
+			'created'          => $created,
+			'client_type'      => $client_type,
+			'tracking'         => $tracking,
+			'pedido_id'        => $pedido_id,
+			'delivery_mode'    => $delivery_mode,
+			'manual_tracking'  => $manual_tracking,
+			'is_pyme'          => $is_pyme,
+			'shipped'          => $shipped,
+			'andreani_status'  => $status,
+			'display_tracking' => $display_tracking,
+			'date_created'     => $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d H:i:s' ) : '',
+		);
+	}
 
-		if ( $is_corpo ) {
-			$display_tracking = $tracking;
-		} else {
-			$display_tracking = $manual_tracking;
-		}
+	/**
+	 * Construir item desde orden WC
+	 */
+	private function build_item_from_order( $order ) {
+		$data = self::get_order_shipment_data( $order );
 
 		$products = array();
 		foreach ( $order->get_items() as $item ) {
@@ -688,29 +773,20 @@ class Andreani_Shipments_List extends WP_List_Table {
 			);
 		}
 
-		return array(
-			'order_id'           => $order_id,
-			'order_number'       => $order->get_order_number(),
+		return array_merge( $data, array(
 			'customer_name'      => $order->get_formatted_billing_full_name(),
 			'dni'                => $order->get_meta( '_billing_dni', true ),
 			'shipping_city'      => $order->get_shipping_city(),
 			'shipping_state'     => $order->get_shipping_state(),
 			'shipping_postcode'  => $order->get_shipping_postcode(),
 			'products'           => $products,
-			'client_type'        => $client_type,
-			'andreani_status'    => $status,
-			'delivery_mode'      => $delivery_mode,
-			'andreani_pedido_id' => $andreani_pedido_id,
-			'display_tracking'   => $display_tracking,
-			'manual_tracking'    => $manual_tracking,
-			'date_created'       => $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d H:i:s' ) : '',
-			'can_retry'          => ! $created,
-			'can_mark_shipped'   => $created && ! $shipped,
-			'can_edit_tracking'  => $created && $shipped,
-			'is_pyme'            => $is_pyme,
-			'last_error'         => $last_error,
-			'last_error_body'    => $last_error_body,
-		);
+			'andreani_pedido_id' => $data['is_pyme'] ? $data['pedido_id'] : '',
+			'can_retry'          => ! $data['created'],
+			'can_mark_shipped'   => $data['created'] && ! $data['shipped'],
+			'can_edit_tracking'  => $data['created'] && $data['shipped'],
+			'last_error'         => $order->get_meta( '_andreani_last_error', true ),
+			'last_error_body'    => $order->get_meta( '_andreani_last_error_body', true ),
+		) );
 	}
 
 	/**

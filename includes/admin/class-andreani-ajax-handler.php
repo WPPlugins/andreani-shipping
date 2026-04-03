@@ -580,11 +580,13 @@ class Andreani_Ajax_Handler {
 			'shipping_method' => ANDREANI_SHIPPING_METHOD_ID,
 		);
 
+		$meta_conditions = array();
+
 		if ( ! empty( $search ) ) {
 			if ( is_numeric( $search ) ) {
 				$orders_args['id'] = absint( $search );
 			} else {
-				$orders_args['meta_query'] = array(
+				$meta_conditions[] = array(
 					'relation' => 'OR',
 					array(
 						'key'     => '_order_andreani_tracking_number',
@@ -605,21 +607,26 @@ class Andreani_Ajax_Handler {
 			}
 		}
 
+		$filter_conditions = Andreani_Shipments_List::build_filter_meta_query( $client_type_filter, $andreani_status_filter );
+		foreach ( $filter_conditions as $condition ) {
+			$meta_conditions[] = $condition;
+		}
+
+		if ( 1 === count( $meta_conditions ) ) {
+			$orders_args['meta_query'] = $meta_conditions[0];
+		} elseif ( count( $meta_conditions ) > 1 ) {
+			$orders_args['meta_query'] = array_merge(
+				array( 'relation' => 'AND' ),
+				$meta_conditions
+			);
+		}
+
 		$orders = wc_get_orders( $orders_args );
 
 		$rows = array();
 
 		foreach ( $orders as $order ) {
-			$row = $this->build_export_row( $order );
-
-			if ( ! empty( $client_type_filter ) && $row['client_type'] !== $client_type_filter ) {
-				continue;
-			}
-			if ( ! empty( $andreani_status_filter ) && $row['andreani_status'] !== $andreani_status_filter ) {
-				continue;
-			}
-
-			$rows[] = $row;
+			$rows[] = $this->build_export_row( $order );
 		}
 
 		if ( empty( $rows ) ) {
@@ -641,49 +648,20 @@ class Andreani_Ajax_Handler {
 	 * Construir fila de exportación desde orden
 	 */
 	private function build_export_row( $order ) {
-		$order_id        = $order->get_id();
-		$created         = (bool) $order->get_meta( '_order_andreani_created', true );
-		$client_type     = $order->get_meta( '_order_andreani_client_type', true );
-		$tracking        = $order->get_meta( '_order_andreani_tracking_number', true );
-		$pedido_id       = $order->get_meta( '_order_andreani_pedido_id', true );
-		$delivery_mode   = $order->get_meta( '_order_andreani_delivery_mode', true );
-		$pyme_shipped    = (bool) $order->get_meta( '_andreani_pyme_shipped', true );
-		$corpo_shipped   = (bool) $order->get_meta( '_andreani_corpo_shipped', true );
-		$manual_tracking = $order->get_meta( '_andreani_pyme_manual_tracking', true );
+		$data = Andreani_Shipments_List::get_order_shipment_data( $order );
 
-		if ( empty( $client_type ) ) {
-			$client_type = Andreani_Api_Manager::get_client_type();
-		}
-
-		if ( empty( $delivery_mode ) ) {
-			$shipping_method = $order->get_meta( '_chosen_shipping', true );
-			if ( ! empty( $shipping_method ) ) {
-				$prefix        = 'corporativo' === $client_type ? 'andreani_corporativo_' : 'andreani_pyme_';
-				$delivery_mode = Andreani_Api_Utils::get_delivery_mode_from_shipping_method( $shipping_method, $prefix );
-			}
-		}
-
-		$is_pyme  = 'pyme' === $client_type;
-		$is_corpo = 'corporativo' === $client_type;
-		$shipped  = $is_pyme ? $pyme_shipped : $corpo_shipped;
-
-		if ( $created && $shipped ) {
-			$status = 'shipped';
+		if ( 'shipped' === $data['andreani_status'] ) {
 			$status_label = __( 'Enviado', 'andreani-shipping' );
-		} elseif ( $created ) {
-			$status = 'success';
+		} elseif ( 'success' === $data['andreani_status'] ) {
 			$status_label = __( 'Generado', 'andreani-shipping' );
 		} else {
-			$status = 'error';
 			$status_label = __( 'Error', 'andreani-shipping' );
 		}
 
 		$andreani_pedido_id = '';
-		if ( $is_pyme && ! empty( $pedido_id ) ) {
-			$andreani_pedido_id = '#' . $order->get_order_number() . '-' . $pedido_id;
+		if ( $data['is_pyme'] && ! empty( $data['pedido_id'] ) ) {
+			$andreani_pedido_id = '#' . $data['order_number'] . '-' . $data['pedido_id'];
 		}
-
-		$display_tracking = $is_corpo ? $tracking : $manual_tracking;
 
 		$product_names = array();
 		foreach ( $order->get_items() as $item ) {
@@ -691,7 +669,7 @@ class Andreani_Ajax_Handler {
 		}
 
 		return array(
-			'order_number'       => $order->get_order_number(),
+			'order_number'       => $data['order_number'],
 			'customer_name'      => $order->get_formatted_billing_full_name(),
 			'dni'                => $order->get_meta( '_billing_dni', true ),
 			'shipping_address'   => $order->get_shipping_address_1(),
@@ -699,13 +677,13 @@ class Andreani_Ajax_Handler {
 			'shipping_state'     => $order->get_shipping_state(),
 			'shipping_postcode'  => $order->get_shipping_postcode(),
 			'products'           => implode( ' | ', $product_names ),
-			'client_type'        => $client_type,
-			'client_type_label'  => 'corporativo' === $client_type ? 'Corpo' : 'Pyme',
-			'delivery_mode'      => ucfirst( $delivery_mode ),
-			'andreani_status'    => $status,
+			'client_type'        => $data['client_type'],
+			'client_type_label'  => 'corporativo' === $data['client_type'] ? 'Corpo' : 'Pyme',
+			'delivery_mode'      => ucfirst( $data['delivery_mode'] ),
+			'andreani_status'    => $data['andreani_status'],
 			'status_label'       => $status_label,
 			'andreani_pedido_id' => $andreani_pedido_id,
-			'display_tracking'   => $display_tracking,
+			'display_tracking'   => $data['display_tracking'],
 			'date_created'       => $order->get_date_created() ? $order->get_date_created()->date( 'd/m/Y H:i' ) : '',
 			'order_total'        => $order->get_total(),
 		);
