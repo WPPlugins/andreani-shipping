@@ -1,11 +1,17 @@
 <?php
 /**
- * Panel de bultos adicionales en la ficha de producto
+ * Panel de bultos adicionales en la ficha de producto.
+ *
+ * Cualquier producto puede configurar múltiples bultos (ej: un mueble que
+ * viaja en 2 cajas). El badge Bigger es solo informativo — indica si el
+ * producto supera los umbrales de Andreani para el servicio Bigger.
  *
  * @package AndreaniPlugin
  */
 
 defined( 'ABSPATH' ) || exit;
+
+require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-api-config.php';
 
 class Andreani_Product_Bultos {
 
@@ -22,14 +28,11 @@ class Andreani_Product_Bultos {
 	}
 
 	private function __construct() {
-		add_action( 'woocommerce_product_options_shipping', array( $this, 'render_panel' ) );
+		add_action( 'woocommerce_product_options_shipping', array( $this, 'render_panel' ), 100 );
 		add_action( 'woocommerce_process_product_meta', array( $this, 'save_bultos' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	}
 
-	/**
-	 * Renderizar el panel de bultos adicionales en el tab Envío
-	 */
 	public function render_panel() {
 		global $post;
 
@@ -37,16 +40,88 @@ class Andreani_Product_Bultos {
 			return;
 		}
 
-		$bultos = self::get_bultos( $post->ID );
+		$is_bigger  = self::is_bigger_product( $post->ID );
+		$bultos     = self::get_bultos( $post->ID );
+		$has_bultos = ! empty( $bultos );
 
 		include ANDREANI_PLUGIN_DIR . 'includes/admin/views/product-bultos-panel.php';
 	}
 
 	/**
-	 * Guardar bultos adicionales
+	 * Determinar si un producto califica como Bigger según los umbrales de Andreani.
 	 *
-	 * @param int $post_id ID del producto
+	 * Evalúa los totales combinados de todos los bultos (principal + adicionales):
+	 * - Peso: suma total de todos los bultos
+	 * - Suma de lados / lado máximo: el mayor entre todos los bultos
+	 *
+	 * @param int $product_id ID del producto (o variación).
+	 * @return bool
 	 */
+	public static function is_bigger_product( $product_id ) {
+		$product = wc_get_product( $product_id );
+
+		if ( ! $product ) {
+			return false;
+		}
+
+		$weight = (float) $product->get_weight();
+		$width  = (float) $product->get_width();
+		$height = (float) $product->get_height();
+		$length = (float) $product->get_length();
+
+		// Fallback al padre si es variación sin dimensiones propias.
+		if ( $product->is_type( 'variation' ) && ( 0 === $weight || 0 === $width || 0 === $height || 0 === $length ) ) {
+			$parent = wc_get_product( $product->get_parent_id() );
+			if ( $parent ) {
+				$weight = $weight ?: (float) $parent->get_weight();
+				$width  = $width  ?: (float) $parent->get_width();
+				$height = $height ?: (float) $parent->get_height();
+				$length = $length ?: (float) $parent->get_length();
+			}
+		}
+
+		$total_weight  = $weight;
+		$max_sum_sides = $width + $height + $length;
+		$max_side      = max( $width, $height, $length );
+
+		$bultos = self::get_bultos( $product_id );
+		foreach ( $bultos as $bulto ) {
+			$bw = (float) $bulto['weight'];
+			$bx = (float) $bulto['width'];
+			$by = (float) $bulto['height'];
+			$bz = (float) $bulto['length'];
+
+			$total_weight += $bw;
+
+			$bulto_sum_sides = $bx + $by + $bz;
+			if ( $bulto_sum_sides > $max_sum_sides ) {
+				$max_sum_sides = $bulto_sum_sides;
+			}
+
+			$bulto_max_side = max( $bx, $by, $bz );
+			if ( $bulto_max_side > $max_side ) {
+				$max_side = $bulto_max_side;
+			}
+		}
+
+		return $total_weight  > Andreani_Api_Config::BIGGER_WEIGHT_KG
+			|| $max_sum_sides > Andreani_Api_Config::BIGGER_SUM_SIDES_CM
+			|| $max_side      > Andreani_Api_Config::BIGGER_MAX_SIDE_CM;
+	}
+
+	/**
+	 * Umbrales Bigger expuestos para el JS.
+	 *
+	 * @return array{weight:float,sum_sides:float,max_side:float}
+	 */
+	public static function get_bigger_thresholds() {
+		return array(
+			'weight'    => (float) Andreani_Api_Config::BIGGER_WEIGHT_KG,
+			'sum_sides' => (float) Andreani_Api_Config::BIGGER_SUM_SIDES_CM,
+			'max_side'  => (float) Andreani_Api_Config::BIGGER_MAX_SIDE_CM,
+		);
+	}
+
 	public function save_bultos( $post_id ) {
 		if ( ! isset( $_POST[ self::NONCE_KEY ] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ self::NONCE_KEY ] ) ), 'andreani_save_bultos' ) ) {
 			return;
@@ -73,7 +148,7 @@ class Andreani_Product_Bultos {
 			$lengths = isset( $_POST['andreani_bulto_length'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['andreani_bulto_length'] ) ) : array();
 
 			foreach ( $weights as $i => $weight ) {
-				$w = floatval( $weight );
+				$w      = floatval( $weight );
 				$width  = isset( $widths[ $i ] ) ? floatval( $widths[ $i ] ) : 0;
 				$height = isset( $heights[ $i ] ) ? floatval( $heights[ $i ] ) : 0;
 				$length = isset( $lengths[ $i ] ) ? floatval( $lengths[ $i ] ) : 0;
@@ -97,9 +172,9 @@ class Andreani_Product_Bultos {
 	}
 
 	/**
-	 * Encolar assets solo en pantalla de edición de producto
+	 * Encolar assets solo en pantalla de edición de producto.
 	 *
-	 * @param string $hook Hook de la página actual
+	 * @param string $hook Hook de la página actual.
 	 */
 	public function enqueue_assets( $hook ) {
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
@@ -125,14 +200,20 @@ class Andreani_Product_Bultos {
 			ANDREANI_PLUGIN_VERSION,
 			true
 		);
+
+		wp_localize_script(
+			'andreani-product-bultos',
+			'AndreaniBultosConfig',
+			array(
+				'thresholds' => self::get_bigger_thresholds(),
+				'i18n'       => array(
+					'badge_bigger'   => __( 'Bigger', 'andreani-shipping' ),
+					'badge_paquete'  => __( 'Paquete común', 'andreani-shipping' ),
+				),
+			)
+		);
 	}
 
-	/**
-	 * Obtener bultos adicionales de un producto
-	 *
-	 * @param int $product_id ID del producto
-	 * @return array
-	 */
 	public static function get_bultos( $product_id ) {
 		$json = get_post_meta( $product_id, self::META_KEY, true );
 

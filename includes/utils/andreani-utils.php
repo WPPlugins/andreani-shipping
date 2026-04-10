@@ -1,10 +1,4 @@
 <?php
-/**
- * Clase con utilidades para el plugin Andreani WooCommerce
- *
- * @package AndreaniPlugin
- */
-
 defined( 'ABSPATH' ) || exit;
 
 class Andreani_Utils {
@@ -29,7 +23,7 @@ class Andreani_Utils {
             'headers' => $headers,
             'timeout' => $timeout,
             'httpversion' => '1.1',
-             'sslverify' => false, // Descomentar para desarrollo local con Docker
+            'sslverify' => false,
         );
 
         if ( ! empty( $body ) && 'GET' !== $method ) {
@@ -41,15 +35,7 @@ class Andreani_Utils {
 
         $body_log = '';
         if ( ! empty( $body ) && 'GET' !== $method ) {
-            $body_log_data = $body;
-            $sensitive_keys = array( 'documentoTipo', 'documentoNumero', 'email', 'telefonos' );
-            foreach ( $sensitive_keys as $sk ) {
-                if ( isset( $body_log_data[ $sk ] ) ) {
-                    $body_log_data[ $sk ] = '***';
-                }
-            }
-            $body_json = wp_json_encode( $body_log_data );
-            $body_log = ' | Body: ' . substr( $body_json, 0, 300 );
+            $body_log = ' | Body: ' . wp_json_encode( $body );
         }
 
         $attempt = 0;
@@ -116,7 +102,7 @@ class Andreani_Utils {
 
         $decoded = json_decode( $response_body, true );
         if ( json_last_error() !== JSON_ERROR_NONE ) {
-            return substr( $response_body, 0, 200 );
+            return $response_body;
         }
 
         if ( isset( $decoded['message'] ) ) {
@@ -137,12 +123,6 @@ class Andreani_Utils {
         return 'Error desconocido';
     }
 
-    /**
-     * Verificar si el modo debug está habilitado
-     * Utiliza el Settings Service centralizado
-     *
-     * @return bool
-     */
     private static function is_debug_mode_enabled() {
         if ( ! function_exists( 'WC' ) ) {
             return false;
@@ -190,42 +170,18 @@ class Andreani_Utils {
         }
     }
 
-    /**
-     * Mostrar mensaje de error en el admin
-     *
-     * @param string $message Mensaje a mostrar
-     * @param bool   $is_dismissible Si el mensaje se puede cerrar
-     */
     public static function show_error_message( $message, $is_dismissible = true ) {
         self::show_admin_notice( $message, 'error', $is_dismissible );
     }
 
-    /**
-     * Mostrar mensaje de información en el admin
-     *
-     * @param string $message Mensaje a mostrar
-     * @param bool   $is_dismissible Si el mensaje se puede cerrar
-     */
     public static function show_info_message( $message, $is_dismissible = true ) {
         self::show_admin_notice( $message, 'info', $is_dismissible );
     }
 
-    /**
-     * Mostrar mensaje de advertencia en el admin
-     *
-     * @param string $message Mensaje a mostrar
-     * @param bool   $is_dismissible Si el mensaje se puede cerrar
-     */
     public static function show_warning_message( $message, $is_dismissible = true ) {
         self::show_admin_notice( $message, 'warning', $is_dismissible );
     }
 
-    /**
-     * Mostrar mensaje de éxito en el admin
-     *
-     * @param string $message Mensaje a mostrar
-     * @param bool   $is_dismissible Si el mensaje se puede cerrar
-     */
     public static function show_success_message( $message, $is_dismissible = true ) {
         self::show_admin_notice( $message, 'success', $is_dismissible );
     }
@@ -308,12 +264,6 @@ class Andreani_Utils {
         return true;
     }
 
-    /**
-     * Eliminar datos de sesión
-     *
-     * @param string $key Clave a eliminar
-     * @return bool True si se eliminó
-     */
     public static function unset_session_data( $key ) {
         $key = sanitize_key( 'andreani_' . $key );
 
@@ -334,9 +284,6 @@ class Andreani_Utils {
         return true;
     }
 
-    /**
-     * Mostrar mensaje de WooCommerce faltante
-     */
     public static function show_woocommerce_missing_notice() {
         self::show_error_message(
             __('El plugin Andreani Shipping requiere WooCommerce para funcionar.', 'andreani-shipping'),
@@ -344,9 +291,6 @@ class Andreani_Utils {
         );
     }
 
-    /**
-     * Mostrar notificaciones de admin de Andreani desde sesión
-     */
     public static function show_andreani_admin_notice() {
         $notice = self::get_session_data('andreani_notice');
 
@@ -413,7 +357,6 @@ class Andreani_Utils {
     }
 
     /**
-     * Extrae el firstName y lastName desde el nombre completo
      * @param string $full_name Nombre completo
      * @return array Array con 'firstName' y 'lastName'
      */

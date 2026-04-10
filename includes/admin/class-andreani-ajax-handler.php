@@ -1,10 +1,4 @@
 <?php
-/**
- * Maneja las peticiones AJAX de Andreani en admin
- *
- * @package AndreaniPlugin
- */
-
 defined( 'ABSPATH' ) || exit;
 
 class Andreani_Ajax_Handler {
@@ -29,9 +23,6 @@ class Andreani_Ajax_Handler {
 		add_action( 'wp_ajax_andreani_load_shipments_table', array( $this, 'handle_load_shipments_table' ) );
 	}
 
-	/**
-	 * Reintentar alta de envio
-	 */
 	public function handle_retry_order() {
 		check_ajax_referer( 'andreani_retry_order', 'nonce' );
 
@@ -60,6 +51,8 @@ class Andreani_Ajax_Handler {
 		$current_attempt = $retry_count + 1;
 		Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Reintentando alta de envio desde admin (intento {$current_attempt})", 'info' );
 
+		$this->fix_shipping_method_prefix( $order );
+
 		$response = Andreani_Api_Manager::create_orden( $order_id );
 
 		$order->update_meta_data( '_andreani_retry_count', $current_attempt );
@@ -84,9 +77,6 @@ class Andreani_Ajax_Handler {
 		) );
 	}
 
-	/**
-	 * Obtener etiqueta PDF
-	 */
 	public function handle_get_etiqueta() {
 		check_ajax_referer( 'andreani_get_etiqueta', 'nonce' );
 
@@ -265,9 +255,6 @@ class Andreani_Ajax_Handler {
 		) );
 	}
 
-	/**
-	 * Volver envío a estado pendiente
-	 */
 	public function handle_unmark_shipped() {
 		check_ajax_referer( 'andreani_unmark_shipped', 'nonce' );
 
@@ -335,18 +322,45 @@ class Andreani_Ajax_Handler {
 		) );
 	}
 
-	/**
-	 * Verificar si el usuario puede gestionar pedidos
-	 */
 	private function user_can_manage_orders() {
 		return current_user_can( 'edit_shop_orders' ) || current_user_can( 'manage_woocommerce' );
 	}
 
-	/**
-	 * Obtener order_id desde request
-	 */
 	private function get_order_id_from_request() {
 		return isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+	}
+
+	private function fix_shipping_method_prefix( $order ) {
+		$chosen = $order->get_meta( '_chosen_shipping', true );
+		if ( empty( $chosen ) || strpos( $chosen, 'andreani' ) === false ) {
+			return;
+		}
+
+		$hash        = Andreani_Settings_Service::get( 'hash_andreani', '' );
+		$client_type = Andreani_Utils::detect_client_type_from_hash( $hash );
+		if ( empty( $client_type ) ) {
+			return;
+		}
+
+		$current_prefix = ( 'pyme' === $client_type ) ? 'andreani_pyme_' : 'andreani_corporativo_';
+		$old_prefixes   = array( 'andreani_pyme_', 'andreani_corporativo_' );
+
+		foreach ( $old_prefixes as $old_prefix ) {
+			if ( $old_prefix === $current_prefix ) {
+				continue;
+			}
+			if ( strpos( $chosen, $old_prefix ) === 0 ) {
+				$delivery_mode = str_replace( $old_prefix, '', $chosen );
+				$new_chosen    = $current_prefix . $delivery_mode;
+				$order->update_meta_data( '_chosen_shipping', $new_chosen );
+				$order->save();
+				Andreani_Utils::andreani_log(
+					"[ORDEN #{$order->get_id()}] Corregido prefix de envio: {$chosen} -> {$new_chosen}",
+					'info'
+				);
+				return;
+			}
+		}
 	}
 
 	/**
@@ -556,9 +570,6 @@ class Andreani_Ajax_Handler {
 		) );
 	}
 
-	/**
-	 * Exportar envíos a Excel (CSV)
-	 */
 	public function handle_export_shipments() {
 		check_ajax_referer( 'andreani_export_shipments', 'nonce' );
 
@@ -644,9 +655,6 @@ class Andreani_Ajax_Handler {
 		) );
 	}
 
-	/**
-	 * Construir fila de exportación desde orden
-	 */
 	private function build_export_row( $order ) {
 		$data = Andreani_Shipments_List::get_order_shipment_data( $order );
 
@@ -689,9 +697,6 @@ class Andreani_Ajax_Handler {
 		);
 	}
 
-	/**
-	 * Generar CSV desde filas
-	 */
 	private function generate_csv( $rows ) {
 		$headers = array(
 			__( 'Pedido', 'andreani-shipping' ),

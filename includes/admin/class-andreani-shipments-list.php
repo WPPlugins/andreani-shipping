@@ -1,10 +1,4 @@
 <?php
-/**
- * Tabla de envios Andreani usando WP_List_Table
- *
- * @package AndreaniPlugin
- */
-
 defined( 'ABSPATH' ) || exit;
 
 if ( ! class_exists( 'WP_List_Table' ) ) {
@@ -23,9 +17,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		) );
 	}
 
-	/**
-	 * Columnas de la tabla
-	 */
 	public function get_columns() {
 		$columns = array(
 			'cb'            => '<input type="checkbox" />',
@@ -50,9 +41,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		return $columns;
 	}
 
-	/**
-	 * Columnas ordenables
-	 */
 	public function get_sortable_columns() {
 		return array(
 			'order_number'  => array( 'order_id', false ),
@@ -63,9 +51,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		);
 	}
 
-	/**
-	 * Checkbox para bulk actions
-	 */
 	public function column_cb( $item ) {
 		return sprintf(
 			'<input type="checkbox" name="order_ids[]" value="%s" />',
@@ -73,9 +58,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		);
 	}
 
-	/**
-	 * Columna pedido
-	 */
 	public function column_order_number( $item ) {
 		$order_url = $this->get_order_edit_url( $item['order_id'] );
 		return sprintf(
@@ -85,18 +67,12 @@ class Andreani_Shipments_List extends WP_List_Table {
 		);
 	}
 
-	/**
-	 * Columna cliente
-	 */
 	public function column_customer( $item ) {
 		$name = esc_html( $item['customer_name'] );
 		$dni  = ! empty( $item['dni'] ) ? '<br><small>DNI: ' . esc_html( $item['dni'] ) . '</small>' : '';
 		return $name . $dni;
 	}
 
-	/**
-	 * Columna destino
-	 */
 	public function column_destination( $item ) {
 		$city = $item['shipping_city'];
 		$cp   = $item['shipping_postcode'];
@@ -109,9 +85,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		return '<span class="andreani-destination">' . esc_html( implode( ', ', $parts ) ) . '</span>';
 	}
 
-	/**
-	 * Columna productos
-	 */
 	public function column_products( $item ) {
 		$products = $item['products'];
 
@@ -131,9 +104,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		return '<span class="andreani-products">' . $text . '</span>';
 	}
 
-	/**
-	 * Columna tipo de cliente
-	 */
 	public function column_client_type( $item ) {
 		$type = $item['client_type'];
 		$label = 'corporativo' === $type ? 'Corpo' : 'Pyme';
@@ -146,9 +116,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		);
 	}
 
-	/**
-	 * Columna estado
-	 */
 	public function column_status( $item ) {
 		$status = $item['andreani_status'];
 		$is_pyme = ! empty( $item['is_pyme'] );
@@ -278,9 +245,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		);
 	}
 
-	/**
-	 * Columna fecha
-	 */
 	public function column_date( $item ) {
 		$date = $item['date_created'];
 		if ( empty( $date ) ) {
@@ -295,9 +259,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		);
 	}
 
-	/**
-	 * Columna acciones
-	 */
 	public function column_actions( $item ) {
 		$actions = array();
 
@@ -398,16 +359,10 @@ class Andreani_Shipments_List extends WP_List_Table {
 		return '<div class="andreani-actions">' . implode( '', $actions ) . '</div>';
 	}
 
-	/**
-	 * Mensaje cuando no hay items
-	 */
 	public function no_items() {
 		esc_html_e( 'No se encontraron envios de Andreani.', 'andreani-shipping' );
 	}
 
-	/**
-	 * Filtros extra (dropdowns)
-	 */
 	protected function extra_tablenav( $which ) {
 		if ( 'top' !== $which ) {
 			return;
@@ -440,9 +395,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		<?php
 	}
 
-	/**
-	 * Acciones en lote
-	 */
 	public function get_bulk_actions() {
 		return array(
 			'bulk_mark_shipped' => __( 'Marcar como enviados', 'andreani-shipping' ),
@@ -458,9 +410,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		echo '</tr>';
 	}
 
-	/**
-	 * Preparar items para la tabla
-	 */
 	public function prepare_items() {
 		$columns  = $this->get_columns();
 		$hidden   = array();
@@ -483,9 +432,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		) );
 	}
 
-	/**
-	 * Construir argumentos de query
-	 */
 	private function build_query_args( $current_page, $per_page ) {
 		$args = array(
 			'limit'   => $per_page,
@@ -545,9 +491,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		return $conditions;
 	}
 
-	/**
-	 * Obtener datos de envios desde pedidos WooCommerce
-	 */
 	private function get_shipments_data( $args ) {
 		$orders_args = array(
 			'type'            => 'shop_order',
@@ -671,9 +614,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		);
 	}
 
-	/**
-	 * Ordenar items por campo especificado
-	 */
 	private function sort_items( $items, $orderby, $order ) {
 		if ( empty( $items ) || empty( $orderby ) ) {
 			return $items;

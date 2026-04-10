@@ -35,8 +35,6 @@ class Andreani_Api_Manager {
 
         try {
             self::$api_instance = self::create_api_instance( $settings );
-            $tipo = Andreani_Settings_Service::get_client_type();
-            Andreani_Utils::andreani_log( "[CONFIG] API inicializada - Tipo: {$tipo}", 'info' );
         } catch ( Exception $e ) {
             Andreani_Utils::andreani_log( '[CONFIG] Error al inicializar API: ' . $e->getMessage(), 'error' );
             self::$api_instance = null;

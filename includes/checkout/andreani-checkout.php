@@ -538,8 +538,6 @@ class Andreani_Checkout {
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce maneja la verificación del nonce
             $sucursal_id = isset($_POST['sucursales_andreani']) ? sanitize_text_field(wp_unslash($_POST['sucursales_andreani'])) : '';
 
-            // Fallback: si WooCommerce reemplazó el order review via AJAX y se perdió el valor
-            // del select, usar el campo sync que persiste fuera del order review
             // phpcs:ignore WordPress.Security.NonceVerification.Missing
             if (empty($sucursal_id) || $sucursal_id === '0') {
                 $sucursal_id = isset($_POST['sucursales_andreani_sync']) ? sanitize_text_field(wp_unslash($_POST['sucursales_andreani_sync'])) : '';

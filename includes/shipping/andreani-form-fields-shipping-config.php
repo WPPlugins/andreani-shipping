@@ -50,7 +50,7 @@ return array(
 		'label'       => __( 'Activar registro de eventos (logs)', 'andreani-shipping' ),
 		'type'        => 'checkbox',
 		'default'     => 'no',
-		'description' => __( 'Los logs se ven en WooCommerce > Estado > Registros.', 'andreani-shipping' ),
+		'description' => __( '<strong>Importante:</strong> los logs contienen datos personales de tus clientes (DNI, email, teléfono). Dejalo activo solo mientras diagnosticás un problema y desactivalo al terminar. Si los compartís con el soporte de Andreani, usá un canal privado. Los registros se ven en WooCommerce &gt; Estado &gt; Registros.', 'andreani-shipping' ),
 		'desc_tip'    => true,
 	),
 

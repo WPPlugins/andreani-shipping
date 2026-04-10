@@ -34,6 +34,7 @@ class Andreani_Plugin {
             'includes/checkout/andreani-checkout.php',
             'includes/order/andreani-order.php',
             'includes/cotizador/class-andreani-cotizador-widget.php',
+            'includes/admin/class-andreani-product-bultos.php',
         );
 
         foreach ( $files as $file ) {
@@ -52,7 +53,6 @@ class Andreani_Plugin {
                 'includes/admin/class-andreani-order-metabox.php',
                 'includes/admin/class-andreani-ajax-handler.php',
                 'includes/admin/class-andreani-admin-assets.php',
-                'includes/admin/class-andreani-product-bultos.php',
             );
 
             foreach ( $admin_files as $file ) {

@@ -9,21 +9,8 @@
 defined( 'ABSPATH' ) || exit;
 
 class Andreani_Cache_Service {
-	/**
-	 * TTL para cache de sucursales (2 horas)
-	 */
 	const TTL_SUCURSALES = 2 * HOUR_IN_SECONDS;
-
-	/**
-	 * TTL para cache de cotización exitosa (15 minutos)
-	 */
 	const TTL_COTIZACION = 15 * MINUTE_IN_SECONDS;
-
-	const TTL_COTIZACION_FAILED = 5;
-
-	/**
-	 * Prefijos de cache
-	 */
 	const PREFIX_SUCURSALES = 'andreani_sucursales_';
 	const PREFIX_COTIZACION = 'andreani_cotizacion_';
 
@@ -55,6 +42,10 @@ class Andreani_Cache_Service {
 	 */
 	public static function set( $method, $args, $result ) {
 		if ( is_wp_error( $result ) || empty( $result ) ) {
+			return false;
+		}
+
+		if ( $method === 'get_cotizacion' && ( ! isset( $result['rates'] ) || empty( $result['rates'] ) ) ) {
 			return false;
 		}
 
@@ -130,12 +121,11 @@ class Andreani_Cache_Service {
 			return false;
 		}
 
-		$cache_key = self::PREFIX_COTIZACION . self::hash_package( $package );
-
 		if ( ! isset( $result['rates'] ) || empty( $result['rates'] ) ) {
-			return set_transient( $cache_key, $result, self::TTL_COTIZACION_FAILED );
+			return false;
 		}
 
+		$cache_key = self::PREFIX_COTIZACION . self::hash_package( $package );
 		return set_transient( $cache_key, $result, self::TTL_COTIZACION );
 	}
 
@@ -188,9 +178,7 @@ class Andreani_Cache_Service {
 				return self::TTL_SUCURSALES;
 
 			case 'get_cotizacion':
-				return ( isset( $result['rates'] ) && ! empty( $result['rates'] ) )
-					? self::TTL_COTIZACION
-					: self::TTL_COTIZACION_FAILED;
+				return self::TTL_COTIZACION;
 
 			default:
 				return 0;
@@ -198,15 +186,13 @@ class Andreani_Cache_Service {
 	}
 
 	/**
-	 * Generar hash único para un paquete
-	 *
-	 * Normaliza las keys relevantes para evitar cache misses por orden diferente.
-	 *
 	 * @param array $package Paquete de WooCommerce
 	 * @return string Hash MD5
 	 */
 	private static function hash_package( $package ) {
 		$key_data = array();
+
+		$key_data['client_type'] = Andreani_Settings_Service::get( 'hash_andreani', '' );
 
 		if ( isset( $package['destination']['postcode'] ) ) {
 			$key_data['postcode'] = $package['destination']['postcode'];

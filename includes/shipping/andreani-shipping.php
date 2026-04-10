@@ -1,10 +1,4 @@
 <?php
-/**
- * Clase para manejar el envío con Andreani
- *
- * @package AndreaniPlugin
- */
-
 defined( 'ABSPATH' ) || exit;
 
 class Andreani_Shipping extends WC_Shipping_Method {
@@ -656,7 +650,42 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		<?php
 	}
 
+	private function is_mixed_cart( $package ) {
+		if ( empty( $package['contents'] ) ) {
+			return false;
+		}
+
+		$has_bigger   = false;
+		$has_standard = false;
+
+		foreach ( $package['contents'] as $values ) {
+			$product = $values['data'];
+
+			if ( ! $product->needs_shipping() ) {
+				continue;
+			}
+
+			$product_id = $product->get_id();
+			if ( Andreani_Product_Bultos::is_bigger_product( $product_id ) ) {
+				$has_bigger = true;
+			} else {
+				$has_standard = true;
+			}
+
+			if ( $has_bigger && $has_standard ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	public function calculate_shipping( $package = array() ) {
+		if ( $this->is_mixed_cart( $package ) ) {
+			Andreani_Utils::andreani_log( '[COTIZACION] Carrito mixto (Bigger + paquetería estándar) — no se cotiza.', 'warning' );
+			return;
+		}
+
 		if ( isset( $package['destination']['postcode'] ) ) {
 			$package['destination']['postcode'] = Andreani_Api_Utils::normalize_postcode( $package['destination']['postcode'] );
 		}

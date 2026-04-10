@@ -1,13 +1,11 @@
 <?php
-/**
- * Andreani API Configuration
- *
- * @package Andreani_Shipping
- */
-
 defined( 'ABSPATH' ) || exit;
 
 class Andreani_Api_Config {
+    const BIGGER_WEIGHT_KG    = 50;
+    const BIGGER_SUM_SIDES_CM = 300;
+    const BIGGER_MAX_SIDE_CM  = 165;
+
     private static $api_base_url = 'https://woocommerce-api-acom.andreani.com';
 
     public static function get_api_base_url() {
