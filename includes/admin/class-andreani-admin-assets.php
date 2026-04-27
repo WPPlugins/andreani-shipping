@@ -38,9 +38,6 @@ class Andreani_Admin_Assets {
 		$this->enqueue_scripts();
 	}
 
-	/**
-	 * Verificar si debe cargar assets
-	 */
 	private function should_load_assets( $hook ) {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 
@@ -59,23 +56,14 @@ class Andreani_Admin_Assets {
 		return false;
 	}
 
-	/**
-	 * Es pagina de Andreani
-	 */
 	private function is_andreani_page( $hook ) {
 		return 'toplevel_page_andreani-shipping' === $hook;
 	}
 
-	/**
-	 * Es pagina de WooCommerce Settings (donde está config de Andreani Shipping)
-	 */
 	private function is_wc_settings_page( $screen ) {
 		return $screen && 'woocommerce_page_wc-settings' === $screen->id;
 	}
 
-	/**
-	 * Es pagina de pedido
-	 */
 	private function is_order_page( $hook, $screen ) {
 		if ( in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
 			if ( $screen && isset( $screen->post_type ) && 'shop_order' === $screen->post_type ) {
@@ -96,35 +84,65 @@ class Andreani_Admin_Assets {
 	}
 
 	/**
-	 * Encolar estilos
+	 * Encolar el CSS de la vista que corresponde al hook/screen actual.
+	 *
+	 * Cada pantalla del admin tiene su propio archivo CSS sobre la capa core/components
+	 * compartida. Solo una vista por request:
+	 *   - toplevel del plugin   -> views/admin-shipments.css
+	 *   - WC Settings           -> views/admin-settings.css
+	 *   - Pantalla de pedido    -> views/admin-metabox.css
 	 */
 	private function enqueue_styles( $hook = '' ) {
-		if ( wp_style_is( self::HANDLE, 'enqueued' ) ) {
+		if ( $this->is_andreani_page( $hook ) ) {
+			wp_enqueue_style(
+				'andreani-shipments-table',
+				ANDREANI_PLUGIN_URL . 'includes/assets/css/views/admin-shipments.css',
+				array(
+					'andreani-core-base',
+					Andreani_Core_Assets::HANDLE_C_BADGE,
+					Andreani_Core_Assets::HANDLE_C_BUTTON,
+					Andreani_Core_Assets::HANDLE_C_STATUS,
+					Andreani_Core_Assets::HANDLE_C_MODAL,
+					Andreani_Core_Assets::HANDLE_C_TABS,
+				),
+				ANDREANI_PLUGIN_VERSION
+			);
 			return;
 		}
 
-		wp_enqueue_style(
-			self::HANDLE,
-			ANDREANI_PLUGIN_URL . 'includes/assets/css/admin.css',
-			array(),
-			ANDREANI_PLUGIN_VERSION
-		);
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 
-		if ( $this->is_andreani_page( $hook ) ) {
-			$css_file = 'shipments-table.css';
-
+		if ( $this->is_wc_settings_page( $screen ) ) {
 			wp_enqueue_style(
-				'andreani-shipments-table',
-				ANDREANI_PLUGIN_URL . 'includes/assets/css/' . $css_file,
-				array( self::HANDLE ),
+				'andreani-admin-settings',
+				ANDREANI_PLUGIN_URL . 'includes/assets/css/views/admin-settings.css',
+				array(
+					'andreani-core-base',
+					Andreani_Core_Assets::HANDLE_C_BUTTON,
+					Andreani_Core_Assets::HANDLE_C_CARD,
+					Andreani_Core_Assets::HANDLE_C_TABS,
+				),
 				ANDREANI_PLUGIN_VERSION
 			);
+			return;
+		}
+
+		if ( $this->is_order_page( $hook, $screen ) ) {
+			wp_enqueue_style(
+				'andreani-admin-metabox',
+				ANDREANI_PLUGIN_URL . 'includes/assets/css/views/admin-metabox.css',
+				array(
+					'andreani-core-base',
+					Andreani_Core_Assets::HANDLE_C_BADGE,
+					Andreani_Core_Assets::HANDLE_C_BUTTON,
+					Andreani_Core_Assets::HANDLE_C_STATUS,
+				),
+				ANDREANI_PLUGIN_VERSION
+			);
+			return;
 		}
 	}
 
-	/**
-	 * Encolar scripts
-	 */
 	private function enqueue_scripts() {
 		if ( wp_script_is( self::HANDLE, 'enqueued' ) ) {
 			return;
@@ -149,6 +167,7 @@ class Andreani_Admin_Assets {
 			'nonce_bulk_shipped'   => wp_create_nonce( 'andreani_bulk_shipped' ),
 			'nonce_export'        => wp_create_nonce( 'andreani_export_shipments' ),
 			'nonce_load_table'    => wp_create_nonce( 'andreani_load_shipments' ),
+			'nonce_load_detail'   => wp_create_nonce( 'andreani_load_detail' ),
 			'logo_path'           => 'M1852 2575 c-35 -8 -75 -16 -90 -18 -87 -14 -331 -87 -407 -122 -190 -87 -263 -126 -368 -197 -318 -214 -521 -466 -571 -711 -29 -137 -18 -233 40 -352 73 -154 253 -283 470 -340 150 -39 469 -43 674 -9 459 77 963 364 1209 687 244 321 252 631 22 854 -41 40 -78 73 -83 73 -5 0 -26 11 -47 25 -48 32 -176 82 -261 101 -96 22 -504 29 -588 9z m498 -95 c215 -32 400 -150 477 -308 36 -73 38 -80 38 -176 0 -56 -6 -123 -14 -151 -37 -132 -133 -277 -274 -411 -87 -84 -127 -110 -150 -101 -16 6 -37 71 -92 282 -111 431 -180 661 -204 689 -21 24 -59 43 -101 51 -46 8 -56 -3 -161 -180 -180 -306 -670 -1077 -712 -1122 -27 -30 -81 -30 -150 -1 -186 78 -299 217 -320 393 -9 70 -7 91 11 163 62 243 254 463 567 647 52 30 96 55 99 55 2 0 34 14 69 30 36 17 69 30 74 30 4 0 20 6 35 14 42 22 201 66 333 92 104 21 140 23 265 19 80 -3 174 -9 210 -15z m-428 -573 c29 -118 76 -320 82 -354 l6 -33 -195 0 c-107 0 -195 3 -195 7 0 14 274 462 280 457 3 -3 13 -38 22 -77z m-26 -516 l150 -1 17 -72 c38 -172 33 -193 -56 -233 -67 -29 -248 -74 -362 -91 -22 -3 -51 -7 -64 -9 -61 -10 -192 -17 -215 -11 -51 13 -51 38 -1 134 25 48 72 130 103 182 l57 95 65 5 c36 3 85 4 110 4 25 -1 113 -2 196 -3z',
 			'i18n'                => array(
 				'retry_loading'      => __( 'Reintentando...', 'andreani-shipping' ),
@@ -162,6 +181,7 @@ class Andreani_Admin_Assets {
 				'shipped_loading'    => __( 'Procesando...', 'andreani-shipping' ),
 				'shipped_success'    => __( 'Envío marcado como enviado.', 'andreani-shipping' ),
 				'shipped_error'      => __( 'Error al marcar como enviado.', 'andreani-shipping' ),
+				'shipped_label'      => __( 'Enviado', 'andreani-shipping' ),
 				'unmark_loading'     => __( 'Actualizando...', 'andreani-shipping' ),
 				'unmark_success'     => __( 'Estado actualizado correctamente.', 'andreani-shipping' ),
 				'unmark_error'       => __( 'Error al actualizar el estado.', 'andreani-shipping' ),
@@ -189,10 +209,7 @@ class Andreani_Admin_Assets {
 
 	/**
 	 * Estado dinámico que puede cambiar durante process_admin_options().
-	 *
-	 * Centraliza los valores que dependen del resultado del save.
-	 * Para agregar nuevas validaciones post-save, basta con agregar
-	 * una entrada al array devuelto.
+	 * Para agregar validaciones post-save, sumar entradas al array devuelto.
 	 *
 	 * @return array
 	 */
@@ -204,12 +221,11 @@ class Andreani_Admin_Assets {
 	}
 
 	/**
-	 * Re-leer el estado dinámico después de que WooCommerce procesó el formulario.
+	 * Re-leer el estado dinámico después del save de WooCommerce.
 	 *
-	 * wp_localize_script se ejecuta en admin_enqueue_scripts, antes de que
-	 * WooCommerce llame a process_admin_options(). Esto causa que el JS reciba
-	 * valores anteriores al save. Este script en el footer sobreescribe esos
-	 * valores con los actuales, antes de que se ejecute $(document).ready().
+	 * `wp_localize_script` corre en `admin_enqueue_scripts`, antes de que WC ejecute
+	 * `process_admin_options()`. Sin este sync, el JS recibe valores pre-save. Este
+	 * footer-script sobreescribe los valores antes de `$(document).ready()`.
 	 */
 	public function sync_post_save_state() {
 		if ( ! wp_script_is( self::HANDLE, 'done' ) ) {
@@ -228,9 +244,6 @@ class Andreani_Admin_Assets {
 		<?php
 	}
 
-	/**
-	 * Verificar permisos
-	 */
 	private function user_can_manage_orders() {
 		return current_user_can( 'edit_shop_orders' ) || current_user_can( 'manage_woocommerce' );
 	}

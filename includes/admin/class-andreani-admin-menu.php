@@ -26,9 +26,6 @@ class Andreani_Admin_Menu {
 		add_action( 'admin_menu', array( $this, 'fix_submenu_urls' ), 999 );
 	}
 
-	/**
-	 * Registrar menu principal y submenus
-	 */
 	public function register_menu() {
 		$icon_svg = 'data:image/svg+xml;base64,' . base64_encode(
 			'<svg xmlns="http://www.w3.org/2000/svg" version="1.0" width="341.000000pt" height="341.000000pt" viewBox="0 0 341.000000 341.000000" preserveAspectRatio="xMidYMid meet">
@@ -50,8 +47,8 @@ class Andreani_Admin_Menu {
 
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Envíos', 'andreani-shipping' ),
-			__( 'Envíos', 'andreani-shipping' ),
+			__( 'Ver mis envíos', 'andreani-shipping' ),
+			__( 'Ver mis envíos', 'andreani-shipping' ),
 			self::CAPABILITY,
 			self::MENU_SLUG,
 			array( $this, 'render_shipments_page' )
@@ -67,9 +64,6 @@ class Andreani_Admin_Menu {
 		);
 	}
 
-	/**
-	 * Corregir URL del submenu de configuracion
-	 */
 	public function fix_submenu_urls() {
 		global $submenu;
 
@@ -88,8 +82,7 @@ class Andreani_Admin_Menu {
 	}
 
 	/**
-	 * Obtener URL de configuracion de Andreani
-	 * Busca la instancia activa en las zonas de envio
+	 * Busca la instancia activa del shipping method en zonas para construir su URL de settings.
 	 */
 	private function get_andreani_settings_url() {
 		$fallback_url = admin_url( 'admin.php?page=wc-settings&tab=shipping' );
@@ -123,9 +116,6 @@ class Andreani_Admin_Menu {
 		return $fallback_url;
 	}
 
-	/**
-	 * Renderizar pagina de envios
-	 */
 	public function render_shipments_page() {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			wp_die( esc_html__( 'No tenes permisos para acceder a esta pagina.', 'andreani-shipping' ) );

@@ -234,12 +234,53 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 
 		$andreani_data = $this->map_order_data( $order, $contract_data );
 
+		// Validación PRE-API: si map_order_data devuelve WP_Error, lo persistimos con
+		// detalle estructurado en _andreani_last_error_body para que el modal de error
+		// del admin (botón "Copiar payload") lleve info accionable a soporte.
+		if ( is_wp_error( $andreani_data ) ) {
+			$tipo      = ucfirst( static::$client_type );
+			$error_msg = sprintf(
+				'Error al crear orden %d en Andreani %s: %s',
+				$order_id,
+				$tipo,
+				$andreani_data->get_error_message()
+			);
+			$body_payload = array(
+				'error_type'    => 'validation_pre_api',
+				'error_code'    => $andreani_data->get_error_code(),
+				'order_id'      => $order_id,
+				'client_type'   => static::$client_type,
+				'delivery_mode' => $delivery_mode,
+				'message'       => $andreani_data->get_error_message(),
+				'detail'        => $andreani_data->get_error_data(),
+			);
+			$body_json = wp_json_encode( $body_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			Andreani_Utils::andreani_log(
+				"[ORDEN #{$order_id}] Validación PRE-API fallida ({$andreani_data->get_error_code()}): " . $andreani_data->get_error_message(),
+				'error'
+			);
+			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->update_meta_data( '_andreani_last_error_body', $body_json );
+			$order->save();
+			return new WP_Error( $andreani_data->get_error_code(), $error_msg, $andreani_data->get_error_data() );
+		}
+
 		if ( ! $andreani_data ) {
 			$tipo = ucfirst( static::$client_type );
-			return new WP_Error(
-				'andreani_data_mapping_error',
-				sprintf( 'Error al mapear datos de orden %d para Andreani %s', $order_id, $tipo )
+			$error_msg = sprintf( 'Error al mapear datos de orden %d para Andreani %s', $order_id, $tipo );
+			$body_payload = array(
+				'error_type'    => 'validation_pre_api',
+				'error_code'    => 'andreani_data_mapping_error',
+				'order_id'      => $order_id,
+				'client_type'   => static::$client_type,
+				'delivery_mode' => $delivery_mode,
+				'message'       => $error_msg,
 			);
+			$body_json = wp_json_encode( $body_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->update_meta_data( '_andreani_last_error_body', $body_json );
+			$order->save();
+			return new WP_Error( 'andreani_data_mapping_error', $error_msg );
 		}
 
 		$cp_destino = isset( $andreani_data['destination']['postal_code'] ) ? $andreani_data['destination']['postal_code'] : 'N/A';

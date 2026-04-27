@@ -31,6 +31,7 @@ class Andreani_Plugin {
             'includes/services/andreani-settings-service.php',
             'includes/services/andreani-cache-service.php',
             'includes/api/andreani-api-manager.php',
+            'includes/assets/class-andreani-core-assets.php',
             'includes/checkout/andreani-checkout.php',
             'includes/order/andreani-order.php',
             'includes/cotizador/class-andreani-cotizador-widget.php',
@@ -68,6 +69,23 @@ class Andreani_Plugin {
 
     public function init() {
         add_action( 'admin_init', array( 'Andreani_Upgrader', 'maybe_upgrade' ) );
+        Andreani_Upgrader::register_admin_notices();
+
+        // Invalidacion del cache de stats de envios. Hookeado a nivel global porque
+        // las meta keys involucradas se tocan desde checkout, order y AJAX admin —
+        // centralizar aca evita esparcir delete_transient() por todo el plugin.
+        if ( class_exists( 'Andreani_Shipments_List' ) || $this->try_load_shipments_list() ) {
+            add_action( 'updated_post_meta', array( 'Andreani_Shipments_List', 'invalidate_stats_cache' ), 10, 4 );
+            add_action( 'added_post_meta',   array( 'Andreani_Shipments_List', 'invalidate_stats_cache' ), 10, 4 );
+            add_action( 'deleted_post_meta', array( 'Andreani_Shipments_List', 'invalidate_stats_cache' ), 10, 4 );
+
+            // Mismo patrón que stats para el cache legacy del detalle expandido: cualquier
+            // mutación de meta key Andreani sobre una orden purga su transient
+            // `andreani_detail_{id}` automáticamente, sin parchar cada handler AJAX.
+            add_action( 'updated_post_meta', array( 'Andreani_Shipments_List', 'invalidate_detail_cache' ), 10, 4 );
+            add_action( 'added_post_meta',   array( 'Andreani_Shipments_List', 'invalidate_detail_cache' ), 10, 4 );
+            add_action( 'deleted_post_meta', array( 'Andreani_Shipments_List', 'invalidate_detail_cache' ), 10, 4 );
+        }
 
         if ( isset( $_COOKIE['andreani_notice'] ) && current_user_can( 'manage_options' ) ) {
             // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -93,6 +111,11 @@ class Andreani_Plugin {
         add_filter( 'woocommerce_shipping_methods', array( $this, 'add_andreani_shipping_method' ) );
         add_action( 'woocommerce_shipping_init', array( $this, 'init_andreani_shipping_method' ) );
         add_action( 'wp_ajax_andreani_refresh_contratos', array( $this, 'ajax_refresh_contratos' ) );
+
+        if ( class_exists( 'Andreani_Core_Assets' ) ) {
+            Andreani_Core_Assets::get_instance();
+        }
+
         $this->init_frontend_classes();
         $this->init_admin_classes();
     }
@@ -150,6 +173,25 @@ class Andreani_Plugin {
 
     private static function is_woocommerce_active() {
         return class_exists( 'WooCommerce' );
+    }
+
+    /**
+     * Carga la clase Andreani_Shipments_List on-demand fuera de admin.
+     * Necesario para que el hook de invalidacion de cache de stats funcione tambien
+     * cuando una orden se procesa en frontend (thank-you page) y muta su meta.
+     *
+     * @return bool true si la clase quedo cargada.
+     */
+    private function try_load_shipments_list() {
+        if ( class_exists( 'Andreani_Shipments_List' ) ) {
+            return true;
+        }
+        $file = ANDREANI_PLUGIN_DIR . 'includes/admin/class-andreani-shipments-list.php';
+        if ( file_exists( $file ) ) {
+            require_once $file;
+            return class_exists( 'Andreani_Shipments_List' );
+        }
+        return false;
     }
 
     public function init_andreani_shipping_method() {

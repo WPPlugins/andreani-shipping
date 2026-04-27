@@ -45,6 +45,31 @@ class Andreani_Api_Utils {
     }
 
     /**
+     * Normaliza el nombre de un modo de entrega a una key ascii-safe.
+     *
+     * El API de Andreani devuelve nombres como "A domicilio", "Estándar", "Llega hoy",
+     * que luego corpo normaliza a lowercase con acentos ("estándar", "llega hoy")
+     * y pyme usa tal cual vengan. Los acentos y espacios generan problemas al usarlos
+     * como keys JSON (encoding, matching estricto), por eso acá las pasamos todas
+     * por el mismo filtro ascii-safe y así corpo y pyme quedan alineados.
+     *
+     * Ejemplos:
+     *   "Estándar"      → "estandar"
+     *   "A sucursal"    → "a-sucursal"
+     *   "Llega hoy"     → "llega-hoy"
+     *   "bigger"        → "bigger"
+     *
+     * @param string $modo_nombre Nombre del modo (puede venir con acentos/espacios/mayúsculas).
+     * @return string Slug ascii-safe. Vacío si el input es vacío.
+     */
+    public static function normalize_modo_key( $modo_nombre ) {
+        if ( ! is_string( $modo_nombre ) || '' === $modo_nombre ) {
+            return '';
+        }
+        return sanitize_title( remove_accents( $modo_nombre ) );
+    }
+
+    /**
      * Normaliza un código postal argentino extrayendo los 4 dígitos
      * Soporta formato CPA (C1292ABC) y numérico (1292)
      *
@@ -164,7 +189,16 @@ class Andreani_Api_Utils {
                 continue;
             }
 
-            $modo_config = isset( $config_por_modo[ $code ] ) ? $config_por_modo[ $code ] : array();
+            // Buscar primero por slug normalizado (nuevo formato a partir de 1.5.0),
+            // con fallback a la key cruda para configuraciones viejas.
+            $code_key = self::normalize_modo_key( $code );
+            if ( '' !== $code_key && isset( $config_por_modo[ $code_key ] ) ) {
+                $modo_config = $config_por_modo[ $code_key ];
+            } elseif ( isset( $config_por_modo[ $code ] ) ) {
+                $modo_config = $config_por_modo[ $code ];
+            } else {
+                $modo_config = array();
+            }
             $is_enabled = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
 
             if ( ! $is_enabled ) {
@@ -337,7 +371,8 @@ class Andreani_Api_Utils {
      * Obtiene los datos de destino de una orden
      *
      * @param WC_Order $order Orden de WooCommerce
-     * @return array|null Array con datos de destino o null si son inválidos
+     * @return array|WP_Error Array con datos de destino o WP_Error con detalle
+     *                        de los campos faltantes (`data` con `missing`, `use_shipping`).
      */
     public static function get_order_destination_data($order) {
         $order_id = $order->get_id();
@@ -351,6 +386,7 @@ class Andreani_Api_Utils {
         $destination_address_2 = $use_shipping ? $order->get_shipping_address_2() : $order->get_billing_address_2();
         $destination_postcode = $use_shipping ? $order->get_shipping_postcode() : $order->get_billing_postcode();
         $destination_city = $use_shipping ? $order->get_shipping_city() : $order->get_billing_city();
+        $destination_state_code = $use_shipping ? $order->get_shipping_state() : $order->get_billing_state();
 
         if (empty($destination_address) || empty($destination_postcode) || empty($destination_city)) {
             $missing = array();
@@ -358,10 +394,22 @@ class Andreani_Api_Utils {
             if (empty($destination_postcode)) $missing[] = 'código postal';
             if (empty($destination_city)) $missing[] = 'ciudad';
             Andreani_Utils::andreani_log("[ORDEN #{$order_id}] Datos de destino incompletos - Faltan: " . implode(', ', $missing), 'error');
-            return null;
+            return new WP_Error(
+                'andreani_destination_incomplete',
+                sprintf( 'Datos de destino incompletos: faltan %s', implode( ', ', $missing ) ),
+                array(
+                    'missing'      => $missing,
+                    'use_shipping' => $use_shipping,
+                )
+            );
         }
 
         $parsed_address = self::parse_address_street_number( $destination_address );
+
+        $ar_states = WC()->countries->get_states( 'AR' );
+        $destination_state_name = ! empty( $destination_state_code ) && isset( $ar_states[ $destination_state_code ] )
+            ? $ar_states[ $destination_state_code ]
+            : '';
 
         return array(
             'use_shipping' => $use_shipping,
@@ -371,6 +419,7 @@ class Andreani_Api_Utils {
             'address_2'    => $destination_address_2,
             'postcode'     => self::normalize_postcode( $destination_postcode ),
             'city'         => $destination_city,
+            'state'        => $destination_state_name,
         );
     }
 
@@ -420,16 +469,33 @@ class Andreani_Api_Utils {
      * Prepara los productos para la orden de envío
      *
      * @param WC_Order $order Orden de WooCommerce
-     * @param bool $mostrar_sin_decimales Si mostrar precios sin decimales
-     * @return array Productos formateados para la orden
+     * @param bool     $mostrar_sin_decimales Si mostrar precios sin decimales
+     * @return array|WP_Error Productos formateados para la orden, o WP_Error con
+     *                        detalle (skipped, missing_dimensions) si no quedó
+     *                        ningún producto shippeable después de filtrar.
      */
     public static function prepare_products_for_orden($order, $mostrar_sin_decimales = false) {
-        $products = array();
+        $products              = array();
+        $skipped               = array();
+        $missing_dimensions    = array();
 
         foreach ($order->get_items() as $item_id => $item) {
             $product_id = $item->get_variation_id() ? $item->get_variation_id() : $item->get_product_id();
             $product = wc_get_product( $product_id );
-            if (!$product || !$product->needs_shipping()) {
+            if (!$product) {
+                $skipped[] = array(
+                    'item_id' => (int) $item_id,
+                    'name'    => $item->get_name(),
+                    'reason'  => 'product_not_found',
+                );
+                continue;
+            }
+            if (!$product->needs_shipping()) {
+                $skipped[] = array(
+                    'product_id' => (int) $product->get_id(),
+                    'name'       => $product->get_name(),
+                    'reason'     => 'needs_shipping_false',
+                );
                 continue;
             }
 
@@ -442,6 +508,21 @@ class Andreani_Api_Utils {
 
             if (!$product->get_weight()) {
                 Andreani_Utils::andreani_log("[ORDEN] Producto sin peso: \"{$product->get_name()}\" (ID: {$product->get_id()}) - usando peso por defecto", 'warning');
+            }
+
+            // Recolectar dimensiones faltantes (peso/largo/ancho/alto) — sirve para
+            // diagnóstico aunque el producto se incluya con default 1.
+            $missing_fields = array();
+            if (!$product->get_weight()) $missing_fields[] = 'peso';
+            if (!$product->get_width())  $missing_fields[] = 'ancho';
+            if (!$product->get_height()) $missing_fields[] = 'alto';
+            if (!$product->get_length()) $missing_fields[] = 'largo';
+            if (!empty($missing_fields)) {
+                $missing_dimensions[] = array(
+                    'product_id' => (int) $product->get_id(),
+                    'name'       => $product->get_name(),
+                    'missing'    => $missing_fields,
+                );
             }
 
             // Obtener bultos adicionales
@@ -481,6 +562,22 @@ class Andreani_Api_Utils {
                     'height' => $b_height,
                 );
             }
+        }
+
+        if (empty($products)) {
+            $order_id = $order->get_id();
+            Andreani_Utils::andreani_log(
+                "[ORDEN #{$order_id}] Sin productos válidos para envío - todos los items no requieren envío o no se pudieron resolver",
+                'error'
+            );
+            return new WP_Error(
+                'andreani_no_shippable_products',
+                'No hay productos válidos para envío en la orden',
+                array(
+                    'skipped'            => $skipped,
+                    'missing_dimensions' => $missing_dimensions,
+                )
+            );
         }
 
         return $products;

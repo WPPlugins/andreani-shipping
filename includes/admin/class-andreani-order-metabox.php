@@ -24,9 +24,6 @@ class Andreani_Order_Metabox {
 		add_action( 'add_meta_boxes', array( $this, 'register_metabox' ), 10, 2 );
 	}
 
-	/**
-	 * Registrar metabox
-	 */
 	public function register_metabox( $post_type, $post_or_order ) {
 		$order = $this->get_order_from_context( $post_type, $post_or_order );
 
@@ -78,9 +75,6 @@ class Andreani_Order_Metabox {
 		return 'shop_order';
 	}
 
-	/**
-	 * Verificar si el pedido usa envio Andreani
-	 */
 	private function order_has_andreani_shipping( $order ) {
 		foreach ( $order->get_shipping_methods() as $method ) {
 			if ( ANDREANI_SHIPPING_METHOD_ID === $method->get_method_id() ) {
@@ -90,9 +84,6 @@ class Andreani_Order_Metabox {
 		return false;
 	}
 
-	/**
-	 * Renderizar metabox
-	 */
 	public function render_metabox( $post_or_order ) {
 		$order = $post_or_order instanceof WC_Order ? $post_or_order : wc_get_order( $post_or_order->ID );
 
@@ -105,9 +96,6 @@ class Andreani_Order_Metabox {
 		include ANDREANI_PLUGIN_DIR . 'includes/admin/views/metabox-tracking.php';
 	}
 
-	/**
-	 * Obtener datos de envio del pedido
-	 */
 	private function get_order_shipping_data( $order ) {
 		$order_id     = $order->get_id();
 		$created      = (bool) $order->get_meta( '_order_andreani_created', true );
@@ -141,7 +129,12 @@ class Andreani_Order_Metabox {
 		$identifier_label = __( 'Nro. Seguimiento', 'andreani-shipping' );
 
 		if ( empty( $identifier ) && ! empty( $pedido_id ) ) {
-			$identifier = '#' . $order->get_order_number() . '-' . $pedido_id;
+			// Numero interno: persistido por save_order_response. Fallback al formato
+			// "#{order_number}-{pedido_id}" para órdenes pre-cambio de API.
+			$numero_interno = (string) $order->get_meta( '_order_andreani_numero_interno', true );
+			$identifier     = '' !== $numero_interno
+				? $numero_interno
+				: '#' . $order->get_order_number() . '-' . $pedido_id;
 			$identifier_label = __( 'ID Orden', 'andreani-shipping' );
 		}
 

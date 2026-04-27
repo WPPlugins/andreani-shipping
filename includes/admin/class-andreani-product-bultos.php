@@ -50,9 +50,8 @@ class Andreani_Product_Bultos {
 	/**
 	 * Determinar si un producto califica como Bigger según los umbrales de Andreani.
 	 *
-	 * Evalúa los totales combinados de todos los bultos (principal + adicionales):
-	 * - Peso: suma total de todos los bultos
-	 * - Suma de lados / lado máximo: el mayor entre todos los bultos
+	 * Combina principal + bultos adicionales: peso es la suma total; suma de lados y
+	 * lado máximo se quedan con el mayor entre todos los bultos.
 	 *
 	 * @param int $product_id ID del producto (o variación).
 	 * @return bool
@@ -172,7 +171,7 @@ class Andreani_Product_Bultos {
 	}
 
 	/**
-	 * Encolar assets solo en pantalla de edición de producto.
+	 * Encolar assets solo en la pantalla de edición de producto.
 	 *
 	 * @param string $hook Hook de la página actual.
 	 */
@@ -188,8 +187,8 @@ class Andreani_Product_Bultos {
 
 		wp_enqueue_style(
 			'andreani-product-bultos',
-			ANDREANI_PLUGIN_URL . 'includes/assets/css/product-bultos.css',
-			array(),
+			ANDREANI_PLUGIN_URL . 'includes/assets/css/views/admin-product-bultos.css',
+			array( 'andreani-core-base' ),
 			ANDREANI_PLUGIN_VERSION
 		);
 

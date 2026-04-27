@@ -89,8 +89,14 @@ class Andreani_Tracking_Display {
             $url = ANDREANI_CORPO_HISTORIAL_URL;
             $url_text = 'Descargar etiqueta';
         } else {
-            $pedido_id = (string) $order->get_meta( '_order_andreani_pedido_id', true );
-            $id = ! empty( $pedido_id ) ? '#' . $order->get_order_number() . '-' . $pedido_id : '';
+            // Numero interno: persistido por save_order_response. Fallback al formato
+            // "#{order_number}-{pedido_id}" para órdenes pre-cambio de API.
+            $numero_interno = (string) $order->get_meta( '_order_andreani_numero_interno', true );
+            if ( '' === $numero_interno ) {
+                $pedido_id = (string) $order->get_meta( '_order_andreani_pedido_id', true );
+                $numero_interno = ! empty( $pedido_id ) ? '#' . $order->get_order_number() . '-' . $pedido_id : '';
+            }
+            $id = $numero_interno;
             $id_label = 'ID Orden';
             $url = ANDREANI_PYME_HISTORIAL_URL;
             $url_text = 'Gestionar mis envíos';
@@ -292,9 +298,6 @@ class Andreani_Tracking_Display {
         return "<a href='" . esc_url( $url ) . "' target='_blank' class='button andreani-btn'>" . esc_html( $text ) . " " . $external_icon . "</a>";
     }
 
-    /**
-     * Renderiza botón de descarga de etiqueta (Corporativo)
-     */
     private static function render_download_label_button( $config ) {
         $order_id_raw = isset( $config['download_label_order_id'] ) ? $config['download_label_order_id'] : '';
         if ( empty( $order_id_raw ) ) {

@@ -21,6 +21,9 @@ class Andreani_Ajax_Handler {
 		add_action( 'wp_ajax_andreani_get_orders_for_bulk_shipped', array( $this, 'handle_get_orders_for_bulk_shipped' ) );
 		add_action( 'wp_ajax_andreani_export_shipments', array( $this, 'handle_export_shipments' ) );
 		add_action( 'wp_ajax_andreani_load_shipments_table', array( $this, 'handle_load_shipments_table' ) );
+		// El antiguo endpoint `andreani_load_shipment_detail` fue removido: el detalle
+		// se renderiza eager-loaded en `Andreani_Shipments_List::single_row()` y el toggle
+		// es 100% client-side. Una request stale a esa action recibe 0 (default `wp_die(0)`).
 	}
 
 	public function handle_retry_order() {
@@ -135,9 +138,6 @@ class Andreani_Ajax_Handler {
 		) );
 	}
 
-	/**
-	 * Marcar envío como enviado o editar tracking (Pyme y Corpo)
-	 */
 	public function handle_mark_shipped() {
 		check_ajax_referer( 'andreani_mark_shipped', 'nonce' );
 
@@ -363,17 +363,11 @@ class Andreani_Ajax_Handler {
 		}
 	}
 
-	/**
-	 * Obtener HTML de fila para actualización parcial
-	 */
 	private function get_row_html( $order_id ) {
 		$list_table = new Andreani_Shipments_List();
 		return $list_table->get_row_html( $order_id );
 	}
 
-	/**
-	 * Obtener órdenes elegibles para marcar como enviadas (Pyme y Corpo)
-	 */
 	public function handle_get_orders_for_bulk_shipped() {
 		check_ajax_referer( 'andreani_bulk_shipped', 'nonce' );
 
@@ -423,7 +417,6 @@ class Andreani_Ajax_Handler {
 				$has_pyme = true;
 			}
 
-			// Obtener ID de Andreani según tipo
 			$andreani_id = '';
 			if ( $is_pyme ) {
 				$andreani_id = $order->get_meta( '_order_andreani_pedido_id', true );
@@ -453,9 +446,6 @@ class Andreani_Ajax_Handler {
 		) );
 	}
 
-	/**
-	 * Marcar órdenes como enviadas masivamente (Pyme y Corpo)
-	 */
 	public function handle_bulk_mark_shipped() {
 		check_ajax_referer( 'andreani_bulk_shipped', 'nonce' );
 
@@ -666,8 +656,11 @@ class Andreani_Ajax_Handler {
 			$status_label = __( 'Error', 'andreani-shipping' );
 		}
 
-		$andreani_pedido_id = '';
-		if ( $data['is_pyme'] && ! empty( $data['pedido_id'] ) ) {
+		// Numero interno: persistido por save_order_response desde el response de la API
+		// intermedia. Para órdenes Pyme creadas antes del cambio de la API, fallback al
+		// formato aproximado "#{order_number}-{pedido_id}".
+		$andreani_pedido_id = (string) $order->get_meta( '_order_andreani_numero_interno', true );
+		if ( '' === $andreani_pedido_id && $data['is_pyme'] && ! empty( $data['pedido_id'] ) ) {
 			$andreani_pedido_id = '#' . $data['order_number'] . '-' . $data['pedido_id'];
 		}
 
@@ -751,9 +744,6 @@ class Andreani_Ajax_Handler {
 		return $csv;
 	}
 
-	/**
-	 * Cargar tabla de envíos via AJAX
-	 */
 	public function handle_load_shipments_table() {
 		check_ajax_referer( 'andreani_load_shipments', 'nonce' );
 

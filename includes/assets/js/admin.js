@@ -21,7 +21,7 @@
 
     init() {
       this.bindFormEvents();
-      this.initCollapsibleCards();
+      this.initProductsWarning();
       this.initCredentialField();
       this.initCpOrigenValidation();
       this.initRefreshContratos();
@@ -38,14 +38,8 @@
       });
     },
 
-    /* --- Collapsible Cards --- */
-    initCollapsibleCards() {
-      $('.andreani-settings-card--collapsible').on('click', '.andreani-settings-card__header', (e) => {
-        if ($(e.target).closest('.andreani-refresh-contratos, .andreani-badge, input, button:not(.andreani-settings-card__toggle)').length) return;
-        const $card = $(e.currentTarget).closest('.andreani-settings-card');
-        $card.toggleClass('andreani-settings-card--collapsed andreani-settings-card--expanded');
-      });
-
+    /* --- Products Warning (collapsible) --- */
+    initProductsWarning() {
       $('.andreani-products-warning').on('click', '.andreani-products-warning__header', (e) => {
         const $warning = $(e.currentTarget).closest('.andreani-products-warning');
         $warning.toggleClass('andreani-products-warning--collapsed andreani-products-warning--expanded');
@@ -59,10 +53,23 @@
 
       this.originalCredential = $field.val();
 
-      // Wrap field
+      // Bloquear autofill agresivo del browser (Chrome ignora autocomplete=off
+      // en password fields). Combo: new-password + readonly hasta primer focus.
+      $field.attr({
+        autocomplete: 'new-password',
+        autocorrect: 'off',
+        autocapitalize: 'off',
+        spellcheck: 'false',
+      });
+      if (!this.originalCredential) {
+        $field.attr('readonly', 'readonly');
+        $field.one('focus mousedown', function() {
+          $(this).removeAttr('readonly');
+        });
+      }
+
       $field.wrap('<div class="andreani-credential-wrapper"></div>');
 
-      // Add visibility toggle
       const $toggle = $('<span class="andreani-credential-toggle dashicons dashicons-visibility" title="Mostrar/ocultar credencial"></span>');
       $field.after($toggle);
       $toggle.on('click', function() {
@@ -71,16 +78,14 @@
         $toggle.toggleClass('dashicons-visibility dashicons-hidden');
       });
 
-      // Add cancel button
       const $cancel = $('<button type="button" class="andreani-cancel-edit">Cancelar</button>').hide();
       $field.closest('.andreani-credential-wrapper').after($cancel);
 
-      // Track changes
       $field.on('input', () => {
         const hasChanged = $field.val() !== this.originalCredential;
         $('.andreani-cancel-edit').toggle(hasChanged);
         $('.andreani-cliente-info').toggleClass('andreani-cliente-info--hidden', hasChanged);
-        $('.andreani-settings-card--contratos').toggleClass('andreani-settings-card--hidden', hasChanged);
+        $('.andreani-modos-panel--contratos').toggleClass('andreani-modos-panel--hidden', hasChanged);
       });
     },
 
@@ -88,7 +93,8 @@
       const $field = $('input[id*="hash_andreani"]');
       $field.val(this.originalCredential).blur();
       $('.andreani-cancel-edit').hide();
-      $('.andreani-cliente-info, .andreani-settings-card--contratos').removeClass('andreani-cliente-info--hidden andreani-settings-card--hidden');
+      $('.andreani-cliente-info').removeClass('andreani-cliente-info--hidden');
+      $('.andreani-modos-panel--contratos').removeClass('andreani-modos-panel--hidden');
     },
 
     /* --- CP Origen Status --- */
@@ -163,11 +169,16 @@
         $hidden.val(JSON.stringify(config));
       };
 
-      const updateStats = ($card) => {
-        const $modoCards = $card.find('.andreani-modo-card');
+      const updateStats = ($panel) => {
+        const $modoCards = $panel.find('.andreani-modo-card');
         const total = $modoCards.length;
         const enabled = $modoCards.find('.andreani-modo-enabled:checked').length;
-        $card.find('.andreani-contratos-stats__count').text(`${enabled}/${total}`);
+        const $stats = $panel.find('.andreani-contratos-stats');
+        $stats.find('.andreani-contratos-stats__count').text(`${enabled}/${total}`);
+        const state = enabled === total ? 'all' : (enabled > 0 ? 'partial' : 'none');
+        $stats
+          .removeClass('andreani-contratos-stats--all andreani-contratos-stats--partial andreani-contratos-stats--none')
+          .addClass(`andreani-contratos-stats--${state}`);
       };
 
       $cards
@@ -179,7 +190,7 @@
         .on('change', '.andreani-modo-enabled', (e) => {
           const $card = $(e.target).closest('.andreani-modo-card');
           $card.toggleClass('andreani-modo-card--disabled', !e.target.checked);
-          updateStats($card.closest('.andreani-settings-card'));
+          updateStats($card.closest('.andreani-modos-panel'));
           syncConfig();
         })
         .on('change', '.andreani-modo-costo-enabled', (e) => {
@@ -191,25 +202,32 @@
           syncConfig();
         })
         .on('input change', '.andreani-modo-costo, .andreani-modo-monto, .andreani-modo-motivo', syncConfig);
+
+      // Sync inicial: el hidden arranca con lo que PHP renderizó, pero forzamos una
+      // pasada para garantizar que refleje el estado actual de las cards ante cualquier
+      // desfasaje (ej. valor default vs card enabled por defecto).
+      syncConfig();
+
+      // Sync pre-submit: si algún change/input se perdió (race condition, evento
+      // interceptado por otro listener), este último sync captura el estado final
+      // antes de enviar el POST al server.
+      $hidden.closest('form').on('submit', syncConfig);
     },
 
     /* --- Simple Toggles (Cotizador) --- */
+    // El cotizador ahora usa un <select> binario (Desactivado/Activado).
+    // La visibilidad del info box (que contiene los subfields) la maneja initConditionalVisibility
+    // observando el valor del select cotizador_producto === "yes".
+    // Acá solo queda el listener que muestra/oculta el field "Posición" según el modo.
     initToggles() {
-      // Cotizador config
-      const $cotizador = $('.andreani-cotizador-config');
-      if ($cotizador.length) {
-        $cotizador.find('.andreani-cotizador-enabled').on('change', function() {
-          $cotizador.find('.andreani-cotizador-config__options').toggleClass('andreani-hidden', !this.checked);
-        });
-        $cotizador.find('.andreani-cotizador-modo').on('change', function() {
-          const isAuto = $(this).val() === 'auto';
-          $cotizador.find('.andreani-cotizador-config__posicion').toggleClass('andreani-hidden', !isAuto);
-          $cotizador.find('.andreani-cotizador-config__shortcode').toggleClass('andreani-hidden', isAuto);
-        });
-      }
+      // Delegación en document — el info box puede estar oculto al inicio (data-hidden="true")
+      // y los handlers directos en hidden elements no se disparan hasta que se muestran.
+      $(document).on('change', '.andreani-cotizador-modo', function() {
+        const isAuto = $(this).val() === 'auto';
+        $('.andreani-cotizador-config__posicion').toggleClass('andreani-hidden', !isAuto);
+      });
 
-      // Tooltip spacing
-      $('.andreani-settings-card .woocommerce-help-tip').css('margin-right', '12px');
+      $('.andr-tabs__panel .woocommerce-help-tip').css('margin-right', '12px');
     },
 
     /* --- Form Validation --- */
@@ -243,6 +261,8 @@
         }
         return false;
       }
+
+      $('.andreani-settings-wrapper').addClass('andreani-settings-wrapper--saving');
       return true;
     },
 
@@ -256,7 +276,11 @@
     showNotice(message, type = 'info') {
       $('.andreani-admin-notice').remove();
       const $notice = $(`<div class="notice notice-${type} is-dismissible andreani-admin-notice"><p>${message}</p><button type="button" class="notice-dismiss"></button></div>`);
-      ($('table.form-table').first().length ? $('table.form-table').first() : $('form').first()).before($notice);
+      let $target = $('.andr-tabs').first();
+      if (!$target.length) {
+        $target = $('table.form-table').filter((_, el) => !$(el).closest('.andreani-settings-hidden-fields').length).first();
+      }
+      ($target.length ? $target : $('form').first()).before($notice);
       $notice.find('.notice-dismiss').on('click', () => $notice.remove());
       if (type !== 'error') setTimeout(() => $notice.fadeOut(400, function() { $(this).remove(); }), 5000);
     }
@@ -294,14 +318,15 @@
         order: params.get('order') || '',
         client_type: params.get('client_type') || '',
         andreani_status: params.get('andreani_status') || '',
-        s: params.get('s') || ''
+        s: params.get('s') || '',
+        andreani_date_from: params.get('andreani_date_from') || '',
+        andreani_date_to: params.get('andreani_date_to') || ''
       };
     },
 
     bindEvents() {
       const self = this;
 
-      // Refresh button
       this.$refreshBtn.on('click', (e) => {
         e.preventDefault();
         if (!self.isLoading) {
@@ -355,7 +380,6 @@
         });
       });
 
-      // Filter button
       $(document).on('click', '#andreani-table-container #filter_action, #andreani-shipments-form #filter_action', (e) => {
         e.preventDefault();
         if (self.isLoading) return;
@@ -379,10 +403,17 @@
       const status = containerStatus !== undefined ? containerStatus :
                      (formStatus !== undefined ? formStatus : this.currentParams.andreani_status);
 
+      // Hidden inputs para los quick filter chips. Si el chip no fue activado,
+      // mantenemos el valor actual de currentParams (que puede venir de URL).
+      const dateFrom = $form.find('input[name="andreani_date_from"]').val();
+      const dateTo = $form.find('input[name="andreani_date_to"]').val();
+
       return {
         s: s !== undefined ? s : this.currentParams.s,
         client_type: clientType || '',
-        andreani_status: status || ''
+        andreani_status: status || '',
+        andreani_date_from: dateFrom !== undefined ? dateFrom : (this.currentParams.andreani_date_from || ''),
+        andreani_date_to: dateTo !== undefined ? dateTo : (this.currentParams.andreani_date_to || '')
       };
     },
 
@@ -395,26 +426,27 @@
       // Obtener parámetros ANTES de mostrar el loader (que borra los selectores)
       const formParams = this.getFormParams();
 
-      // Mostrar loader
       this.showLoader();
 
-      // Merge: currentParams <- formParams <- extraParams
-      // Si cambian filtros, resetear página a 1
+      // Merge order: currentParams ← formParams ← extraParams.
+      // Si cambian filtros, reseteamos paged a 1.
       const isFilterChange = extraParams.client_type !== undefined ||
                              extraParams.andreani_status !== undefined ||
                              extraParams.s !== undefined ||
+                             extraParams.andreani_date_from !== undefined ||
+                             extraParams.andreani_date_to !== undefined ||
                              (formParams.s !== this.currentParams.s) ||
                              (formParams.client_type !== this.currentParams.client_type) ||
-                             (formParams.andreani_status !== this.currentParams.andreani_status);
+                             (formParams.andreani_status !== this.currentParams.andreani_status) ||
+                             (formParams.andreani_date_from !== this.currentParams.andreani_date_from) ||
+                             (formParams.andreani_date_to !== this.currentParams.andreani_date_to);
 
       let mergedParams = $.extend({}, this.currentParams, formParams, extraParams);
 
-      // Si es un cambio de filtro, volver a página 1
       if (isFilterChange && !extraParams.paged) {
         mergedParams.paged = 1;
       }
 
-      // Actualizar params actuales
       this.currentParams = $.extend({}, mergedParams);
 
       const params = $.extend({}, mergedParams, {
@@ -428,6 +460,12 @@
             self.$container.html(res.data.html);
             AndreaniShipments.bindCopyEvents();
             self.updateUrl();
+            // Al recargar la tabla los rows expandidos desaparecen del DOM (el HTML
+            // nuevo trae todos los detail rows colapsados). Reseteamos el flag para
+            // mantener la consistencia del estado.
+            if (window.AndreaniRowExpander) {
+              window.AndreaniRowExpander.currentExpandedId = null;
+            }
           } else {
             self.showError(res.data?.message || self.t('table_error'));
           }
@@ -472,6 +510,8 @@
       if (this.currentParams.client_type) params.set('client_type', this.currentParams.client_type);
       if (this.currentParams.andreani_status) params.set('andreani_status', this.currentParams.andreani_status);
       if (this.currentParams.s) params.set('s', this.currentParams.s);
+      if (this.currentParams.andreani_date_from) params.set('andreani_date_from', this.currentParams.andreani_date_from);
+      if (this.currentParams.andreani_date_to) params.set('andreani_date_to', this.currentParams.andreani_date_to);
 
       const newUrl = window.location.pathname + '?' + params.toString();
       window.history.replaceState({}, '', newUrl);
@@ -492,7 +532,6 @@
       `;
       this.$container.html(errorHtml);
 
-      // Bind retry button
       this.$container.find('.andreani-table-error__retry').on('click', () => this.loadTable());
     },
 
@@ -536,7 +575,6 @@
         } catch {}
       };
 
-      // Restaurar estado: si el usuario lo expandió antes, expandir
       const expanded = getExpandedState();
       $('.andreani-notice--collapsible').each(function() {
         const key = $(this).data('collapse-key');
@@ -545,7 +583,6 @@
         }
       });
 
-      // Manejar click en header
       $(document).on('click', '.andreani-notice--collapsible .andreani-notice__header', function(e) {
         e.preventDefault();
         const $notice = $(this).closest('.andreani-notice');
@@ -574,11 +611,17 @@
     bindActionButtons() {
       const self = this;
 
-      // Retry order
       $(document).on('click', '.andreani-retry:not([disabled])', function(e) {
         e.preventDefault();
         const $btn = $(this);
         if ($btn.data('loading')) return;
+
+        const orderId = $btn.data('order-id');
+        const rollback = self.snapshotRow(orderId);
+        self.applyOptimistic(orderId, {
+          status: { class: 'pending', label: self.t('retry_loading') },
+          hideActions: ['andreani-retry']
+        });
 
         self.ajaxAction($btn, {
           action: $btn.data('action') || 'andreani_retry_order',
@@ -586,11 +629,11 @@
           loading: self.t('retry_loading'),
           success: self.t('retry_success'),
           error: self.t('retry_error'),
-          onSuccess: (res) => self.reloadAfterSuccess($btn, res.data?.row_html)
+          onSuccess: (res) => self.reloadAfterSuccess($btn, res.data?.row_html),
+          onFail: () => { if (rollback) rollback(); }
         });
       });
 
-      // Download label
       $(document).on('click', '.andreani-download-label:not([disabled])', function(e) {
         e.preventDefault();
         const $btn = $(this);
@@ -606,7 +649,6 @@
         });
       });
 
-      // Mark shipped
       $(document).on('click', '.andreani-mark-shipped', function(e) {
         e.preventDefault();
         const $btn = $(this);
@@ -622,7 +664,6 @@
         }
       });
 
-      // Inline confirm - accept
       $(document).on('click', '.andreani-confirm-yes', function(e) {
         e.preventDefault();
         e.stopPropagation();
@@ -632,17 +673,26 @@
         if (timeoutId) clearTimeout(timeoutId);
         $wrap.remove();
         $btn.show();
+
+        const orderId = $btn.data('order-id');
+        const rollback = self.snapshotRow(orderId);
+        self.applyOptimistic(orderId, {
+          status: { class: 'shipped', label: self.config.i18n?.shipped_label || 'Enviado' },
+          hideActions: ['andreani-mark-shipped'],
+          showActions: ['andreani-edit-tracking']
+        });
+
         self.ajaxAction($btn, {
           action: 'andreani_mark_shipped',
           nonce: self.config.nonce_shipped,
           loading: self.t('shipped_loading'),
           success: self.t('shipped_success'),
           error: self.t('shipped_error'),
-          onSuccess: (res) => self.reloadAfterSuccess($btn, res.data?.row_html)
+          onSuccess: (res) => self.reloadAfterSuccess($btn, res.data?.row_html),
+          onFail: () => { if (rollback) rollback(); }
         });
       });
 
-      // Inline confirm - cancel
       $(document).on('click', '.andreani-confirm-no', function(e) {
         e.preventDefault();
         e.stopPropagation();
@@ -654,7 +704,6 @@
         $btn.show();
       });
 
-      // Edit tracking
       $(document).on('click', '.andreani-edit-tracking', function(e) {
         e.preventDefault();
         const $btn = $(this);
@@ -676,7 +725,9 @@
     bindCopyEvents() {
       $(document).on('click', '.andreani-copy-number, .andreani-copy-click', function() {
         const $el = $(this);
-        const text = $el.data('tracking') || $el.data('copy-text') || $el.text().trim();
+        // Usar attr() en lugar de data() porque jQuery auto-parsea strings JSON
+        // a object (y luego se serializan como "[object Object]" al copiar).
+        const text = $el.attr('data-tracking') || $el.attr('data-copy-text') || $el.text().trim();
         if (!text) return;
 
         const copy = (txt) => {
@@ -697,6 +748,16 @@
           $el.addClass('copied');
           setTimeout(() => $el.removeClass('copied'), 1500);
         });
+      });
+
+      // Keyboard support para .andreani-copy-click con role="button" (e.g. code cards
+      // de shortcodes en settings → Checkout → modo Manual). Enter o Space disparan
+      // el click — así son accesibles via teclado.
+      $(document).on('keydown', '.andreani-copy-click[role="button"]', function(e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          $(this).trigger('click');
+        }
       });
     },
 
@@ -733,39 +794,44 @@
         $(this).closest('.andreani-metabox__error').toggleClass('andreani-metabox__error--collapsed andreani-metabox__error--expanded');
       });
 
-      // Metabox error copy
       $(document).on('click', '.andreani-metabox__error-copy', function(e) {
         e.preventDefault();
         const $btn = $(this);
         copyText($btn.attr('data-copy-text'), $btn);
       });
 
-      // Grid tooltip toggle
+      // attr() (no data()) — jQuery auto-parsea strings JSON y luego al copiar se
+      // serializan como "[object Object]".
       $(document).on('click', '.andreani-error-trigger', function(e) {
+        e.preventDefault();
         e.stopPropagation();
-        const $tooltip = $(this).siblings('.andreani-error-tooltip');
-        const wasVisible = $tooltip.is(':visible');
-        $('.andreani-error-tooltip').hide();
-        if (!wasVisible) {
-          $tooltip.show();
+        const $btn    = $(this);
+        const message = $btn.attr('data-error-message') || '';
+        const body    = $btn.attr('data-error-body') || '';
+        const payload = $btn.attr('data-error-payload') || '';
+        const $modal  = $('#andreani-error-modal');
+        if (!$modal.length) return;
+
+        $('#andreani-error-modal-message').text(message);
+        $('#andreani-error-modal-body').text(body || '—');
+        $('#andreani-error-modal-copy').attr('data-copy-text', payload);
+
+        $modal.find('.andr-tabs__item')
+          .removeClass('andr-tabs__item--active')
+          .attr('aria-selected', 'false');
+        $modal.find('.andr-tabs__item[data-tab="mensaje"]')
+          .addClass('andr-tabs__item--active')
+          .attr('aria-selected', 'true');
+        $modal.find('.andr-tabs__panel').removeClass('andr-tabs__panel--active');
+        $modal.find('.andr-tabs__panel[data-panel="mensaje"]').addClass('andr-tabs__panel--active');
+
+        // Si no hay body, ocultar la solapa "Request".
+        $modal.find('.andr-tabs__item[data-tab="request"]').toggle(!!body);
+
+        $modal.show();
+        if (typeof AndreaniShipments !== 'undefined' && typeof AndreaniShipments.centerModal === 'function') {
+          AndreaniShipments.centerModal($modal);
         }
-      });
-
-      // Grid tooltip copy
-      $(document).on('click', '.andreani-error-tooltip__copy', function(e) {
-        e.stopPropagation();
-        const $btn = $(this);
-        copyText($btn.attr('data-copy-text'), $btn);
-      });
-
-      // Close tooltip on outside click
-      $(document).on('click', function() {
-        $('.andreani-error-tooltip').hide();
-      });
-
-      // Prevent tooltip close when clicking inside
-      $(document).on('click', '.andreani-error-tooltip', function(e) {
-        e.stopPropagation();
       });
     },
 
@@ -773,30 +839,24 @@
     bindModalEvents() {
       const self = this;
 
-      // Init draggable modals
       this.initDraggableModals();
 
-      // Shipped modal
       const $shippedModal = $('#andreani-shipped-modal');
       if ($shippedModal.length) {
-        $shippedModal.on('click', '.andreani-modal__backdrop, .andreani-modal__close, .andreani-modal__cancel', () => self.closeModal('shipped'));
+        $shippedModal.on('click', '.andr-modal__backdrop, .andr-modal__close, .andreani-modal__backdrop, .andreani-modal__close, .andreani-modal__cancel', () => self.closeModal('shipped'));
         $shippedModal.on('click', '#andreani-confirm-shipped', () => self.confirmShipped());
 
-        // Unmark: show inline confirm
         $shippedModal.on('click', '#andreani-unmark-btn', function() {
           $(this).hide();
           $('#andreani-unmark-confirm').show();
         });
 
-        // Unmark: confirm
         $shippedModal.on('click', '.andreani-confirm-unmark-yes', () => self.unmarkShipped());
 
-        // Unmark: cancel
         $shippedModal.on('click', '.andreani-confirm-unmark-no', function() {
           $('#andreani-unmark-confirm').hide();
           $('#andreani-unmark-btn').show();
         });
-        // Use delegation for keypress to handle Enter key
         $shippedModal.on('keypress', '#andreani-tracking-input', function(e) {
           if (e.which === 13) {
             e.preventDefault();
@@ -805,18 +865,22 @@
         });
       }
 
-      // Bulk modal
       const $bulkModal = $('#andreani-bulk-shipped-modal');
       if ($bulkModal.length) {
-        $bulkModal.on('click', '.andreani-modal__backdrop, .andreani-modal__close, .andreani-modal__cancel', () => self.closeModal('bulk'));
+        $bulkModal.on('click', '.andr-modal__backdrop, .andr-modal__close, .andreani-modal__backdrop, .andreani-modal__close, .andreani-modal__cancel', () => self.closeModal('bulk'));
         $bulkModal.on('click', '#andreani-bulk-shipped-save', () => self.saveBulkShipped());
       }
 
-      // Escape key
+      const $errorModal = $('#andreani-error-modal');
+      if ($errorModal.length) {
+        $errorModal.on('click', '.andr-modal__backdrop, .andr-modal__close, .andreani-modal__backdrop, .andreani-modal__close', () => $errorModal.hide());
+      }
+
       $(document).on('keydown', (e) => {
         if (e.key === 'Escape') {
           if ($shippedModal.is(':visible')) self.closeModal('shipped');
           if ($bulkModal.is(':visible')) self.closeModal('bulk');
+          if ($errorModal.is(':visible')) $errorModal.hide();
         }
       });
     },
@@ -880,19 +944,18 @@
     initDraggableModals() {
       const self = this;
 
-      $('.andreani-modal__header[data-draggable="true"]').each(function() {
+      $('.andr-modal__header[data-draggable="true"], .andreani-modal__header[data-draggable="true"]').each(function() {
         const $header = $(this);
-        const $container = $header.closest('.andreani-modal__container');
+        const $container = $header.closest('.andr-modal__container');
 
         let isDragging = false;
         let startX, startY, startLeft, startTop;
 
         $header.on('mousedown', function(e) {
-          // Ignorar si se hace click en el botón de cerrar
-          if ($(e.target).closest('.andreani-modal__close').length) return;
+          if ($(e.target).closest('.andr-modal__close, .andreani-modal__close').length) return;
 
           isDragging = true;
-          $container.addClass('andreani-modal__container--dragging');
+          $container.addClass('andr-modal__container--dragging');
 
           const rect = $container[0].getBoundingClientRect();
           startX = e.clientX;
@@ -914,7 +977,7 @@
           let newLeft = startLeft + deltaX;
           let newTop = startTop + deltaY;
 
-          // Limitar dentro de la ventana
+          // Clamp al viewport para que no se pueda arrastrar fuera de la ventana.
           const maxLeft = window.innerWidth - $container.outerWidth();
           const maxTop = window.innerHeight - $container.outerHeight();
 
@@ -932,14 +995,14 @@
         $(document).on('mouseup.andreaniDrag', function() {
           if (isDragging) {
             isDragging = false;
-            $container.removeClass('andreani-modal__container--dragging');
+            $container.removeClass('andr-modal__container--dragging');
           }
         });
       });
     },
 
     centerModal($modal) {
-      const $container = $modal.find('.andreani-modal__container');
+      const $container = $modal.find('.andr-modal__container');
       const windowWidth = window.innerWidth;
       const windowHeight = window.innerHeight;
       const modalWidth = $container.outerWidth();
@@ -962,7 +1025,7 @@
         const $modal = $('#andreani-shipped-modal');
         const $input = $modal.find('#andreani-tracking-input');
         const $trackingRow = $('#andreani-shipped-item');
-        const $hint = $modal.find('.andreani-modal__hint');
+        const $hint = $modal.find('.andr-modal__hint, .andreani-modal__hint');
         const $corpoInfo = $('#andreani-corpo-info');
         const isEdit = data.isEdit;
         const isPyme = data.isPyme !== false; // Default true for mark shipped
@@ -970,28 +1033,24 @@
         $('#andreani-modal-order-id').val(data.orderId);
         $('#andreani-modal-edit-mode').val(isEdit ? 'true' : 'false');
 
-        // Format order display like bulk: "#51 - abc123" or just "#51"
+        // Mismo formato que el bulk: "#51 - abc123" o "#51" si no hay andreaniId.
         const andreaniId = data.andreaniId || '';
         const orderDisplay = andreaniId ? `#${data.orderNumber} - ${andreaniId}` : `#${data.orderNumber}`;
-        $('#andreani-modal-order-display').text(orderDisplay);
+        $('#andreani-modal-order-display').text(orderDisplay).attr('data-copy-text', orderDisplay);
 
-        // Reset input state
         $input.val(data.tracking || '').prop('disabled', false);
 
-        // Show/hide sections based on Pyme vs Corpo
         if (isPyme) {
-          // Pyme: show tracking input, hide corpo info
           $trackingRow.show();
           $trackingRow.find('.andreani-bulk-shipped__tracking-label, .andreani-bulk-shipped__input').show();
           $hint.show();
           $corpoInfo.hide();
         } else {
-          // Corpo: hide tracking input, show corpo info (only in edit mode)
+          // Corpo: ocultamos tracking input y solo mostramos corpo info en modo edit.
           $trackingRow.hide();
           $hint.hide();
 
           if (isEdit) {
-            // Populate corpo info
             const corpoTracking = data.corpoTracking || '';
             const deliveryMode = data.deliveryMode || '';
             const deliveryModeLabels = {
@@ -1010,16 +1069,15 @@
           }
         }
 
-        // Update modal title
         const title = isEdit
           ? (isPyme ? this.t('edit_tracking_title') : this.t('edit_status_title'))
           : this.t('mark_shipped_title');
         $('#andreani-modal-title').text(title);
 
-        // Show/hide unmark section (only in edit mode)
+        // Solo en modo edit aparece la unmark section.
         $('#andreani-unmark-section').toggle(isEdit);
 
-        // Show/hide confirm button (hide for Corpo in edit mode, only unmark available)
+        // Para Corpo en edit mode el unico flujo es unmark, asi que ocultamos confirm.
         $('#andreani-confirm-shipped').toggle(isPyme || !isEdit);
 
         $modal.show();
@@ -1036,8 +1094,7 @@
       if (type === 'shipped') {
         const $modal = $('#andreani-shipped-modal');
         $modal.hide();
-        // Reset position for next open
-        $modal.find('.andreani-modal__container').css({ left: '', top: '', transform: '', position: '' });
+        $modal.find('.andr-modal__container').css({ left: '', top: '', transform: '', position: '' });
         $('#andreani-modal-order-id, #andreani-tracking-input').val('');
         $('#andreani-modal-edit-mode').val('false');
         $('#andreani-modal-order-display').text('');
@@ -1046,11 +1103,9 @@
         $('#andreani-unmark-section').hide();
         $('#andreani-unmark-btn').show();
         $('#andreani-unmark-confirm').hide();
-        // Reset visibility
         $('#andreani-shipped-item').show();
         $('#andreani-shipped-item .andreani-bulk-shipped__tracking-label, #andreani-shipped-item .andreani-bulk-shipped__input').show();
-        $('.andreani-modal__hint').show();
-        // Reset corpo info
+        $('.andr-modal__hint, .andreani-modal__hint').show();
         $('#andreani-corpo-info').hide();
         $('#andreani-corpo-tracking').text('').attr('data-tracking', '');
         $('#andreani-corpo-order-display').text('');
@@ -1058,8 +1113,7 @@
       } else if (type === 'bulk') {
         const $modal = $('#andreani-bulk-shipped-modal');
         $modal.hide();
-        // Reset position for next open
-        $modal.find('.andreani-modal__container').css({ left: '', top: '', transform: '', position: '' });
+        $modal.find('.andr-modal__container').css({ left: '', top: '', transform: '', position: '' });
         $('#andreani-bulk-shipped-list').empty();
         $('#andreani-bulk-shipped-save').prop('disabled', false).text('Confirmar');
         $('#andreani-bulk-shipped-pyme-hint').hide();
@@ -1073,6 +1127,21 @@
       const isEdit = $('#andreani-modal-edit-mode').val() === 'true';
       const $btn = $('#andreani-confirm-shipped');
       const originalText = $btn.text();
+      const trackingValue = $('#andreani-tracking-input').val().trim();
+
+      const rollback = this.snapshotRow(orderId);
+      if (isEdit) {
+        this.applyOptimistic(orderId, {
+          tracking: trackingValue
+        });
+      } else {
+        this.applyOptimistic(orderId, {
+          status: { class: 'shipped', label: this.t('shipped_label') || 'Enviado' },
+          tracking: trackingValue,
+          hideActions: ['andreani-mark-shipped'],
+          showActions: ['andreani-edit-tracking']
+        });
+      }
 
       $btn.prop('disabled', true).text(this.t('shipped_loading'));
 
@@ -1080,7 +1149,7 @@
         action: 'andreani_mark_shipped',
         nonce: this.config.nonce_shipped,
         order_id: orderId,
-        tracking_number: $('#andreani-tracking-input').val().trim(),
+        tracking_number: trackingValue,
         edit_mode: isEdit ? 'true' : 'false'
       })
       .done((res) => {
@@ -1091,11 +1160,13 @@
             this.updateRow(orderId, res.data.row_html);
           }
         } else {
-          this.showNotice($('#andreani-shipped-modal .andreani-modal__body'), res.data?.message || this.t('shipped_error'), 'error');
+          if (rollback) rollback();
+          this.showNotice($('#andreani-shipped-modal .andr-modal__body, #andreani-shipped-modal .andreani-modal__body'), res.data?.message || this.t('shipped_error'), 'error');
         }
       })
       .fail(() => {
-        this.showNotice($('#andreani-shipped-modal .andreani-modal__body'), this.t('network_error'), 'error');
+        if (rollback) rollback();
+        this.showNotice($('#andreani-shipped-modal .andr-modal__body, #andreani-shipped-modal .andreani-modal__body'), this.t('network_error'), 'error');
       })
       .always(() => {
         $btn.prop('disabled', false).text(originalText);
@@ -1108,6 +1179,13 @@
 
       const $confirmBtn = $('.andreani-confirm-unmark-yes');
       const $cancelBtn = $('.andreani-confirm-unmark-no');
+
+      // Unmark: el status pre-shipped exacto (ready/awaiting/error/pending) y el tracking
+      // previo dependen del estado del backend (Pyme vs Corpo, contract refresh, etc.) y
+      // son complejos de calcular client-side. Capturamos snapshot para rollback en fallo
+      // y dejamos que el row server-rendered reemplace al volver. El feedback inmediato
+      // lo da el cierre del modal en .done(success).
+      const rollback = this.snapshotRow(orderId);
 
       $confirmBtn.prop('disabled', true).html('<span class="dashicons dashicons-update andreani-spin"></span>');
       $cancelBtn.prop('disabled', true);
@@ -1125,13 +1203,15 @@
             this.updateRow(orderId, res.data.row_html);
           }
         } else {
-          this.showNotice($('#andreani-shipped-modal .andreani-modal__body'), res.data?.message || this.t('unmark_error'), 'error');
+          if (rollback) rollback();
+          this.showNotice($('#andreani-shipped-modal .andr-modal__body, #andreani-shipped-modal .andreani-modal__body'), res.data?.message || this.t('unmark_error'), 'error');
           $('#andreani-unmark-confirm').hide();
           $('#andreani-unmark-btn').show();
         }
       })
       .fail(() => {
-        this.showNotice($('#andreani-shipped-modal .andreani-modal__body'), this.t('network_error'), 'error');
+        if (rollback) rollback();
+        this.showNotice($('#andreani-shipped-modal .andr-modal__body, #andreani-shipped-modal .andreani-modal__body'), this.t('network_error'), 'error');
         $('#andreani-unmark-confirm').hide();
         $('#andreani-unmark-btn').show();
       })
@@ -1220,11 +1300,11 @@
             });
           }
         } else {
-          self.showNotice($('#andreani-bulk-shipped-modal .andreani-modal__body'), res.data?.message || self.t('bulk_shipped_error'), 'error');
+          self.showNotice($('#andreani-bulk-shipped-modal .andr-modal__body, #andreani-bulk-shipped-modal .andreani-modal__body'), res.data?.message || self.t('bulk_shipped_error'), 'error');
         }
       })
       .fail(() => {
-        self.showNotice($('#andreani-bulk-shipped-modal .andreani-modal__body'), self.t('network_error'), 'error');
+        self.showNotice($('#andreani-bulk-shipped-modal .andr-modal__body, #andreani-bulk-shipped-modal .andreani-modal__body'), self.t('network_error'), 'error');
       })
       .always(() => {
         $btn.prop('disabled', false).text(originalText);
@@ -1233,10 +1313,8 @@
 
     /* --- Utilities --- */
     showInlineConfirm($btn) {
-      // Ocultar botón original
       $btn.hide();
 
-      // Crear confirmación inline
       const $confirm = $(`
         <span class="andreani-inline-confirm">
           <span class="andreani-inline-confirm__text">¿Confirmar?</span>
@@ -1282,34 +1360,142 @@
             this.showNotice($btn, res.data?.message || opts.success, 'success');
             opts.onSuccess?.(res);
           } else {
+            opts.onFail?.(res);
             this.showNotice($btn, res.data?.message || opts.error, res.data?.type || 'error');
           }
         })
-        .fail(() => this.showNotice($btn, this.t('network_error'), 'error'))
+        .fail(() => {
+          opts.onFail?.();
+          this.showNotice($btn, this.t('network_error'), 'error');
+        })
         .always(() => {
           $btn.data('loading', false).prop('disabled', false).html(originalHtml);
         });
     },
 
     reloadAfterSuccess($btn, rowHtml) {
-      $btn.html('<span class="dashicons dashicons-yes-alt"></span>');
-      setTimeout(() => {
-        if (rowHtml) {
-          this.updateRow($btn.data('order-id'), rowHtml);
-        } else if (typeof AndreaniTableLoader !== 'undefined' && AndreaniTableLoader.loadTable) {
-          AndreaniTableLoader.loadTable();
-        } else {
-          location.reload();
+      // Reemplazo inmediato del row con HTML server-rendered: es idempotente con la
+      // actualización optimista ya aplicada al click, así que no hace falta delay.
+      if (rowHtml) {
+        this.updateRow($btn.data('order-id'), rowHtml);
+      } else if (typeof AndreaniTableLoader !== 'undefined' && AndreaniTableLoader.loadTable) {
+        AndreaniTableLoader.loadTable();
+      } else {
+        location.reload();
+      }
+    },
+
+    /**
+     * Toma snapshot del row + detail-row actuales para poder hacer rollback.
+     * Retorna funcion que restaura el HTML al estado anterior. Si no hay row,
+     * retorna null.
+     */
+    snapshotRow(orderId) {
+      const $row = $(`tr[data-order-id="${orderId}"]`);
+      const $detail = $(`tr.andreani-detail-row[data-detail-for="${orderId}"]`);
+      if (!$row.length) return null;
+
+      const rowHtml = $row[0].outerHTML;
+      const detailHtml = $detail.length ? $detail[0].outerHTML : '';
+      const wasExpanded = $row.hasClass('andreani-row--expanded');
+      const self = this;
+
+      return () => {
+        const $current = $(`tr[data-order-id="${orderId}"]`);
+        const $currentDetail = $(`tr.andreani-detail-row[data-detail-for="${orderId}"]`);
+        if (!$current.length) return;
+
+        $currentDetail.remove();
+        $current.replaceWith(rowHtml);
+
+        if (detailHtml) {
+          $(`tr[data-order-id="${orderId}"]`).after(detailHtml);
         }
-      }, 500);
+
+        if (wasExpanded) {
+          $(`tr[data-order-id="${orderId}"]`).addClass('andreani-row--expanded');
+          $(`tr.andreani-detail-row[data-detail-for="${orderId}"]`).addClass('andreani-detail-row--visible');
+          if (typeof window.AndreaniRowExpander !== 'undefined') {
+            window.AndreaniRowExpander.currentExpandedId = orderId;
+          }
+        }
+
+        self.bindCopyEvents();
+      };
+    },
+
+    /**
+     * Aplica cambios visuales optimistas a un row (sin esperar al server).
+     * @param {string|number} orderId
+     * @param {object} changes
+     *   - status:        { class: 'shipped|ready|awaiting|error|pending', label: 'Enviado' }
+     *   - tracking:      string (display de la columna seguimiento). String vacio = "-".
+     *   - hideActions:   array de classnames de botones a ocultar (.andreani-mark-shipped, etc)
+     *   - showActions:   array de classnames a mostrar
+     */
+    applyOptimistic(orderId, changes) {
+      const $row = $(`tr[data-order-id="${orderId}"]`);
+      if (!$row.length || !changes) return;
+
+      if (changes.status) {
+        const $status = $row.find('.andr-status').first();
+        if ($status.length) {
+          $status
+            .attr('class', `andr-status andr-status--${changes.status.class}`)
+            .text(changes.status.label);
+        }
+      }
+
+      if (typeof changes.tracking !== 'undefined') {
+        const $cell = $row.find('td.column-tracking');
+        if ($cell.length) {
+          if (changes.tracking) {
+            const safe = $('<div>').text(changes.tracking).html();
+            $cell.html(`<code class="andreani-tracking-code andreani-copy-click" data-tracking="${safe}" title="Click para copiar">${safe}</code>`);
+          } else {
+            $cell.html('<span class="andreani-tracking--empty">-</span>');
+          }
+        }
+      }
+
+      if (Array.isArray(changes.hideActions)) {
+        changes.hideActions.forEach((cls) => {
+          const sel = cls.charAt(0) === '.' ? cls : `.${cls}`;
+          $row.find(sel).hide();
+        });
+      }
+      if (Array.isArray(changes.showActions)) {
+        changes.showActions.forEach((cls) => {
+          const sel = cls.charAt(0) === '.' ? cls : `.${cls}`;
+          $row.find(sel).show();
+        });
+      }
     },
 
     updateRow(orderId, rowHtml) {
       const $row = $(`tr[data-order-id="${orderId}"]`);
-      if ($row.length && rowHtml) {
-        $row.replaceWith(rowHtml);
-        this.bindCopyEvents();
+      if (!$row.length || !rowHtml) return;
+
+      // El single_row del PHP genera <tr>+<tr.andreani-detail-row>. Si reemplazamos solo
+      // el <tr>, el detail-row hermano queda stale. Lo removemos antes y re-aplicamos
+      // el estado de expansion si correspondia.
+      const $oldDetail = $(`tr.andreani-detail-row[data-detail-for="${orderId}"]`);
+      const wasExpanded = $row.hasClass('andreani-row--expanded');
+
+      $oldDetail.remove();
+      $row.replaceWith(rowHtml);
+
+      if (wasExpanded) {
+        const $newRow = $(`tr[data-order-id="${orderId}"]`);
+        const $newDetail = $(`tr.andreani-detail-row[data-detail-for="${orderId}"]`);
+        $newRow.addClass('andreani-row--expanded');
+        $newDetail.addClass('andreani-detail-row--visible');
+        if (typeof window.AndreaniRowExpander !== 'undefined') {
+          window.AndreaniRowExpander.currentExpandedId = orderId;
+        }
       }
+
+      this.bindCopyEvents();
     },
 
     downloadFile(data, filename, type) {
@@ -1339,18 +1525,57 @@
     },
 
     showNotice($el, message, type) {
-      const $container = $el.closest('.andreani-metabox, .andreani-shipments-wrap, .woocommerce-column--andreani, .andreani-modal__body');
-
-      if (!$container.length && typeof AndreaniAdmin !== 'undefined') {
-        AndreaniAdmin.showNotice(message, type);
+      // Modales: el notice queda DENTRO del modal (scopea el feedback al flow).
+      // OJO: solo si el $el sigue en el DOM. Si el botón disparador fue reemplazado
+      // por un rollback optimista, $el ya no está dentro de ningún modal.
+      const $modalBody = ($el && $el.length && jQuery.contains(document, $el[0]))
+        ? $el.closest('.andr-modal__body, .andreani-modal__body')
+        : $();
+      if ($modalBody.length) {
+        $modalBody.find('.andreani-temp-notice').remove();
+        const $modalNotice = $(`<div class="notice notice-${type || 'info'} andreani-temp-notice is-dismissible"><p>${escapeHtml(message)}</p></div>`);
+        $modalNotice.append($('<button type="button" class="notice-dismiss">').on('click', () => $modalNotice.fadeOut(function() { $(this).remove(); })));
+        $modalBody.prepend($modalNotice);
+        if (type !== 'error') {
+          setTimeout(() => $modalNotice.fadeOut(function() { $(this).remove(); }), 5000);
+        }
         return;
       }
 
-      $container.find('.andreani-temp-notice').remove();
+      // Slot admin estándar: container dedicado como hijo directo del wrap de
+      // envíos, justo después de <hr class="wp-header-end">. Lo buscamos por
+      // selector documental (no dependemos del $el). El motivo: el botón retry
+      // hace optimistic + rollback, y al fallar el rollback reemplaza el <tr>
+      // ANTES de que llegue acá. El $el original ya no está en el DOM, entonces
+      // $el.closest('.wrap') devuelve vacío y el notice cae a fallbacks raros
+      // (que pueden terminar pintándolo dentro del card de error del detalle).
+      const $wrap = $('.andreani-shipments-wrap').first();
+      if (!$wrap.length) {
+        if (typeof AndreaniAdmin !== 'undefined') AndreaniAdmin.showNotice(message, type);
+        return;
+      }
+
+      let $noticeContainer = $wrap.children('.andreani-notices-container').first();
+      if (!$noticeContainer.length) {
+        $noticeContainer = $('<div class="andreani-notices-container"></div>');
+        const $headerEnd = $wrap.children('.wp-header-end').first();
+        if ($headerEnd.length) {
+          $headerEnd.after($noticeContainer);
+        } else {
+          $wrap.prepend($noticeContainer);
+        }
+      }
+
+      $noticeContainer.find('.andreani-temp-notice').remove();
       const $notice = $(`<div class="notice notice-${type || 'info'} andreani-temp-notice is-dismissible"><p>${escapeHtml(message)}</p></div>`);
       $notice.append($('<button type="button" class="notice-dismiss">').on('click', () => $notice.fadeOut(function() { $(this).remove(); })));
-      $container.prepend($notice);
-      setTimeout(() => $notice.fadeOut(function() { $(this).remove(); }), 5000);
+      $noticeContainer.append($notice);
+
+      // Los errores quedan visibles hasta que el user los cierre (igual que
+      // AndreaniAdmin.showNotice). Info/success/warning se auto-cierran a los 5s.
+      if (type !== 'error') {
+        setTimeout(() => $notice.fadeOut(function() { $(this).remove(); }), 5000);
+      }
     },
 
     escapeHtml: escapeHtml,
@@ -1361,15 +1586,508 @@
   };
 
   /* ========================================
+   * INFO BOX — card expandible/colapsable
+   * ======================================== */
+  const AndreaniInfoBox = {
+
+    init() {
+      this.initConditionalVisibility();
+      this.bindToggle();
+    },
+
+    /**
+     * Evalúa la visibilidad condicional de cada info box.
+     * Soporta dos mecanismos:
+     *   1. data-show-when-field / data-show-when-value — observa un <select> de WC settings
+     *      (el id del field en WC es woocommerce_{method_id}_{field_key}).
+     *   2. data-show-when-checkbox — observa un checkbox por clase CSS (para campos custom
+     *      como .andreani-cotizador-enabled que no son fields WC estándar).
+     */
+    initConditionalVisibility() {
+      const self = this;
+
+      $('.andreani-info-box-wrapper').each(function() {
+        const $row = $(this);
+        const watchField    = $row.data('show-when-field');
+        const watchValue    = $row.data('show-when-value');
+        const watchCheckbox = $row.data('show-when-checkbox');
+
+        if (watchField) {
+          // Buscar el field WC por sufijo de nombre o id (WC genera ids como woocommerce_{id}_{key})
+          const $watched = $('[name$="_' + watchField + '"], [id$="_' + watchField + '"]').first();
+          if (!$watched.length) return;
+
+          const updateVisibility = () => {
+            const currentValue = $watched.val();
+            const shouldShow = (currentValue === String(watchValue));
+            self.setRowVisibility($row, shouldShow);
+          };
+
+          $watched.on('change', updateVisibility);
+          // Forzar evaluación inicial (el PHP puede haber puesto data-hidden="true" como seguridad)
+          updateVisibility();
+        } else if (watchCheckbox) {
+          // Mecanismo alternativo: checkbox por clase CSS (ej: .andreani-cotizador-enabled)
+          const $watched = $('.' + watchCheckbox).first();
+          if (!$watched.length) return;
+
+          const updateVisibilityCheckbox = () => {
+            const shouldShow = $watched.is(':checked');
+            self.setRowVisibility($row, shouldShow);
+          };
+
+          $watched.on('change', updateVisibilityCheckbox);
+          // Evaluación inicial (el PHP ya calculó el estado, pero sincronizamos por si acaso)
+          updateVisibilityCheckbox();
+        }
+      });
+    },
+
+    /**
+     * Muestra u oculta la fila del info box y, cuando se muestra,
+     * abre el box si data-initial-open="true".
+     *
+     * @param {jQuery} $row      La fila .andreani-info-box-wrapper
+     * @param {boolean} shouldShow Verdadero si debe ser visible
+     */
+    setRowVisibility($row, shouldShow) {
+      $row.attr('data-hidden', !shouldShow);
+
+      if (shouldShow) {
+        const $box = $row.find('.andreani-info-box');
+        // Si el PHP indicó que debe abrirse al hacerse visible, aplicarlo
+        if ($box.data('initial-open') === true || $box.attr('data-initial-open') === 'true') {
+          $box.attr('data-open', 'true');
+          $row.find('.andreani-info-box__header').attr('aria-expanded', 'true');
+        }
+      }
+    },
+
+    /**
+     * Toggle expand/collapse al hacer click en el header del info box.
+     * Usa delegación para soportar boxes generados dinámicamente.
+     */
+    bindToggle() {
+      $(document).on('click', '.andreani-info-box__header', function() {
+        const $box   = $(this).closest('.andreani-info-box');
+        const isOpen = $box.attr('data-open') === 'true';
+        $box.attr('data-open', !isOpen);
+        $(this).attr('aria-expanded', !isOpen);
+      });
+    }
+
+  };
+
+  /**
+   * AndreaniTabs — solapas horizontales (.andr-tabs).
+   * Persistencia: localStorage por data-tabs (id único).
+   */
+  const AndreaniTabs = {
+    init() {
+      $(document).on('click', '.andr-tabs__item', function() {
+        const $btn = $(this);
+        const $tabs = $btn.closest('.andr-tabs');
+        const target = $btn.attr('data-tab');
+        if (!target) return;
+
+        $tabs.find('.andr-tabs__item')
+          .removeClass('andr-tabs__item--active')
+          .attr('aria-selected', 'false');
+        $btn.addClass('andr-tabs__item--active').attr('aria-selected', 'true');
+
+        $tabs.find('.andr-tabs__panel').removeClass('andr-tabs__panel--active');
+        $tabs.find('[data-panel="' + target + '"]').addClass('andr-tabs__panel--active');
+
+        const tabsId = $tabs.attr('data-tabs');
+        if (tabsId && window.localStorage) {
+          try { localStorage.setItem('andr-tabs-' + tabsId, target); } catch (e) {}
+        }
+      });
+
+      // Soporta navegación cross-tab desde botones de empty-states/CTAs:
+      // <button data-goto-tab="cuenta"> dispara el click del tab correspondiente.
+      $(document).on('click', '[data-goto-tab]', function(e) {
+        e.preventDefault();
+        const target = $(this).attr('data-goto-tab');
+        if (!target) return;
+        const $tabs = $(this).closest('.andr-tabs').length
+          ? $(this).closest('.andr-tabs')
+          : $('.andr-tabs').first();
+        $tabs.find('.andr-tabs__item[data-tab="' + target + '"]').trigger('click');
+      });
+
+      $('.andr-tabs[data-tabs]').each(function() {
+        const $tabs = $(this);
+        const tabsId = $tabs.attr('data-tabs');
+        if (!tabsId || !window.localStorage) return;
+        let saved;
+        try { saved = localStorage.getItem('andr-tabs-' + tabsId); } catch (e) { return; }
+        if (saved && $tabs.find('[data-tab="' + saved + '"]').length) {
+          $tabs.find('[data-tab="' + saved + '"]').trigger('click');
+        }
+      });
+    }
+  };
+
+  /**
+   * AndreaniGrid — stats bar + quick filters de la tabla de envíos.
+   *  - .andreani-stat-card[data-status-filter] (mutuamente exclusivos)
+   *  - .andreani-chip[data-quick-filter]      (combinables, salvo reset)
+   * Sincroniza con AndreaniTableLoader vía hidden inputs y `<select name="andreani_status">`.
+   */
+  const AndreaniGrid = {
+    init() {
+      const $wrap = $('.andreani-shipments-wrap');
+      if (!$wrap.length) return;
+
+      this.bindStatCards();
+      this.bindQuickFilters();
+      this.syncFromUrl();
+    },
+
+    /**
+     * Restaurar el estado visual de chips desde los query params iniciales
+     * (deep-link friendly: si recargo la pagina con ?andreani_status=error vuelvo
+     * a ver el chip "Solo errores" activo).
+     */
+    syncFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+
+      // Helper para activar un chip respetando los atributos ARIA correctos
+      // (pressed para botones toggle, checked para chips dentro de un radiogroup).
+      const activateChip = ($chip) => {
+        $chip.addClass('andreani-chip--active')
+             .attr('aria-pressed', 'true')
+             .attr('aria-checked', 'true');
+      };
+
+      // Status: CSV (errors,pending,ready) → cada token activa su chip. Aceptamos
+      // 'error' (singular legacy del select dropdown) como alias de 'errors'.
+      const statusRaw = params.get('andreani_status') || '';
+      const statusChipMap = { error: 'errors', errors: 'errors', pending: 'pending', ready: 'ready' };
+      statusRaw.split(',').map(s => s.trim()).filter(Boolean).forEach(s => {
+        const chipKey = statusChipMap[s];
+        if (chipKey) {
+          activateChip($('.andreani-chip[data-quick-filter="' + chipKey + '"]'));
+        }
+      });
+
+      // Fecha: comparamos contra los rangos que generan "Hoy" / "Esta semana" / "Últimos 15 días".
+      // Solo se activa el chip si el valor coincide exactamente; de lo contrario
+      // se asume que es un filtro de fecha custom y ningún chip queda activo.
+      const dateFrom = params.get('andreani_date_from') || '';
+      if (dateFrom) {
+        if (dateFrom === this.startOfToday()) {
+          activateChip($('.andreani-chip[data-quick-filter="today"]'));
+        } else if (dateFrom === this.startOfWeek()) {
+          activateChip($('.andreani-chip[data-quick-filter="week"]'));
+        } else if (dateFrom === this.startOfDaysAgo(15)) {
+          activateChip($('.andreani-chip[data-quick-filter="last-15"]'));
+        }
+      }
+
+      // Mostrar el botón "Limpiar filtros" si quedó algún chip activo.
+      this.updateResetVisibility();
+    },
+
+    bindStatCards() {
+      const self = this;
+
+      $(document).on('click', '.andreani-stat-card[data-status-filter]', function(e) {
+        e.preventDefault();
+        const $card = $(this);
+        const filter = $card.data('status-filter') || '';
+        const wasActive = $card.hasClass('andreani-stat-card--active');
+
+        // Mutuamente excluyentes: limpiar todas las cards
+        $('.andreani-stat-card').removeClass('andreani-stat-card--active').attr('aria-pressed', 'false');
+
+        // Mapeo: "not_created" en la card === '' (vacio) en el server porque el filtro
+        // server-side de status no tiene una opcion explicita "pendiente". Pendientes = sin
+        // _order_andreani_created y sin _andreani_last_error. Lo aproximamos enviando
+        // andreani_status='' y dejando que el conteo de la stats bar haga la diferencia.
+        // Para "Pendientes" usamos el chip dedicado (data-quick-filter="pending") que SI
+        // setea andreani_status='not_created' (no existe en server, asi que cae a "todos");
+        // la solucion definitiva queda anotada para una proxima fase.
+        let serverStatus = '';
+        if (!wasActive) {
+          $card.addClass('andreani-stat-card--active').attr('aria-pressed', 'true');
+          // Las stat cards que SI tienen contraparte server-side: success / shipped / error
+          if (filter === 'success' || filter === 'shipped' || filter === 'error') {
+            serverStatus = filter;
+          }
+          // 'not_created' lo dejamos vacio: el server no soporta ese filtro hoy,
+          // pero el highlight de la card persiste para feedback visual.
+        }
+
+        // Reflejar en el <select name="andreani_status"> y en el form
+        $('select[name="andreani_status"]').val(serverStatus);
+
+        // Forzar reload del table loader con el nuevo status
+        if (window.AndreaniTableLoader && AndreaniTableLoader.loadTable) {
+          AndreaniTableLoader.loadTable({ andreani_status: serverStatus });
+        }
+      });
+    },
+
+    bindQuickFilters() {
+      const self = this;
+
+      $(document).on('click', '.andreani-chip[data-quick-filter]', function(e) {
+        e.preventDefault();
+        const $chip = $(this);
+        const filter = $chip.data('quick-filter') || '';
+        const wasActive = $chip.hasClass('andreani-chip--active');
+
+        // Reset = limpia todo
+        if (filter === 'reset') {
+          self.resetAll();
+          return;
+        }
+
+        // Mutual exclusivity solo para el grupo "date" (rango de fecha es excluyente).
+        // El grupo "status" es multi-select: el merchant puede combinar Listos +
+        // Pendientes + Errores. Click sobre uno activo siempre toggle off.
+        const group = $chip.data('filter-group') || '';
+
+        if (wasActive) {
+          $chip.removeClass('andreani-chip--active')
+               .attr('aria-pressed', 'false')
+               .attr('aria-checked', 'false');
+        } else {
+          if (group === 'date') {
+            $('.andreani-chip[data-filter-group="date"]')
+              .removeClass('andreani-chip--active')
+              .attr('aria-pressed', 'false')
+              .attr('aria-checked', 'false');
+          }
+          $chip.addClass('andreani-chip--active')
+               .attr('aria-pressed', 'true')
+               .attr('aria-checked', 'true');
+        }
+
+        self.updateResetVisibility();
+
+        const extraParams = self.computeExtraParams();
+        if (window.AndreaniTableLoader && AndreaniTableLoader.loadTable) {
+          AndreaniTableLoader.loadTable(extraParams);
+        }
+      });
+    },
+
+    /**
+     * Toggle del modificador --has-active en el contenedor de chips. El chip
+     * "Limpiar filtros" solo se ve cuando hay al menos un chip activo (que no sea reset).
+     */
+    updateResetVisibility() {
+      const $container = $('.andreani-quick-filters');
+      const hasActive = $container.find('.andreani-chip.andreani-chip--active').not('.andreani-chip--reset').length > 0;
+      $container.toggleClass('andreani-quick-filters--has-active', hasActive);
+    },
+
+    /**
+     * Lee el estado de TODOS los chips activos y construye los extraParams para loadTable.
+     * Grupo `date`: mutual exclusivity → un único valor.
+     * Grupo `status`: multi-select → CSV con todos los activos. El server-side acepta
+     * `errors,pending,ready` y filtra OR contra el shipping_status runtime.
+     */
+    computeExtraParams() {
+      const params = {
+        andreani_date_from: '',
+        andreani_date_to: '',
+        andreani_status: ''
+      };
+
+      const statusValues = [];
+
+      $('.andreani-chip.andreani-chip--active').each(function() {
+        const f = $(this).data('quick-filter');
+        if (f === 'today') {
+          params.andreani_date_from = AndreaniGrid.startOfToday();
+        } else if (f === 'week') {
+          params.andreani_date_from = AndreaniGrid.startOfWeek();
+        } else if (f === 'last-15') {
+          params.andreani_date_from = AndreaniGrid.startOfDaysAgo(15);
+        } else if (f === 'errors' || f === 'pending' || f === 'ready') {
+          statusValues.push(f);
+        }
+      });
+
+      params.andreani_status = statusValues.join(',');
+
+      // Sincronizar el form (hidden inputs) — AndreaniTableLoader.getFormParams los lee de ahi.
+      $('input[name="andreani_date_from"]').val(params.andreani_date_from);
+      $('input[name="andreani_date_to"]').val(params.andreani_date_to);
+      $('select[name="andreani_status"]').val(params.andreani_status);
+
+      return params;
+    },
+
+    resetAll() {
+      $('.andreani-chip').removeClass('andreani-chip--active').attr('aria-pressed', 'false').attr('aria-checked', 'false');
+      $('.andreani-quick-filters').removeClass('andreani-quick-filters--has-active');
+
+      $('input[name="andreani_date_from"]').val('');
+      $('input[name="andreani_date_to"]').val('');
+      $('select[name="andreani_status"]').val('');
+      $('select[name="client_type"]').val('');
+      $('input[name="s"]').val('');
+
+      if (window.AndreaniTableLoader && AndreaniTableLoader.loadTable) {
+        AndreaniTableLoader.loadTable({
+          andreani_status: '',
+          client_type: '',
+          s: '',
+          andreani_date_from: '',
+          andreani_date_to: ''
+        });
+      }
+    },
+
+    /**
+     * Inicio del dia local (00:00:00 hoy) en formato Y-m-d H:i:s,
+     * que es lo que entiende `wc_get_orders` con `date_after`.
+     */
+    startOfToday() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d} 00:00:00`;
+    },
+
+    /**
+     * Lunes de esta semana 00:00:00. Convencion ISO (lunes = primer dia).
+     */
+    startOfWeek() {
+      const now = new Date();
+      const dayOfWeek = now.getDay(); // 0 = domingo, 1 = lunes...
+      const diff = (dayOfWeek + 6) % 7; // dias desde lunes
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - diff);
+      const y = monday.getFullYear();
+      const m = String(monday.getMonth() + 1).padStart(2, '0');
+      const d = String(monday.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d} 00:00:00`;
+    },
+
+    startOfDaysAgo(days) {
+      const past = new Date();
+      past.setDate(past.getDate() - days);
+      const y = past.getFullYear();
+      const m = String(past.getMonth() + 1).padStart(2, '0');
+      const d = String(past.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d} 00:00:00`;
+    }
+  };
+
+  /**
+   * AndreaniRowExpander — toggle del detail row eager-loaded.
+   *
+   * El detail row viene ya en el HTML inicial (`<tr class="andreani-detail-row">`)
+   * adyacente a cada `<tr data-order-id>`, oculto por CSS. El toggle es 100% client-side:
+   * agregamos/quitamos `--visible` y `andreani-row--expanded` y la animación CSS hace
+   * el resto. Cero AJAX, expand instantáneo.
+   *
+   * La row entera es clickeable; excluimos elementos actionables (input/button/a/code)
+   * para no robar sus clicks. Tab + Enter/Space toggle desde teclado (tabindex=0 en PHP).
+   */
+  const AndreaniRowExpander = {
+    currentExpandedId: null,
+
+    init() {
+      this.bindEvents();
+    },
+
+    bindEvents() {
+      const self = this;
+
+      // Selector de elementos actionables que NO deben disparar el toggle.
+      // Si el click cayó en alguno (o en un descendiente), lo dejamos pasar.
+      const ACTIONABLE = 'input, button, a, code, select, textarea, label, [role="button"], .andreani-copy-click, .andreani-error-trigger, .andreani-error-tooltip';
+
+      // Click en cualquier parte del row del envío (delegado en tbody para
+      // sobrevivir a reemplazos AJAX de la tabla).
+      $(document).on('click', '.andreani-shipments-wrap tbody tr[data-order-id]', function(e) {
+        if ($(e.target).closest(ACTIONABLE).length) {
+          return;
+        }
+        const orderId = String($(this).data('order-id') || '');
+        if (!orderId) return;
+        self.toggle(orderId);
+      });
+
+      // Teclado: Enter/Space sobre el row con tabindex=0 dispara el toggle.
+      $(document).on('keydown', '.andreani-shipments-wrap tbody tr[data-order-id]', function(e) {
+        if (e.target !== this) {
+          // Solo cuando el foco está en el `<tr>` mismo, no en hijos focusables.
+          return;
+        }
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          const orderId = String($(this).data('order-id') || '');
+          if (!orderId) return;
+          self.toggle(orderId);
+        }
+      });
+    },
+
+    toggle(orderId) {
+      orderId = String(orderId);
+      if (this.currentExpandedId === orderId) {
+        this.collapse(orderId);
+        return;
+      }
+      if (this.currentExpandedId) {
+        this.collapse(this.currentExpandedId);
+      }
+      this.expand(orderId);
+    },
+
+    expand(orderId) {
+      orderId = String(orderId);
+      const $row = $('tr[data-order-id="' + orderId + '"]');
+      const $detailRow = $('tr.andreani-detail-row[data-detail-for="' + orderId + '"]');
+      if (!$row.length || !$detailRow.length) return;
+
+      $row.addClass('andreani-row--expanded').attr('aria-expanded', 'true');
+      $detailRow.addClass('andreani-detail-row--visible');
+
+      this.currentExpandedId = orderId;
+    },
+
+    collapse(orderId) {
+      orderId = String(orderId);
+      const $row = $('tr[data-order-id="' + orderId + '"]');
+      const $detailRow = $('tr.andreani-detail-row[data-detail-for="' + orderId + '"]');
+
+      $row.removeClass('andreani-row--expanded').attr('aria-expanded', 'false');
+      $detailRow.removeClass('andreani-detail-row--visible');
+
+      if (this.currentExpandedId === orderId) {
+        this.currentExpandedId = null;
+      }
+    }
+  };
+
+  /* ========================================
    * INITIALIZATION
    * ======================================== */
   $(function() {
     AndreaniAdmin.init();
     AndreaniShipments.init();
     AndreaniTableLoader.init();
+    AndreaniInfoBox.init();
+    AndreaniTabs.init();
+    AndreaniGrid.init();
+    AndreaniRowExpander.init();
   });
 
   window.AndreaniAdmin = AndreaniAdmin;
   window.AndreaniShipments = AndreaniShipments;
   window.AndreaniTableLoader = AndreaniTableLoader;
+  window.AndreaniInfoBox = AndreaniInfoBox;
+  window.AndreaniTabs = AndreaniTabs;
+  window.AndreaniGrid = AndreaniGrid;
+  window.AndreaniRowExpander = AndreaniRowExpander;
 })(jQuery);

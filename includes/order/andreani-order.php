@@ -40,11 +40,6 @@ class Andreani_Order {
         add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_front_assets' ) );
     }
 
-    /**
-     * Enviar orden a Andreani
-     *
-     * @param int $order_id ID de la orden
-     */
     public function send_order_to_andreani( $order_id ) {
         $order = wc_get_order( $order_id );
         if ( ! $order ) {
@@ -64,11 +59,6 @@ class Andreani_Order {
         }
     }
 
-    /**
-     * Mostrar DNI en admin de orden
-     *
-     * @param WC_Order $order Objeto de la orden
-     */
     public function display_dni_in_admin( $order ) {
         $dni = $order->get_meta( '_billing_dni', true );
         if ( $dni ) {
@@ -103,7 +93,6 @@ class Andreani_Order {
 
         $title = __( 'Envío Andreani', 'andreani-shipping' );
 
-        // Determinar tracking
         $final_tracking = '';
         $final_tracking_url = '';
 
@@ -113,6 +102,16 @@ class Andreani_Order {
         } elseif ( $is_pyme && ! empty( $pyme_manual_tracking ) ) {
             $final_tracking = $pyme_manual_tracking;
             $final_tracking_url = 'https://www.andreani.com/envio/' . $pyme_manual_tracking;
+        }
+
+        // Numero interno (Pyme): persistido por save_order_response. Fallback al
+        // formato "#{order_number}-{pedido_id}" para órdenes pre-cambio de API.
+        $orden_id = '';
+        if ( $is_pyme ) {
+            $orden_id = (string) $order->get_meta( '_order_andreani_numero_interno', true );
+            if ( '' === $orden_id && ! empty( $pedido_id ) ) {
+                $orden_id = '#' . $order->get_order_number() . '-' . $pedido_id;
+            }
         }
 
         return array(
@@ -125,15 +124,10 @@ class Andreani_Order {
             'sucursal_direccion' => $sucursal_direccion,
             'tracking_number'    => $final_tracking,
             'tracking_url'       => $final_tracking_url,
-            'orden_id'           => $is_pyme && ! empty( $pedido_id ) ? '#' . $order->get_order_number() . '-' . $pedido_id : '',
+            'orden_id'           => $orden_id,
         );
     }
 
-    /**
-     * Mostrar info de sucursal en página de pedido (Mi cuenta y Thank you)
-     *
-     * @param WC_Order $order Objeto de la orden
-     */
     public function display_sucursal_info( $order ) {
         $data = $this->get_shipping_data( $order );
         if ( ! $data ) {
@@ -180,13 +174,6 @@ class Andreani_Order {
         echo '</section>';
     }
 
-    /**
-     * Mostrar info de sucursal en emails de WooCommerce
-     *
-     * @param WC_Order $order Objeto de la orden
-     * @param bool     $sent_to_admin Si el email es para admin
-     * @param bool     $plain_text Si es texto plano
-     */
     public function display_sucursal_in_email( $order, $sent_to_admin, $plain_text ) {
         $data = $this->get_shipping_data( $order );
         if ( ! $data ) {
@@ -200,9 +187,6 @@ class Andreani_Order {
         }
     }
 
-    /**
-     * Render email en texto plano
-     */
     private function render_email_plain_text( $data ) {
         echo "\n\n";
         echo "==========\n";
@@ -227,9 +211,6 @@ class Andreani_Order {
         }
     }
 
-    /**
-     * Render email en HTML
-     */
     private function render_email_html( $data ) {
         echo '<div style="margin: 20px 0; padding: 15px; background-color: #f8f8f8; border-radius: 4px;">';
         echo '<h3 style="margin: 0 0 10px;">' . esc_html( $data['title'] ) . '</h3>';
@@ -261,9 +242,6 @@ class Andreani_Order {
         echo '</div>';
     }
 
-    /**
-     * Enqueue CSS y JS en frontend
-     */
     public function enqueue_front_assets() {
         $should_enqueue = false;
         
@@ -296,17 +274,14 @@ class Andreani_Order {
         }
     }
 
-    /**
-     * Encolar estilos de frontend para tracking
-     */
     private function enqueue_front_styles() {
         $handle = 'andreani-order';
 
         if ( ! wp_style_is( $handle, 'enqueued' ) ) {
             wp_enqueue_style(
                 $handle,
-                ANDREANI_PLUGIN_URL . 'includes/assets/css/order.css',
-                array(),
+                ANDREANI_PLUGIN_URL . 'includes/assets/css/views/frontend-order.css',
+                array( Andreani_Core_Assets::HANDLE_BASE ),
                 ANDREANI_PLUGIN_VERSION
             );
         }

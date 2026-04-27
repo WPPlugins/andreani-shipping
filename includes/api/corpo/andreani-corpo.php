@@ -87,8 +87,8 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 		$order_id = $order->get_id();
 
 		$destination_data = Andreani_Api_Utils::get_order_destination_data( $order );
-		if ( ! $destination_data ) {
-			return null;
+		if ( is_wp_error( $destination_data ) ) {
+			return $destination_data;
 		}
 
 		$recipient_data = Andreani_Api_Utils::get_order_recipient_data(
@@ -100,12 +100,8 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 			$order,
 			$this->mostrar_sin_decimales
 		);
-		if ( empty( $products ) ) {
-			Andreani_Utils::andreani_log(
-				"[ORDEN #{$order_id}] Sin productos válidos para envío - verifique que los productos tengan peso y dimensiones",
-				'error'
-			);
-			return null;
+		if ( is_wp_error( $products ) ) {
+			return $products;
 		}
 
 		$code_branch = '';
@@ -116,12 +112,20 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 					"[ORDEN #{$order_id}] Código de sucursal no encontrado - el cliente debe seleccionar una sucursal en el checkout",
 					'error'
 				);
-				return null;
+				return new WP_Error(
+					'andreani_branch_missing',
+					'Código de sucursal no encontrado: el cliente no seleccionó sucursal en el checkout',
+					array(
+						'delivery_mode' => 'sucursal',
+						'order_id'      => $order_id,
+					)
+				);
 			}
 		}
 
 		return array(
 			'price_shipment' => floatval( $order->get_shipping_total() ),
+			'remito'         => (string) $order_id,
 			'origin'         => array(
 				'postal_code' => $this->cp_origen,
 			),
@@ -131,6 +135,7 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 				'floor'       => ! empty( $destination_data['address_2'] ) ? $destination_data['address_2'] : '',
 				'postal_code' => $destination_data['postcode'],
 				'locality'    => $destination_data['city'],
+				'province'    => $destination_data['state'],
 				'code_branch' => $code_branch,
 			),
 			'recipient'      => $recipient_data,
@@ -172,9 +177,25 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 			$order->delete_meta_data( '_andreani_last_error' );
 			$order->delete_meta_data( '_andreani_last_error_body' );
 
+			// numeroInterno = "#{remito}-{shipmentId}" — formato del portal de Andreani.
+			// Construido por la API intermedia con el Mongo ObjectId del documento.
+			// Lo guardamos para mostrarlo en la grilla.
+			if ( ! empty( $response['response']['numeroInterno'] ) ) {
+				$order->update_meta_data( '_order_andreani_numero_interno', sanitize_text_field( $response['response']['numeroInterno'] ) );
+			}
+
 			$shipping_method = $order->get_meta( '_chosen_shipping', true );
 			$delivery_mode   = Andreani_Api_Utils::get_delivery_mode_from_shipping_method( $shipping_method, static::SHIPPING_METHOD_PREFIX );
 			$order->update_meta_data( '_order_andreani_delivery_mode', sanitize_text_field( $delivery_mode ) );
+
+			// Persistir el numeroDeContrato real usado al momento de crear el envío.
+			// Si la cuenta cambia los contratos en el futuro, el dato del meta sigue
+			// siendo correcto. El render del detalle lo lee desde acá y solo cae a
+			// inferencia (cruce con la option) cuando este meta no existe.
+			$contract_data = $this->get_contract_for_delivery_mode( $delivery_mode );
+			if ( ! is_wp_error( $contract_data ) && ! empty( $contract_data['numeroDeContrato'] ) ) {
+				$order->update_meta_data( '_order_andreani_contract_number', sanitize_text_field( $contract_data['numeroDeContrato'] ) );
+			}
 
 			$order->save();
 			Andreani_Utils::andreani_log(
