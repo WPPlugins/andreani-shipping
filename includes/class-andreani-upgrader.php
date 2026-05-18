@@ -1,9 +1,5 @@
 <?php
 /**
- * Andreani Upgrader
- *
- * Maneja las migraciones y actualizaciones de la base de datos del plugin.
- *
  * @package AndreaniPlugin
  */
 
@@ -16,25 +12,12 @@ class Andreani_Upgrader {
 	 */
 	const DB_VERSION_OPTION = 'andreani_db_version';
 
-	/**
-	 * Registro de versiones y sus métodos de actualización correspondientes.
-	 *
-	 * @var array
-	 */
 	private static $upgrades = array(
 		'1.4.0' => 'upgrade_1_4_0',
 		'1.4.5' => 'upgrade_1_4_5',
 		'1.5.0' => 'upgrade_1_5_0',
 	);
 
-	/**
-	 * Ejecuta las migraciones pendientes si es necesario.
-	 *
-	 * Compara la versión almacenada en la base de datos con la versión actual
-	 * del plugin y ejecuta las actualizaciones necesarias.
-	 *
-	 * @return void
-	 */
 	public static function maybe_upgrade() {
 		$db_version = get_option( self::DB_VERSION_OPTION, '0' );
 
@@ -46,12 +29,6 @@ class Andreani_Upgrader {
 		update_option( self::DB_VERSION_OPTION, ANDREANI_PLUGIN_VERSION, false );
 	}
 
-	/**
-	 * Ejecuta las actualizaciones pendientes basándose en la versión actual.
-	 *
-	 * @param string $from_version Versión desde la cual actualizar.
-	 * @return void
-	 */
 	private static function run_pending_upgrades( $from_version ) {
 		if ( '0' === $from_version ) {
 			return;
@@ -71,25 +48,14 @@ class Andreani_Upgrader {
 		}
 	}
 
-	/**
-	 * Migración a versión 1.4.0
-	 *
-	 * Limpia el cache legacy de información Pyme.
-	 *
-	 * @return void
-	 */
 	private static function upgrade_1_4_0() {
 		delete_option( 'andreani_pyme_info' );
 		Andreani_Utils::andreani_log( '[UPGRADE 1.4.0] Cache Pyme limpiado', 'info' );
 	}
 
 	/**
-	 * Migración a versión 1.4.5
-	 *
-	 * Migra el campo 'costo_adicional_enabled' en configuración de modos de envío.
-	 * Añade el campo si no existe, basándose en si hay un costo adicional configurado.
-	 *
-	 * @return void
+	 * Agrega 'costo_adicional_enabled' a todas las instancias si no existe, inferido
+	 * desde si hay costo_adicional > 0.
 	 */
 	private static function upgrade_1_4_5() {
 		global $wpdb;
@@ -198,7 +164,6 @@ class Andreani_Upgrader {
 
 				$changed = false;
 
-				// Sembrar defaults de los nuevos campos de checkout.
 				if ( ! isset( $settings['checkout_modo'] ) ) {
 					$settings['checkout_modo'] = 'auto';
 					$changed                   = true;
@@ -224,7 +189,7 @@ class Andreani_Upgrader {
 							if ( ! is_array( $modo_config ) ) {
 								continue;
 							}
-							$slug = Andreani_Api_Utils::normalize_modo_key( $raw_key );
+							$slug = Andreani_Api_Response::normalize_modo_key( $raw_key );
 							if ( '' === $slug ) {
 								continue;
 							}
@@ -244,8 +209,6 @@ class Andreani_Upgrader {
 					}
 				}
 
-				// Forzar re-login contra la API central (persistencia de sesión en v1.5.0).
-				// Usamos attempt_relogin() que clasifica el resultado en: ok | expired | transient | error.
 				$hash = isset( $settings['hash_andreani'] ) ? $settings['hash_andreani'] : '';
 				if ( ! empty( $hash ) ) {
 					$relogin = self::attempt_relogin( $hash );
@@ -352,12 +315,10 @@ class Andreani_Upgrader {
 			$result['attempts']   = $attempt;
 			$last_result          = $result;
 
-			// Resultados definitivos: no reintentar.
 			if ( 'ok' === $result['status'] || 'expired' === $result['status'] || 'error' === $result['status'] ) {
 				break;
 			}
 
-			// 'transient' — backoff corto antes del próximo intento.
 			if ( $attempt < $max_attempts ) {
 				sleep( min( $attempt, 2 ) );
 			}
@@ -398,7 +359,6 @@ class Andreani_Upgrader {
 				'Content-Type'  => 'application/json',
 			),
 			'timeout'     => 20,
-			'sslverify'   => false,
 			'httpversion' => '1.1',
 		) );
 

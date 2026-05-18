@@ -507,6 +507,94 @@
 	letter-spacing: 0.01em;
 }
 
+/* Columna Pedido: número grande + caption del tipo debajo, sutil. */
+.andreani-order-number-wrap {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: flex-start;
+	line-height: 1.2;
+}
+
+.andreani-order-number__type {
+	margin-top: 2px;
+	font-size: 10px;
+	font-weight: var(--andr-fw-semibold);
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	line-height: 1;
+	opacity: 0.7;
+}
+
+.andreani-order-number__type--pyme {
+	color: var(--andr-red-500);
+}
+
+.andreani-order-number__type--corporativo {
+	color: var(--andr-color-info-strong);
+}
+
+/* Columna Cliente: nombre prominente, meta (email + DNI) discreta debajo. */
+.andreani-customer__name {
+	font-weight: var(--andr-fw-semibold);
+	color: var(--andr-color-text-strong);
+	line-height: 1.3;
+}
+
+.andreani-customer__meta {
+	margin-top: 2px;
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-muted);
+	line-height: 1.5;
+}
+
+.andreani-customer__email {
+	color: var(--andr-color-text-muted);
+	text-decoration: none;
+}
+
+.andreani-customer__email:hover {
+	color: var(--andr-color-brand);
+	text-decoration: underline;
+}
+
+.andreani-customer__dni {
+	color: var(--andr-color-text-muted);
+}
+
+/* Columna Destino: línea principal con calle + número, línea secundaria muted
+ * con ciudad/provincia/CP. Cae a "—" si no hay datos. */
+.andreani-destination {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.andreani-destination__line {
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-strong);
+	line-height: 1.3;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.andreani-destination__line--muted {
+	color: var(--andr-color-text-muted);
+}
+
+.andreani-destination--empty {
+	color: var(--andr-color-text-disabled);
+}
+
+/* Fila con error de creación: barra lateral roja discreta (no se ve si la
+ * orden ya fue creada con éxito y luego se borró el error desde admin).
+ * Conviene aplicar la regla a la primera cell para que se vea pegada al
+ * borde izquierdo de la tabla, sin desplazar el contenido. */
+.andreani-shipments-wrap .wp-list-table tr[data-has-error="1"] > td:first-child {
+	box-shadow: inset 3px 0 0 0 var(--andr-color-error-strong);
+}
+
 .andreani-shipments-wrap .wp-list-table td.column-customer {
 	font-size: var(--andr-text-base);
 	font-weight: var(--andr-fw-medium);
@@ -521,32 +609,173 @@
 	margin-top: 2px;
 }
 
+/* Columna Seguimiento: ID + Seg apilados, monospace plano, sin fondo. */
+.andreani-shipments-wrap .wp-list-table th.column-tracking,
+.andreani-shipments-wrap .wp-list-table td.column-tracking {
+	width: 200px;
+	max-width: 200px;
+}
+
+.andreani-identifier-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	width: 100%;
+	min-width: 0;
+}
+
+.andreani-identifier {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	width: 100%;
+	min-width: 0;
+	font-family: var(--andr-font-mono);
+	font-size: 11px;
+	line-height: 1.4;
+	color: var(--andr-color-text-subtle);
+	cursor: pointer;
+	transition: color var(--andr-transition-fast);
+}
+
+.andreani-identifier:hover {
+	color: var(--andr-color-brand);
+}
+
+.andreani-identifier.copied {
+	color: var(--andr-color-success-strong, var(--andr-color-success));
+}
+
+.andreani-identifier__label {
+	flex-shrink: 0;
+	font-size: 9px;
+	font-weight: var(--andr-fw-semibold);
+	letter-spacing: 0.05em;
+	color: var(--andr-color-text-disabled);
+	text-transform: uppercase;
+	width: 22px;
+	font-family: var(--andr-font-body);
+}
+
+.andreani-identifier__value {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Compat: el tracking-code legacy queda como un identifier inline si todavía
+ * existe en algún render (detalle, vista metabox). Sin border ni fondo. */
 .andreani-tracking-code {
 	display: inline-block;
-	max-width: 110px;
-	padding: 3px 6px;
+	max-width: 200px;
 	font-family: var(--andr-font-mono);
-	font-size: var(--andr-text-xs);
+	font-size: 11px;
 	color: var(--andr-color-text-subtle);
-	background: var(--andr-color-surface-muted);
-	border-radius: var(--andr-radius-xs);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	cursor: pointer;
-	transition: var(--andr-transition-fast);
+	transition: color var(--andr-transition-fast);
 }
 
 .andreani-tracking-code:hover,
 .andreani-copy-click:hover {
-	background: var(--andr-color-brand-subtle);
 	color: var(--andr-color-brand);
 }
 
 .andreani-tracking-code.copied,
 .andreani-copy-click.copied {
-	background: var(--andr-color-success-subtle);
-	color: var(--andr-color-success);
+	color: var(--andr-color-success-strong, var(--andr-color-success));
+}
+
+/* Chips de Servicio, Pago y Estado: por defecto solo icono (círculo 24×24).
+ * Al hover aparece el tooltip flotante (`::after` con position:absolute) que
+ * NO desplaza el layout y se superpone a la grilla. Lee el texto del
+ * atributo `data-label`. Si necesitamos versión textual en otro lugar, se
+ * quita la clase `--icon-only`. */
+.andreani-shipments-wrap .wp-list-table .andr-badge,
+.andreani-shipments-wrap .wp-list-table .andr-status {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 30px;
+	padding: 0 12px;
+	gap: 6px;
+	font-family: var(--andr-font-body);
+	font-size: 12px;
+	font-weight: var(--andr-fw-semibold);
+	line-height: 1;
+	letter-spacing: 0.02em;
+	border-radius: var(--andr-radius-pill);
+	white-space: nowrap;
+	user-select: none;
+	box-sizing: border-box;
+	vertical-align: middle;
+	cursor: default;
+}
+
+.andreani-shipments-wrap .wp-list-table .andr-badge svg,
+.andreani-shipments-wrap .wp-list-table .andr-status svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+	flex-shrink: 0;
+	stroke-width: 2;
+	fill: none;
+}
+
+.andreani-shipments-wrap .wp-list-table .andr-badge--icon-only,
+.andreani-shipments-wrap .wp-list-table .andr-status--icon-only {
+	width: 30px;
+	height: 30px;
+	padding: 0;
+}
+
+.andreani-shipments-wrap .wp-list-table .andr-badge--icon-only::after,
+.andreani-shipments-wrap .wp-list-table .andr-status--icon-only::after {
+	content: attr(data-label);
+	position: absolute;
+	bottom: calc(100% + 6px);
+	left: 50%;
+	transform: translateX(-50%) translateY(4px);
+	background: var(--andr-color-text-strong);
+	color: var(--andr-color-surface);
+	padding: 4px 8px;
+	border-radius: var(--andr-radius-sm, 4px);
+	font-size: 11px;
+	font-weight: var(--andr-fw-medium);
+	letter-spacing: normal;
+	line-height: 1.2;
+	white-space: nowrap;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.15s ease, transform 0.15s ease;
+	z-index: 1000;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.andreani-shipments-wrap .wp-list-table .andr-badge--icon-only:hover::after,
+.andreani-shipments-wrap .wp-list-table .andr-badge--icon-only:focus::after,
+.andreani-shipments-wrap .wp-list-table .andr-status--icon-only:hover::after,
+.andreani-shipments-wrap .wp-list-table .andr-status--icon-only:focus::after {
+	opacity: 1;
+	transform: translateX(-50%) translateY(0);
+}
+
+/* Columnas de chips icon-only: ancho mínimo para que el header no se rompa
+ * en vertical y centrado del chip dentro de la celda. */
+.andreani-shipments-wrap .wp-list-table th.column-service,
+.andreani-shipments-wrap .wp-list-table td.column-service,
+.andreani-shipments-wrap .wp-list-table th.column-payment,
+.andreani-shipments-wrap .wp-list-table td.column-payment,
+.andreani-shipments-wrap .wp-list-table th.column-status,
+.andreani-shipments-wrap .wp-list-table td.column-status {
+	width: 80px;
+	min-width: 80px;
+	text-align: center;
 }
 
 .andreani-cell--empty,
@@ -1126,6 +1355,46 @@
 	background: var(--andr-color-border-strong);
 	margin: 0 var(--andr-sp-1);
 	flex-shrink: 0;
+}
+
+.andreani-date-range {
+	gap: var(--andr-sp-2);
+}
+
+.andreani-date-range__field {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-1);
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text-subtle);
+	cursor: pointer;
+}
+
+.andreani-date-range__label {
+	font-weight: var(--andr-fw-medium);
+}
+
+.andreani-date-range__input {
+	padding: 3px var(--andr-sp-2);
+	border: 1px solid var(--andr-color-border-strong);
+	border-radius: var(--andr-radius-md, 6px);
+	background: var(--andr-color-surface);
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text-strong);
+	font-family: inherit;
+	line-height: 1.4;
+	min-height: 30px;
+	transition: border-color var(--andr-transition-fast);
+}
+
+.andreani-date-range__input:hover {
+	border-color: var(--andr-color-text-subtle);
+}
+
+.andreani-date-range__input:focus {
+	outline: none;
+	border-color: var(--andr-color-brand);
+	box-shadow: 0 0 0 2px var(--andr-color-brand-soft, rgba(0, 0, 0, 0.08));
 }
 
 .andreani-chip {
@@ -2490,7 +2759,7 @@
 .andreani-shipments-wrap .andreani-detail__shipment-products li {
 	display: flex;
 	align-items: baseline;
-	gap: var(--andr-sp-1);
+	gap: var(--andr-sp-2);
 	font-size: var(--andr-text-xs);
 	color: var(--andr-color-text-subtle);
 	font-style: italic;
@@ -2500,22 +2769,39 @@
 
 .andreani-shipments-wrap .andreani-detail__shipment-product-qty {
 	flex-shrink: 0;
+	min-width: 28px;
 	font-weight: var(--andr-fw-medium);
 	color: var(--andr-color-text-muted);
 }
 
 .andreani-shipments-wrap .andreani-detail__shipment-product-name {
+	flex: 0 1 auto;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .andreani-shipments-wrap .andreani-detail__shipment-product-price {
+	flex-shrink: 0;
 	font-variant-numeric: tabular-nums;
 	color: var(--andr-color-text-muted);
 }
 
 .andreani-shipments-wrap .andreani-detail__shipment-product-price::before {
-	content: "—";
+	content: "·";
+	margin-right: var(--andr-sp-1);
+	color: var(--andr-color-text-disabled);
+}
+
+.andreani-shipments-wrap .andreani-detail__shipment-product-dims {
+	flex-shrink: 0;
+	color: var(--andr-color-text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.andreani-shipments-wrap .andreani-detail__shipment-product-dims::before {
+	content: "·";
 	margin-right: var(--andr-sp-1);
 	color: var(--andr-color-text-disabled);
 }
@@ -2534,5 +2820,409 @@
 	.andreani-shipments-wrap .andreani-detail__highlights {
 		gap: var(--andr-sp-2);
 		font-size: var(--andr-text-xs);
+	}
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+ * Toolbar v2 — popover de filtros + utilidades + pills activos + bulk bar.
+ * Reemplaza visualmente al `.andreani-search-row` legacy.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+.andreani-shipments-wrap .tablenav.top,
+.andreani-shipments-wrap .tablenav.bottom .tablenav-pages,
+.andreani-shipments-wrap .tablenav .alignleft.actions,
+.andreani-shipments-wrap .tablenav br.clear {
+	display: none;
+}
+
+.andreani-toolbar {
+	display: flex;
+	align-items: center;
+	gap: var(--andr-sp-3);
+	flex-wrap: wrap;
+	margin-bottom: var(--andr-sp-3);
+}
+
+.andreani-toolbar__search {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-1);
+	flex: 0 1 auto;
+}
+
+.andreani-search-input {
+	width: 240px;
+	max-width: 100%;
+	height: 34px;
+	padding: 0 var(--andr-sp-3);
+	border: 1px solid var(--andr-color-border-strong);
+	border-radius: var(--andr-radius-pill);
+	background: var(--andr-color-surface);
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text-strong);
+	box-shadow: none;
+	transition: border-color var(--andr-transition-fast), box-shadow var(--andr-transition-fast);
+}
+
+.andreani-search-input:focus {
+	border-color: var(--andr-color-brand);
+	outline: none;
+	box-shadow: 0 0 0 2px var(--andr-color-brand-soft, rgba(0, 0, 0, 0.08));
+}
+
+.andreani-search-input::placeholder {
+	color: var(--andr-color-text-disabled);
+}
+
+.andreani-toolbar__filters {
+	position: relative;
+}
+
+.andreani-filter-trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	height: 34px;
+	padding: 0 var(--andr-sp-3);
+	background: var(--andr-color-surface);
+	border: 1px solid var(--andr-color-border-strong);
+	border-radius: var(--andr-radius-pill);
+	color: var(--andr-color-text-strong);
+	font-size: var(--andr-text-sm);
+	font-weight: var(--andr-fw-medium);
+	cursor: pointer;
+	transition: border-color var(--andr-transition-fast), background var(--andr-transition-fast);
+}
+
+.andreani-filter-trigger:hover {
+	border-color: var(--andr-color-text-subtle);
+}
+
+.andreani-filter-trigger[aria-expanded="true"],
+.andreani-filter-trigger.is-active {
+	border-color: var(--andr-color-brand);
+	background: var(--andr-color-brand-soft, rgba(0, 0, 0, 0.04));
+}
+
+.andreani-filter-trigger svg {
+	width: 16px;
+	height: 16px;
+}
+
+.andreani-filter-trigger__count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	background: var(--andr-color-brand);
+	color: #fff;
+	border-radius: 9px;
+	font-size: 11px;
+	font-weight: var(--andr-fw-semibold);
+}
+
+.andreani-filters-popover {
+	position: absolute;
+	top: calc(100% + var(--andr-sp-2));
+	right: 0;
+	left: auto;
+	z-index: 100;
+	width: 380px;
+	max-width: calc(100vw - var(--andr-sp-4) * 2);
+	background: var(--andr-color-surface);
+	border: 1px solid var(--andr-color-border-strong);
+	border-radius: var(--andr-radius-lg, 10px);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+	overflow: hidden;
+}
+
+.andreani-filters-popover__body {
+	padding: var(--andr-sp-3);
+	max-height: 60vh;
+	overflow-y: auto;
+}
+
+.andreani-filters-section {
+	padding: var(--andr-sp-3) 0;
+	border-bottom: 1px solid var(--andr-color-border-soft, rgba(0, 0, 0, 0.06));
+}
+
+.andreani-filters-section:first-child { padding-top: 0; }
+.andreani-filters-section:last-child { border-bottom: 0; padding-bottom: 0; }
+
+.andreani-filters-section__header {
+	margin-bottom: var(--andr-sp-2);
+}
+
+.andreani-filters-section__title {
+	margin: 0;
+	font-size: var(--andr-text-sm);
+	font-weight: var(--andr-fw-semibold);
+	color: var(--andr-color-text-strong);
+}
+
+.andreani-filters-section__body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--andr-sp-2);
+}
+
+.andreani-filters-popover__footer {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: var(--andr-sp-2) var(--andr-sp-3);
+	border-top: 1px solid var(--andr-color-border-soft, rgba(0, 0, 0, 0.06));
+	background: var(--andr-color-surface-subtle, rgba(0, 0, 0, 0.02));
+}
+
+.andreani-toolbar__utils {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-1);
+	margin-left: auto;
+}
+
+.andreani-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 50%;
+	color: var(--andr-color-text-subtle);
+	cursor: pointer;
+	transition: background var(--andr-transition-fast), color var(--andr-transition-fast), border-color var(--andr-transition-fast);
+	text-decoration: none;
+}
+
+.andreani-icon-btn:hover,
+.andreani-icon-btn:focus-visible {
+	color: var(--andr-color-text-strong);
+	background: var(--andr-color-surface-subtle, rgba(0, 0, 0, 0.04));
+	border-color: var(--andr-color-border-strong);
+	outline: none;
+}
+
+.andreani-icon-btn--bordered {
+	border-color: var(--andr-color-border-strong);
+	background: var(--andr-color-surface);
+}
+
+.andreani-icon-btn--bordered:hover,
+.andreani-icon-btn--bordered:focus-visible {
+	color: var(--andr-color-brand);
+	border-color: var(--andr-color-brand);
+}
+
+.andreani-icon-btn svg {
+	width: 15px;
+	height: 15px;
+}
+
+.andreani-active-pills {
+	display: none;
+}
+
+.andreani-active-pills.is-active {
+	display: flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	flex-wrap: wrap;
+	margin-bottom: var(--andr-sp-3);
+	padding: var(--andr-sp-2) 0;
+}
+
+.andreani-fallback-notice {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	padding: 4px var(--andr-sp-2) 4px var(--andr-sp-3);
+	margin-bottom: var(--andr-sp-2);
+	background: var(--andr-color-info-subtle);
+	color: var(--andr-color-info-strong);
+	border-radius: var(--andr-radius-pill);
+	font-size: var(--andr-text-xs);
+	line-height: 1.4;
+	transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.andreani-fallback-notice.is-dismissing {
+	opacity: 0;
+	transform: translateY(-4px);
+	pointer-events: none;
+}
+
+.andreani-fallback-notice__icon {
+	width: 13px;
+	height: 13px;
+	flex-shrink: 0;
+}
+
+.andreani-fallback-notice__text {
+	white-space: nowrap;
+}
+
+.andreani-fallback-notice__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: inherit;
+	opacity: 0.6;
+	cursor: pointer;
+	border-radius: 50%;
+	transition: opacity var(--andr-transition-fast), background var(--andr-transition-fast);
+}
+
+.andreani-fallback-notice__close:hover {
+	opacity: 1;
+	background: rgba(0, 0, 0, 0.08);
+}
+
+.andreani-fallback-notice__close svg {
+	width: 11px;
+	height: 11px;
+}
+
+.andreani-active-pills__list {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: var(--andr-sp-1);
+}
+
+.andreani-active-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-1);
+	padding: 3px var(--andr-sp-2) 3px var(--andr-sp-3);
+	background: var(--andr-color-brand-soft, rgba(0, 0, 0, 0.06));
+	border: 1px solid var(--andr-color-border-strong);
+	border-radius: var(--andr-radius-pill);
+	color: var(--andr-color-text-strong);
+	font-size: var(--andr-text-sm);
+	line-height: 1.4;
+}
+
+.andreani-active-pill__remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: var(--andr-color-text-subtle);
+	cursor: pointer;
+	border-radius: 50%;
+	transition: background var(--andr-transition-fast), color var(--andr-transition-fast);
+}
+
+.andreani-active-pill__remove:hover {
+	background: rgba(0, 0, 0, 0.08);
+	color: var(--andr-color-text-strong);
+}
+
+.andreani-active-pill__remove svg { width: 12px; height: 12px; }
+
+.andreani-active-pills__clear {
+	background: transparent;
+	border: 0;
+	color: var(--andr-color-text-subtle);
+	font-size: var(--andr-text-sm);
+	cursor: pointer;
+	padding: 4px var(--andr-sp-2);
+	border-radius: var(--andr-radius-md, 6px);
+	transition: color var(--andr-transition-fast), background var(--andr-transition-fast);
+}
+
+.andreani-active-pills__clear:hover {
+	color: var(--andr-color-text-strong);
+	background: var(--andr-color-surface-subtle, rgba(0, 0, 0, 0.04));
+}
+
+.andreani-bulk-bar {
+	position: fixed;
+	left: 50%;
+	bottom: var(--andr-sp-4);
+	transform: translateX(-50%);
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-3);
+	padding: var(--andr-sp-2) var(--andr-sp-3);
+	background: var(--andr-color-text-strong);
+	color: #fff;
+	border-radius: var(--andr-radius-pill);
+	box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+	z-index: 9999;
+}
+
+.andreani-bulk-bar[hidden] {
+	display: none;
+}
+
+.andreani-bulk-bar__count {
+	display: inline-flex;
+	gap: 6px;
+	font-size: var(--andr-text-sm);
+}
+
+.andreani-bulk-bar__count strong {
+	color: #fff;
+	font-weight: var(--andr-fw-semibold);
+}
+
+.andreani-bulk-bar__actions {
+	display: inline-flex;
+	gap: var(--andr-sp-2);
+	align-items: center;
+}
+
+.andreani-bulk-bar__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: rgba(255, 255, 255, 0.7);
+	cursor: pointer;
+	border-radius: 50%;
+	transition: background var(--andr-transition-fast), color var(--andr-transition-fast);
+}
+
+.andreani-bulk-bar__close:hover {
+	background: rgba(255, 255, 255, 0.12);
+	color: #fff;
+}
+
+.andreani-bulk-bar__close svg { width: 14px; height: 14px; }
+
+@media (max-width: 782px) {
+	.andreani-filters-popover {
+		width: auto;
+		left: var(--andr-sp-3);
+		right: var(--andr-sp-3);
+		max-width: none;
+	}
+
+	.andreani-bulk-bar {
+		left: var(--andr-sp-3);
+		right: var(--andr-sp-3);
+		transform: none;
+		width: auto;
+		justify-content: space-between;
 	}
 }

@@ -1,11 +1,6 @@
 <?php
 
 /**
- * Clase para manejar ordenes con envio Andreani
- *
- * Esta clase mantiene la logica de negocio de ordenes.
- * El display y AJAX se delegan a las clases en includes/admin/
- *
  * @package AndreaniPlugin
  */
 
@@ -67,45 +62,45 @@ class Andreani_Order {
     }
 
     /**
-     * Extraer datos de envío Andreani de una orden
-     *
-     * @param WC_Order $order Objeto de la orden
-     * @return array|null Datos del envío o null si no hay info
+     * @param WC_Order $order
+     * @return array|null Datos del envío o null si no hay info Andreani
      */
     private function get_shipping_data( $order ) {
-        $client_type = $order->get_meta( '_order_andreani_client_type', true );
-        $order_created = (bool) $order->get_meta( '_order_andreani_created', true );
-        $sucursal_nombre = $order->get_meta( '_andreani_sucursal_nombre', true );
+        $type_info          = Andreani_Client_Type::from_order( $order );
+        $order_created      = (bool) $order->get_meta( '_order_andreani_created', true );
+        $sucursal_nombre    = $order->get_meta( '_andreani_sucursal_nombre', true );
         $sucursal_direccion = $order->get_meta( '_andreani_sucursal_direccion', true );
-        $tracking_number = $order->get_meta( '_order_andreani_tracking_number', true );
-        $pedido_id = $order->get_meta( '_order_andreani_pedido_id', true );
-        $pyme_shipped = (bool) $order->get_meta( '_andreani_pyme_shipped', true );
-        $pyme_manual_tracking = $order->get_meta( '_andreani_pyme_manual_tracking', true );
-        $corpo_shipped = (bool) $order->get_meta( '_andreani_corpo_shipped', true );
+        $tracking_number    = $order->get_meta( '_order_andreani_tracking_number', true );
+        $pedido_id          = $order->get_meta( '_order_andreani_pedido_id', true );
+        $has_sucursal       = ! empty( $sucursal_nombre );
 
-        $is_pyme = ( 'pyme' === $client_type && $order_created );
-        $is_corpo = ( 'corporativo' === $client_type && ! empty( $tracking_number ) );
-        $has_sucursal = ! empty( $sucursal_nombre );
+        if ( ! $type_info ) {
+            return $has_sucursal ? $this->build_minimal_sucursal_data( $sucursal_nombre, $sucursal_direccion ) : null;
+        }
+
+        $type_shipped = (bool) $order->get_meta( $type_info->shipped_meta_key(), true );
+        $manual_tracking = $type_info->manual_tracking_meta_key()
+            ? $order->get_meta( $type_info->manual_tracking_meta_key(), true )
+            : '';
+
+        $is_pyme  = $type_info->is( Andreani_Client_Type::PYME ) && $order_created;
+        $is_corpo = $type_info->is( Andreani_Client_Type::CORPORATIVO ) && ! empty( $tracking_number );
 
         if ( ! $has_sucursal && ! $is_pyme && ! $is_corpo ) {
             return null;
         }
 
-        $title = __( 'Envío Andreani', 'andreani-shipping' );
-
-        $final_tracking = '';
+        $final_tracking     = '';
         $final_tracking_url = '';
 
         if ( $is_corpo && ! empty( $tracking_number ) ) {
-            $final_tracking = $tracking_number;
+            $final_tracking     = $tracking_number;
             $final_tracking_url = 'https://www.andreani.com/envio/' . $tracking_number;
-        } elseif ( $is_pyme && ! empty( $pyme_manual_tracking ) ) {
-            $final_tracking = $pyme_manual_tracking;
-            $final_tracking_url = 'https://www.andreani.com/envio/' . $pyme_manual_tracking;
+        } elseif ( $type_info->supports_manual_tracking() && ! empty( $manual_tracking ) ) {
+            $final_tracking     = $manual_tracking;
+            $final_tracking_url = 'https://www.andreani.com/envio/' . $manual_tracking;
         }
 
-        // Numero interno (Pyme): persistido por save_order_response. Fallback al
-        // formato "#{order_number}-{pedido_id}" para órdenes pre-cambio de API.
         $orden_id = '';
         if ( $is_pyme ) {
             $orden_id = (string) $order->get_meta( '_order_andreani_numero_interno', true );
@@ -115,9 +110,9 @@ class Andreani_Order {
         }
 
         return array(
-            'title'              => $title,
+            'title'              => __( 'Envío Andreani', 'andreani-shipping' ),
             'is_pyme'            => $is_pyme,
-            'is_pyme_shipped'    => $is_pyme && $pyme_shipped,
+            'is_pyme_shipped'    => $is_pyme && $type_shipped,
             'is_corpo'           => $is_corpo,
             'has_sucursal'       => $has_sucursal,
             'sucursal_nombre'    => $sucursal_nombre,
@@ -125,6 +120,21 @@ class Andreani_Order {
             'tracking_number'    => $final_tracking,
             'tracking_url'       => $final_tracking_url,
             'orden_id'           => $orden_id,
+        );
+    }
+
+    private function build_minimal_sucursal_data( $nombre, $direccion ) {
+        return array(
+            'title'              => __( 'Envío Andreani', 'andreani-shipping' ),
+            'is_pyme'            => false,
+            'is_pyme_shipped'    => false,
+            'is_corpo'           => false,
+            'has_sucursal'       => true,
+            'sucursal_nombre'    => $nombre,
+            'sucursal_direccion' => $direccion,
+            'tracking_number'    => '',
+            'tracking_url'       => '',
+            'orden_id'           => '',
         );
     }
 

@@ -2,6 +2,7 @@
 defined( 'ABSPATH' ) || exit;
 
 class Andreani_Utils {
+
     /**
      * Realizar petición HTTP genérica
      *
@@ -23,7 +24,6 @@ class Andreani_Utils {
             'headers' => $headers,
             'timeout' => $timeout,
             'httpversion' => '1.1',
-            'sslverify' => false,
         );
 
         if ( ! empty( $body ) && 'GET' !== $method ) {
@@ -74,10 +74,6 @@ class Andreani_Utils {
         return new WP_Error( 'request_failed', 'La petición falló después de varios intentos.' );
     }
 
-    /**
-     * Helper para sleep exponencial en reintentos
-     * Solo aplica en contexto admin/backend para no bloquear el frontend
-     */
     private static function sleep_retry($attempt) {
         if ( ! is_admin() && ! ( defined( 'DOING_CRON' ) && DOING_CRON ) ) {
             return;
@@ -356,10 +352,6 @@ class Andreani_Utils {
         return null;
     }
 
-    /**
-     * @param string $full_name Nombre completo
-     * @return array Array con 'firstName' y 'lastName'
-     */
     public static function extract_name_parts($full_name) {
         if (empty($full_name)) {
             return array('firstName' => '', 'lastName' => '-');

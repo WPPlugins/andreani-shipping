@@ -4,7 +4,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, logistica
@@ -13,27 +13,32 @@ Plugin oficial de Andreani para envíos en WooCommerce.
 
 == Description ==
 
-Este plugin integra el método de envío de Andreani directamente en tu tienda WooCommerce, permitiendo a tus clientes seleccionar Andreani como opción de entrega durante el proceso de compra.
+Plugin oficial de Andreani para integrar sus servicios de envío en tu tienda WooCommerce. Permite a tus clientes elegir Andreani como opción de entrega durante el checkout y al merchant gestionar todos los envíos desde el panel de administración.
 
-**Importante:** Este plugin está diseñado exclusivamente para zonas de envío en Argentina.
+**Disponible exclusivamente para tiendas con zonas de envío en Argentina.**
 
 **Funcionalidades incluidas:**
 
-* Agrega el método de envío "Andreani Envios" en WooCommerce
-* Cálculo de tarifas de envío en tiempo real
+* Método de envío "Andreani Envios" integrado en las zonas de WooCommerce
+* Cálculo de tarifas de envío en tiempo real durante el checkout
 * Selección de sucursales Andreani para envíos Puerta a Sucursal
-* Generación automática de órdenes de envío y etiquetas (solo para clientes corporativos)
+* Cotizador opcional en la página de producto
+* Generación automática de órdenes de envío al confirmar el pedido
+* Descarga de etiquetas en PDF (solo para clientes Corporativos)
+* Grilla administrativa para gestionar todos los envíos desde un solo lugar
+* Exportación a CSV de los envíos
 * Compatible con Elementor, Divi, Bricks y otros page builders
+* Compatible con HPOS (High-Performance Order Storage) de WooCommerce
 * API pública para desarrolladores (ver sección "Para desarrolladores")
 
-**Requisitos previos:**
+**Antes de empezar:**
 
-Antes de configurar el plugin, necesitarás generar tu Credential ID (hash de autenticación) según el tipo de cliente:
+Necesitás generar tu **Credential ID** según tu tipo de cliente:
 
-* **Clientes PyME:** Genera tu credencial en https://pymes.andreani.com/integraciones/ (selecciona la opción WooCommerce)
-* **Clientes Corporativos:** Genera tu credencial en https://corporativo.andreani.com/woocommerce
+* **Clientes PyME:** https://pymes.andreani.com/integraciones/ (seleccioná la opción WooCommerce)
+* **Clientes Corporativos:** https://corporativo.andreani.com/woocommerce
 
-Una vez generada tu credencial, podrás configurar el método de envío "Andreani Envios" en las opciones de WooCommerce (WooCommerce > Ajustes > Envío > Zonas de envío).
+Una vez generada, configurás el método "Andreani Envios" en *WooCommerce → Ajustes → Envío → Zonas de envío*.
 
 == Installation ==
 
@@ -182,6 +187,16 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * El checkbox *Forzar carga de assets*: **sigue funcionando** pero casi nunca es necesario. Úsalo solo como último recurso.
 
 == Changelog ==
+
+= 1.5.1 =
+* Rediseño de la grilla de envíos con filtros agrupados y buscador más compacto
+* Nueva columna Servicio con iconos por modo de entrega
+* Filtros de rango de fechas personalizado y vista por defecto del día
+* Más datos visibles en columnas Cliente y Destino
+* Fix: Corrección en envíos desde checkouts no clásicos (WC Blocks y similares)
+* Fix: Compatibilidad con HPOS en conteos de envíos
+* Seguridad: Verificación de certificado SSL en llamadas a la API
+* Mejoras en diagnóstico de errores
 
 = 1.5.0 =
 * Rediseño del panel de administración.

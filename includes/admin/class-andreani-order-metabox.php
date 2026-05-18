@@ -49,9 +49,6 @@ class Andreani_Order_Metabox {
 		);
 	}
 
-	/**
-	 * Obtener orden desde contexto (compatible HPOS)
-	 */
 	private function get_order_from_context( $post_type, $post_or_order ) {
 		if ( $post_or_order instanceof WC_Order ) {
 			return $post_or_order;
@@ -64,9 +61,6 @@ class Andreani_Order_Metabox {
 		return null;
 	}
 
-	/**
-	 * Obtener screen ID para metabox (compatible HPOS)
-	 */
 	private function get_order_screen() {
 		if ( class_exists( 'Automattic\WooCommerce\Utilities\OrderUtil' )
 			&& Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) {
@@ -109,30 +103,21 @@ class Andreani_Order_Metabox {
 			$client_type = Andreani_Api_Manager::get_client_type();
 		}
 
-		$status = 'error';
-		$status_label = __( 'Error al generar', 'andreani-shipping' );
+		$type_info        = Andreani_Client_Type::from_id( $client_type );
+		$status           = 'error';
+		$status_label     = __( 'Error al generar', 'andreani-shipping' );
 
 		if ( $created ) {
-			if ( 'corporativo' === $client_type && ! empty( $tracking ) ) {
-				$status = 'success';
-				$status_label = __( 'Generado', 'andreani-shipping' );
-			} elseif ( 'pyme' === $client_type && ! empty( $pedido_id ) ) {
-				$status = 'success';
-				$status_label = __( 'Generado', 'andreani-shipping' );
-			} else {
-				$status = 'success';
-				$status_label = __( 'Generado', 'andreani-shipping' );
-			}
+			$status       = 'success';
+			$status_label = __( 'Generado', 'andreani-shipping' );
 		}
 
-		$identifier = $tracking;
+		$identifier       = $tracking;
 		$identifier_label = __( 'Nro. Seguimiento', 'andreani-shipping' );
 
 		if ( empty( $identifier ) && ! empty( $pedido_id ) ) {
-			// Numero interno: persistido por save_order_response. Fallback al formato
-			// "#{order_number}-{pedido_id}" para órdenes pre-cambio de API.
-			$numero_interno = (string) $order->get_meta( '_order_andreani_numero_interno', true );
-			$identifier     = '' !== $numero_interno
+			$numero_interno   = (string) $order->get_meta( '_order_andreani_numero_interno', true );
+			$identifier       = '' !== $numero_interno
 				? $numero_interno
 				: '#' . $order->get_order_number() . '-' . $pedido_id;
 			$identifier_label = __( 'ID Orden', 'andreani-shipping' );
@@ -152,7 +137,7 @@ class Andreani_Order_Metabox {
 			'identifier_label' => $identifier_label,
 			'sucursal'         => $sucursal,
 			'can_retry'        => ! $created,
-			'can_download'     => 'corporativo' === $client_type && ! empty( $tracking ),
+			'can_download'     => $type_info && $type_info->supports_label_pdf() && ! empty( $tracking ),
 			'created'          => $created,
 			'last_error'       => $last_error,
 			'last_error_body'  => $last_error_body,

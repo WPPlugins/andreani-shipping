@@ -1,9 +1,5 @@
 <?php
 /**
- * Andreani_Base_Api
- * Clase base abstracta para APIs de Andreani (Pyme y Corporativo)
- * Contiene toda la lógica común entre las implementaciones
- *
  * @package Andreani_Shipping
  */
 
@@ -21,11 +17,6 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 	protected $hash_andreani;
 	protected $info_cliente;
 
-	/**
-	 * Obtener instancia única (Singleton)
-	 *
-	 * @return static
-	 */
 	public static function get_instance() {
 		if ( null === static::$instance ) {
 			static::$instance = new static();
@@ -57,21 +48,14 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		}
 	}
 
-	/**
-	 * Obtener tipo de cliente
-	 *
-	 * @return string 'pyme' o 'corporativo'
-	 */
 	public static function get_client_type() {
 		return static::$client_type;
 	}
 
-	/**
-	 * Validar hash de autenticación
-	 *
-	 * @param string $hash Credencial ID
-	 * @return bool True si es válido
-	 */
+	public static function get_type_info() {
+		return Andreani_Client_Type::from_id( static::$client_type );
+	}
+
 	public function validate_hash( $hash ) {
 		$headers = array(
 			'Authorization' => $hash,
@@ -79,7 +63,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		);
 
 		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['login'], null, $headers );
-		$response = Andreani_Api_Utils::decode_api_response( $response );
+		$response = Andreani_Api_Response::decode( $response );
 
 		if ( is_wp_error( $response ) || ! isset( $response['response'] ) ) {
 			$tipo = ucfirst( static::$client_type );
@@ -91,18 +75,12 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		return true;
 	}
 
-	/**
-	 * Obtener sucursales disponibles por código postal
-	 *
-	 * @param string $codigo_postal Código postal destino
-	 * @return array|WP_Error Lista de sucursales o error
-	 */
 	public function get_sucursales( $codigo_postal = '' ) {
 		if ( empty( $codigo_postal ) ) {
 			return new WP_Error( 'invalid_postal_code', 'Debe proporcionar un Código Postal para obtener las sucursales.' );
 		}
 
-		$codigo_postal = Andreani_Api_Utils::normalize_postcode( $codigo_postal );
+		$codigo_postal = Andreani_Postcode::normalize( $codigo_postal );
 
 		$headers = array(
 			'Content-Type'  => 'application/json',
@@ -111,9 +89,9 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 
 		$url      = add_query_arg( 'postalCode', $codigo_postal, $this->api_endpoints['sucursales'] );
 		$response = Andreani_Utils::make_request( 'GET', $url, null, $headers, 0, 15 );
-		$response = Andreani_Api_Utils::decode_api_response( $response );
+		$response = Andreani_Api_Response::decode( $response );
 
-		return Andreani_Api_Utils::process_sucursales_response( $response );
+		return Andreani_Api_Response::process_sucursales( $response );
 	}
 
 	/**
@@ -145,7 +123,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			);
 		}
 
-		$cp_destino = Andreani_Api_Utils::normalize_postcode( $cp_destino );
+		$cp_destino = Andreani_Postcode::normalize( $cp_destino );
 		$package['destination']['postcode'] = $cp_destino;
 
 		Andreani_Utils::set_session_data( 'cp_destino', $cp_destino );
@@ -165,14 +143,14 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		}
 
 		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['cotizacion'], $body, $headers );
-		$response = Andreani_Api_Utils::decode_api_response( $response );
-		$result   = Andreani_Api_Utils::process_cotizacion_response( $response );
+		$response = Andreani_Api_Response::decode( $response );
+		$result   = Andreani_Api_Response::process_cotizacion( $response );
 
 		if ( is_wp_error( $result ) ) {
 			$errors[] = $result->get_error_message();
 		} else {
 			$cart_total = isset( $package['contents_cost'] ) ? floatval( $package['contents_cost'] ) : 0;
-			$rates      = Andreani_Api_Utils::create_shipping_rate_from_response(
+			$rates      = Andreani_Api_Response::build_shipping_rates(
 				$result,
 				static::SHIPPING_METHOD_PREFIX,
 				$cart_total
@@ -185,16 +163,6 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		);
 	}
 
-	/**
-	 * Crear orden en Andreani (Template Method)
-	 * Las clases hijas deben implementar:
-	 * - get_contract_for_delivery_mode()
-	 * - map_order_data()
-	 * - save_order_response()
-	 *
-	 * @param int $order_id ID de la orden WooCommerce
-	 * @return array|WP_Error Respuesta de la API o error
-	 */
 	public function create_orden( $order_id ) {
 		if ( ! $this->validate_order( $order_id ) ) {
 			return new WP_Error(
@@ -204,7 +172,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		}
 
 		$order           = wc_get_order( $order_id );
-		$shipping_method = $order->get_meta( '_chosen_shipping', true );
+		$shipping_method = Andreani_Api_Utils::get_order_shipping_method( $order );
 
 		if ( strpos( $shipping_method, static::SHIPPING_METHOD_PREFIX ) === false ) {
 			$tipo = ucfirst( static::$client_type );
@@ -226,46 +194,45 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			);
 		}
 
-		$contract_data = $this->get_contract_for_delivery_mode( $delivery_mode );
+		$contract = $this->get_contract_for_delivery_mode( $delivery_mode );
 
-		if ( is_wp_error( $contract_data ) ) {
-			return $contract_data;
+		if ( is_wp_error( $contract ) ) {
+			return $contract;
 		}
 
-		$andreani_data = $this->map_order_data( $order, $contract_data );
+		$context = $this->build_order_context( $order, $contract );
 
-		// Validación PRE-API: si map_order_data devuelve WP_Error, lo persistimos con
-		// detalle estructurado en _andreani_last_error_body para que el modal de error
-		// del admin (botón "Copiar payload") lleve info accionable a soporte.
-		if ( is_wp_error( $andreani_data ) ) {
+		if ( is_wp_error( $context ) ) {
 			$tipo      = ucfirst( static::$client_type );
 			$error_msg = sprintf(
 				'Error al crear orden %d en Andreani %s: %s',
 				$order_id,
 				$tipo,
-				$andreani_data->get_error_message()
+				$context->get_error_message()
 			);
 			$body_payload = array(
 				'error_type'    => 'validation_pre_api',
-				'error_code'    => $andreani_data->get_error_code(),
+				'error_code'    => $context->get_error_code(),
 				'order_id'      => $order_id,
 				'client_type'   => static::$client_type,
 				'delivery_mode' => $delivery_mode,
-				'message'       => $andreani_data->get_error_message(),
-				'detail'        => $andreani_data->get_error_data(),
+				'message'       => $context->get_error_message(),
+				'detail'        => $context->get_error_data(),
 			);
 			$body_json = wp_json_encode( $body_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 			Andreani_Utils::andreani_log(
-				"[ORDEN #{$order_id}] Validación PRE-API fallida ({$andreani_data->get_error_code()}): " . $andreani_data->get_error_message(),
+				"[ORDEN #{$order_id}] Validación PRE-API fallida ({$context->get_error_code()}): " . $context->get_error_message(),
 				'error'
 			);
 			$order->update_meta_data( '_andreani_last_error', $error_msg );
 			$order->update_meta_data( '_andreani_last_error_body', $body_json );
 			$order->save();
-			return new WP_Error( $andreani_data->get_error_code(), $error_msg, $andreani_data->get_error_data() );
+			return new WP_Error( $context->get_error_code(), $error_msg, $context->get_error_data() );
 		}
 
-		if ( ! $andreani_data ) {
+		$andreani_data = $this->assemble_order_body( $context, $contract );
+
+		if ( empty( $andreani_data ) ) {
 			$tipo = ucfirst( static::$client_type );
 			$error_msg = sprintf( 'Error al mapear datos de orden %d para Andreani %s', $order_id, $tipo );
 			$body_payload = array(
@@ -311,7 +278,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			return new WP_Error( 'andreani_order_creation_error', $error_msg );
 		}
 
-		$decoded_response = Andreani_Api_Utils::decode_api_response( $response );
+		$decoded_response = Andreani_Api_Response::decode( $response );
 		if ( is_wp_error( $decoded_response ) ) {
 			$error_msg = sprintf( 'Respuesta inválida de Andreani para orden %d: %s', $order_id, $decoded_response->get_error_message() );
 			Andreani_Utils::andreani_log(
@@ -329,21 +296,10 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		return $decoded_response;
 	}
 
-	/**
-	 * Obtener información del cliente desde base de datos
-	 *
-	 * @return array|null
-	 */
 	protected function get_client_info() {
 		return get_option( static::CLIENT_INFO_OPTION, null );
 	}
 
-	/**
-	 * Validar orden para envío Andreani
-	 *
-	 * @param int $order_id ID de la orden
-	 * @return bool True si es válida
-	 */
 	protected function validate_order( $order_id ) {
 		$tipo = ucfirst( static::$client_type );
 		return Andreani_Api_Utils::validate_order_for_shipping(
@@ -353,49 +309,96 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		);
 	}
 
-	/**
-	 * Construir body de la petición de cotización
-	 * Cada tipo de cliente tiene estructura diferente
-	 *
-	 * @param array $package Paquete de WooCommerce
-	 * @return array|null Body para la API
-	 */
+	protected function build_order_context( $order, Andreani_Contract $contract ) {
+		$destination = Andreani_Order_Mapper::get_destination_data( $order );
+		if ( is_wp_error( $destination ) ) {
+			return $destination;
+		}
+
+		$recipient = Andreani_Order_Mapper::get_recipient_data( $order, $destination['use_shipping'] );
+
+		$products = Andreani_Order_Mapper::prepare_products_for_orden( $order, $this->mostrar_sin_decimales );
+		if ( is_wp_error( $products ) ) {
+			return $products;
+		}
+
+		$code_branch = '';
+		if ( $contract->is_sucursal() ) {
+			$code_branch = Andreani_Order_Mapper::get_branch_code_for_order( $order->get_id() );
+			if ( empty( $code_branch ) ) {
+				Andreani_Utils::andreani_log(
+					"[ORDEN #{$order->get_id()}] Código de sucursal no encontrado - el cliente debe seleccionar una sucursal en el checkout",
+					'error'
+				);
+				return new WP_Error(
+					'andreani_branch_missing',
+					'Código de sucursal no encontrado: el cliente no seleccionó sucursal en el checkout',
+					array(
+						'delivery_mode' => 'sucursal',
+						'order_id'      => $order->get_id(),
+					)
+				);
+			}
+		}
+
+		return array(
+			'destination'    => $destination,
+			'recipient'      => $recipient,
+			'products'       => $products,
+			'code_branch'    => $code_branch,
+			'shipping_total' => floatval( $order->get_shipping_total() ),
+			'remito'         => (string) $order->get_id(),
+		);
+	}
+
+	protected function save_order_response( $order, $response ) {
+		$order_id  = $order->get_id();
+		$type_info = static::get_type_info();
+
+		$identifier = isset( $response['response'][ $type_info->tracking_response_key() ] )
+			? $response['response'][ $type_info->tracking_response_key() ]
+			: '';
+
+		if ( empty( $identifier ) ) {
+			Andreani_Utils::andreani_log(
+				"[ORDEN #{$order_id}] Respuesta sin {$type_info->tracking_response_key()} - Revisar respuesta de API",
+				'error'
+			);
+			return;
+		}
+
+		$order->update_meta_data( $type_info->tracking_meta_key(), sanitize_text_field( $identifier ) );
+		$order->update_meta_data( '_order_andreani_created', true );
+		$order->update_meta_data( '_order_andreani_client_type', $type_info->id() );
+		$order->delete_meta_data( '_andreani_last_error' );
+		$order->delete_meta_data( '_andreani_last_error_body' );
+
+		if ( ! empty( $response['response']['numeroInterno'] ) ) {
+			$order->update_meta_data( '_order_andreani_numero_interno', sanitize_text_field( $response['response']['numeroInterno'] ) );
+		}
+
+		$shipping_method = Andreani_Api_Utils::get_order_shipping_method( $order );
+		$delivery_mode   = Andreani_Api_Utils::get_delivery_mode_from_shipping_method( $shipping_method, $type_info->prefix() );
+		$order->update_meta_data( '_order_andreani_delivery_mode', sanitize_text_field( $delivery_mode ) );
+
+		$contract = $this->get_contract_for_delivery_mode( $delivery_mode );
+		if ( $contract instanceof Andreani_Contract && '' !== $contract->get_number() ) {
+			$order->update_meta_data( '_order_andreani_contract_number', sanitize_text_field( $contract->get_number() ) );
+		}
+
+		$order->save();
+
+		Andreani_Utils::andreani_log(
+			"[ORDEN #{$order_id}] Creada exitosamente en Andreani {$type_info->label()} - {$type_info->tracking_log_label()}: {$identifier}",
+			'info'
+		);
+	}
+
 	abstract protected function build_cotizacion_body( $package );
 
-	/**
-	 * Obtener contrato para modo de entrega
-	 * Pyme devuelve array con contract_id e is_sucursal
-	 * Corpo devuelve el objeto contrato completo
-	 *
-	 * @param string $delivery_mode Modo de entrega (estándar, sucursal, etc)
-	 * @return array|WP_Error Datos del contrato o error
-	 */
 	abstract protected function get_contract_for_delivery_mode( $delivery_mode );
 
-	/**
-	 * Mapear datos de orden a estructura de API
-	 * Pyme y Corpo tienen estructuras diferentes
-	 *
-	 * @param WC_Order $order Orden de WooCommerce
-	 * @param array    $contract_data Datos del contrato
-	 * @return array|null Datos mapeados para la API
-	 */
-	abstract protected function map_order_data( $order, $contract_data );
+	abstract protected function assemble_order_body( array $context, Andreani_Contract $contract );
 
-	/**
-	 * Guardar respuesta de creación de orden
-	 * Pyme guarda pedidoId, Corpo guarda trackingNumber
-	 *
-	 * @param WC_Order $order Orden de WooCommerce
-	 * @param array    $response Respuesta de la API
-	 */
-	abstract protected function save_order_response( $order, $response );
-
-	/**
-	 * Guardar información del cliente
-	 * Corpo normaliza modos de entrega antes de guardar
-	 *
-	 * @param array $data Datos del cliente desde API
-	 */
 	abstract protected function save_client_info( $data );
 }

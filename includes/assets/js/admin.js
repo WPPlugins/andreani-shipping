@@ -296,6 +296,25 @@
     isLoading: false,
     currentParams: {},
 
+    /**
+     * Se ejecuta después de cada render AJAX (el HTML del banner viene en la
+     * misma respuesta). Auto-dismiss con `data-auto-dismiss="<ms>"` + bind del ✕.
+     */
+    bindFallbackNotice() {
+      const $notice = this.$container.find('.andreani-fallback-notice').last();
+      if (!$notice.length) return;
+
+      const dismiss = () => {
+        $notice.addClass('is-dismissing');
+        setTimeout(() => $notice.remove(), 320);
+      };
+
+      $notice.find('.andreani-fallback-notice__close').on('click', dismiss);
+
+      const timeout = parseInt($notice.attr('data-auto-dismiss'), 10);
+      if (timeout > 0) setTimeout(dismiss, timeout);
+    },
+
     init() {
       this.$container = $('#andreani-table-container');
       this.$refreshBtn = $('#andreani-refresh-table');
@@ -459,6 +478,7 @@
           if (res.success && res.data.html) {
             self.$container.html(res.data.html);
             AndreaniShipments.bindCopyEvents();
+            self.bindFallbackNotice();
             self.updateUrl();
             // Al recargar la tabla los rows expandidos desaparecen del DOM (el HTML
             // nuevo trae todos los detail rows colapsados). Reseteamos el flag para
@@ -466,6 +486,7 @@
             if (window.AndreaniRowExpander) {
               window.AndreaniRowExpander.currentExpandedId = null;
             }
+            $(document).trigger('andreani:table-loaded');
           } else {
             self.showError(res.data?.message || self.t('table_error'));
           }
@@ -1742,6 +1763,7 @@
 
       this.bindStatCards();
       this.bindQuickFilters();
+      this.bindCustomDateInputs();
       this.syncFromUrl();
     },
 
@@ -1776,6 +1798,7 @@
       // Solo se activa el chip si el valor coincide exactamente; de lo contrario
       // se asume que es un filtro de fecha custom y ningún chip queda activo.
       const dateFrom = params.get('andreani_date_from') || '';
+      const dateTo   = params.get('andreani_date_to') || '';
       if (dateFrom) {
         if (dateFrom === this.startOfToday()) {
           activateChip($('.andreani-chip[data-quick-filter="today"]'));
@@ -1785,6 +1808,10 @@
           activateChip($('.andreani-chip[data-quick-filter="last-15"]'));
         }
       }
+
+      // Repopular los inputs visibles desde la URL (deep-link friendly).
+      $('input[name="andreani_date_from"]').val(dateFrom);
+      $('input[name="andreani_date_to"]').val(dateTo);
 
       // Mostrar el botón "Limpiar filtros" si quedó algún chip activo.
       this.updateResetVisibility();
@@ -1945,20 +1972,17 @@
     },
 
     /**
-     * Inicio del dia local (00:00:00 hoy) en formato Y-m-d H:i:s,
-     * que es lo que entiende `wc_get_orders` con `date_after`.
+     * Formato Y-m-d que entiende wc_get_orders y los inputs <input type="date">.
+     * wc_get_orders interpreta `2026-05-18` como `2026-05-18 00:00:00`.
      */
     startOfToday() {
       const now = new Date();
       const y = now.getFullYear();
       const m = String(now.getMonth() + 1).padStart(2, '0');
       const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d} 00:00:00`;
+      return `${y}-${m}-${d}`;
     },
 
-    /**
-     * Lunes de esta semana 00:00:00. Convencion ISO (lunes = primer dia).
-     */
     startOfWeek() {
       const now = new Date();
       const dayOfWeek = now.getDay(); // 0 = domingo, 1 = lunes...
@@ -1968,7 +1992,7 @@
       const y = monday.getFullYear();
       const m = String(monday.getMonth() + 1).padStart(2, '0');
       const d = String(monday.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d} 00:00:00`;
+      return `${y}-${m}-${d}`;
     },
 
     startOfDaysAgo(days) {
@@ -1977,7 +2001,33 @@
       const y = past.getFullYear();
       const m = String(past.getMonth() + 1).padStart(2, '0');
       const d = String(past.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d} 00:00:00`;
+      return `${y}-${m}-${d}`;
+    },
+
+    /**
+     * Cuando el merchant cambia las fechas a mano, deseleccionamos los chips
+     * de date (Hoy / Esta semana / Últimos 15 días) y refrescamos la tabla.
+     */
+    bindCustomDateInputs() {
+      const self = this;
+
+      $(document).on('change', '.andreani-date-range__input', function() {
+        $('.andreani-chip[data-filter-group="date"]')
+          .removeClass('andreani-chip--active')
+          .attr('aria-pressed', 'false')
+          .attr('aria-checked', 'false');
+
+        self.updateResetVisibility();
+
+        const extraParams = {
+          andreani_date_from: $('input[name="andreani_date_from"]').val() || '',
+          andreani_date_to:   $('input[name="andreani_date_to"]').val() || ''
+        };
+
+        if (window.AndreaniTableLoader && AndreaniTableLoader.loadTable) {
+          AndreaniTableLoader.loadTable(extraParams);
+        }
+      });
     }
   };
 
@@ -2070,6 +2120,378 @@
     }
   };
 
+  /**
+   * AndreaniFilters — controla el popover de filtros + pills activos + favoritos.
+   * Reusa los chips legacy de AndreaniGrid (mismo `bindQuickFilters`), solo
+   * encapsula el comportamiento de open/close y la representación visual del
+   * estado (pill afuera + contador en el trigger).
+   *
+   * Favoritos: bandera por sección (date/status/client_type) en localStorage.
+   * Las secciones favoritas se mueven al tope del popover. No agregan UI extra
+   * afuera para no romper la limpieza visual; el efecto es que el merchant
+   * encuentra primero lo que más usa.
+   */
+  const AndreaniFilters = {
+    SECTION_LABELS: {
+      today: 'Hoy',
+      week: 'Esta semana',
+      'last-15': 'Últimos 15 días',
+      ready: 'Listos',
+      pending: 'Pendientes',
+      errors: 'Errores'
+    },
+
+    init() {
+      const $popover = $('#andreani-filters-popover');
+      if (!$popover.length) return;
+
+      this.bindTrigger();
+      this.bindOutsideClick();
+      this.bindClearAndClose();
+      this.render();
+    },
+
+    bindTrigger() {
+      const self = this;
+      $('#andreani-filters-trigger').on('click', function(e) {
+        e.stopPropagation();
+        self.toggle();
+      });
+    },
+
+    bindOutsideClick() {
+      const self = this;
+      $(document).on('click', function(e) {
+        const $popover = $('#andreani-filters-popover');
+        if (!$popover.is(':visible')) return;
+        if ($(e.target).closest('#andreani-filters-popover, #andreani-filters-trigger').length) return;
+        self.close();
+      });
+      $(document).on('keydown', function(e) {
+        if (e.key === 'Escape') self.close();
+      });
+    },
+
+    bindClearAndClose() {
+      $('#andreani-filters-clear').on('click', () => {
+        if (window.AndreaniGrid && AndreaniGrid.resetAll) AndreaniGrid.resetAll();
+        this.render();
+      });
+      $('#andreani-filters-close').on('click', () => this.close());
+
+      $('#andreani-active-pills-clear').on('click', () => {
+        if (window.AndreaniGrid && AndreaniGrid.resetAll) AndreaniGrid.resetAll();
+        this.render();
+      });
+    },
+
+    toggle() {
+      const $popover = $('#andreani-filters-popover');
+      if ($popover.is(':visible')) {
+        this.close();
+      } else {
+        this.open();
+      }
+    },
+
+    open() {
+      $('#andreani-filters-popover').prop('hidden', false);
+      $('#andreani-filters-trigger').attr('aria-expanded', 'true');
+    },
+
+    close() {
+      $('#andreani-filters-popover').prop('hidden', true);
+      $('#andreani-filters-trigger').attr('aria-expanded', 'false');
+    },
+
+    /**
+     * Renderiza el contador en el trigger y los pills activos abajo.
+     * Se llama desde AndreaniGrid.computeExtraParams cada vez que cambian filtros.
+     */
+    render() {
+      const active = this.collectActive();
+      const total = active.length;
+
+      const $count = $('#andreani-filters-trigger .andreani-filter-trigger__count');
+      $count.text(total);
+      $count.prop('hidden', total === 0);
+      $('#andreani-filters-trigger').toggleClass('is-active', total > 0);
+
+      const $pillsContainer = $('#andreani-active-pills');
+      const $list = $('#andreani-active-pills-list');
+      $list.empty();
+
+      if (total === 0) {
+        $pillsContainer.removeClass('is-active');
+        return;
+      }
+
+      $pillsContainer.addClass('is-active');
+      active.forEach((pill) => {
+        const $el = $(
+          '<span class="andreani-active-pill" data-pill-type="' + pill.type + '" data-pill-key="' + pill.key + '">' +
+            '<span class="andreani-active-pill__text"></span>' +
+            '<button type="button" class="andreani-active-pill__remove" aria-label="' + (pill.removeLabel || 'Quitar filtro') + '">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+            '</button>' +
+          '</span>'
+        );
+        $el.find('.andreani-active-pill__text').text(pill.label);
+        $list.append($el);
+      });
+    },
+
+    /**
+     * Lee el estado del DOM (chips activos + date inputs + client_type) y
+     * devuelve la lista de pills a mostrar.
+     */
+    collectActive() {
+      const pills = [];
+
+      $('.andreani-chip.andreani-chip--active').each((_, el) => {
+        const $chip = $(el);
+        const group = $chip.data('filter-group');
+        if (group === 'client_type') return; // se maneja aparte
+        const key = $chip.data('quick-filter');
+        if (!key) return;
+        const label = this.SECTION_LABELS[key] || $chip.text().trim();
+        pills.push({ type: 'chip', key: key, label: label, removeLabel: 'Quitar ' + label });
+      });
+
+      const dateFrom = ($('input[name="andreani_date_from"]').val() || '').trim();
+      const dateTo   = ($('input[name="andreani_date_to"]').val() || '').trim();
+      const isQuickDate = $('.andreani-chip[data-filter-group="date"].andreani-chip--active').length > 0;
+
+      if (!isQuickDate && (dateFrom || dateTo)) {
+        const text = (dateFrom || '…') + ' → ' + (dateTo || '…');
+        pills.push({ type: 'date-range', key: 'custom', label: text, removeLabel: 'Quitar rango de fechas' });
+      }
+
+      const clientType = ($('input[name="client_type"]').val() || '').trim();
+      if (clientType) {
+        const labelMap = { pyme: 'Pyme', corporativo: 'Corpo' };
+        pills.push({ type: 'client-type', key: clientType, label: labelMap[clientType] || clientType, removeLabel: 'Quitar tipo' });
+      }
+
+      return pills;
+    },
+
+    /**
+     * Handler de los pills "✕". Lo expone como API porque se bindea en delegate.
+     */
+    removePill($pill) {
+      const type = $pill.data('pill-type');
+      const key  = $pill.data('pill-key');
+
+      if (type === 'chip') {
+        $('.andreani-chip[data-quick-filter="' + key + '"]')
+          .removeClass('andreani-chip--active')
+          .attr('aria-pressed', 'false')
+          .attr('aria-checked', 'false');
+      } else if (type === 'date-range') {
+        $('input[name="andreani_date_from"]').val('');
+        $('input[name="andreani_date_to"]').val('');
+      } else if (type === 'client-type') {
+        $('input[name="client_type"]').val('');
+        $('.andreani-chip[data-filter-group="client_type"]')
+          .removeClass('andreani-chip--active')
+          .attr('aria-checked', 'false');
+        $('.andreani-chip[data-client-type=""]').addClass('andreani-chip--active').attr('aria-checked', 'true');
+      }
+
+      if (window.AndreaniGrid && AndreaniGrid.updateResetVisibility) {
+        AndreaniGrid.updateResetVisibility();
+      }
+
+      const extraParams = window.AndreaniGrid && AndreaniGrid.computeExtraParams
+        ? AndreaniGrid.computeExtraParams()
+        : {};
+
+      if (window.AndreaniTableLoader && AndreaniTableLoader.loadTable) {
+        AndreaniTableLoader.loadTable(extraParams);
+      }
+
+      this.render();
+    }
+  };
+
+  /**
+   * AndreaniBulkBar — barra flotante contextual que aparece cuando el
+   * merchant selecciona filas con los checkboxes. Evalúa los `data-*` de
+   * cada checkbox y renderiza solo las acciones que aplican al 100% de la
+   * selección.
+   *
+   * Para registrar una acción nueva, sumar una entrada al array `ACTIONS`
+   * con un `predicate(selection)` que retorne true si la acción aplica.
+   * La 1.6.0 va a sumar: descargar etiqueta (con tracking), empaquetar
+   * (todos not_packaged), re-empaquetar (todos con error).
+   */
+  const AndreaniBulkBar = {
+    SELECTOR_ROW_CHECKBOX: 'input[name="order_ids[]"]',
+
+    ACTIONS: [],
+
+    init() {
+      const $bar = $('#andreani-bulk-bar');
+      if (!$bar.length) return;
+
+      this.registerActions();
+      this.bindCheckboxes();
+      this.bindClose();
+    },
+
+    /**
+     * Tabla de acciones disponibles. Cada predicate recibe `selection`:
+     * un array de objetos { id, status, hasTracking, shipped, hasError, clientType }.
+     * El handler recibe el array de ids.
+     */
+    registerActions() {
+      this.ACTIONS = [
+        {
+          key: 'mark-shipped',
+          label: 'Marcar enviados',
+          variant: 'primary',
+          predicate: (sel) => sel.length > 0 && sel.every(r => r.status !== 'not_packaged' && !r.shipped),
+          handler: (ids) => {
+            if (window.AndreaniShipments && AndreaniShipments.openModal) {
+              AndreaniShipments.openModal('bulk', { orderIds: ids });
+            }
+          }
+        }
+        // v1.6.0:
+        // {
+        //   key: 'download-labels',
+        //   label: 'Descargar etiquetas',
+        //   predicate: (sel) => sel.every(r => r.hasTracking),
+        //   handler: (ids) => { /* generar zip de PDFs */ }
+        // },
+        // {
+        //   key: 'repackage',
+        //   label: 'Re-empaquetar',
+        //   predicate: (sel) => sel.every(r => r.status === 'not_packaged' && r.hasError),
+        //   handler: (ids) => { /* reintentar creación masiva */ }
+        // }
+      ];
+    },
+
+    bindCheckboxes() {
+      const self = this;
+      $(document).on('change', this.SELECTOR_ROW_CHECKBOX + ', .check-column input[type="checkbox"]', function() {
+        self.update();
+      });
+      $(document).on('andreani:table-loaded', function() {
+        self.update();
+      });
+    },
+
+    bindClose() {
+      const self = this;
+      $('#andreani-bulk-bar-close').on('click', function() {
+        $(self.SELECTOR_ROW_CHECKBOX + ':checked, .check-column input[type="checkbox"]:checked').prop('checked', false);
+        self.update();
+      });
+    },
+
+    selection() {
+      return $(this.SELECTOR_ROW_CHECKBOX + ':checked').map(function() {
+        const $cb = $(this);
+        return {
+          id: $cb.val(),
+          status: $cb.data('status') || '',
+          hasTracking: $cb.data('has-tracking') === 1 || $cb.data('has-tracking') === '1',
+          shipped: $cb.data('shipped') === 1 || $cb.data('shipped') === '1',
+          hasError: $cb.data('has-error') === 1 || $cb.data('has-error') === '1',
+          clientType: $cb.data('client-type') || ''
+        };
+      }).get();
+    },
+
+    update() {
+      const selection = this.selection();
+      const $bar = $('#andreani-bulk-bar');
+      const $count = $('#andreani-bulk-bar-count');
+      const $actions = $('#andreani-bulk-bar-actions');
+
+      if (selection.length === 0) {
+        $bar.prop('hidden', true);
+        $actions.empty();
+        return;
+      }
+
+      $count.text(selection.length);
+      this.renderActions(selection);
+      $bar.prop('hidden', false);
+    },
+
+    renderActions(selection) {
+      const $actions = $('#andreani-bulk-bar-actions');
+      $actions.empty();
+
+      const ids = selection.map(r => r.id);
+
+      this.ACTIONS.forEach((action) => {
+        if (!action.predicate(selection)) return;
+
+        const $btn = $('<button type="button" class="andr-btn andr-btn--sm"></button>')
+          .addClass('andr-btn--' + (action.variant || 'primary'))
+          .attr('data-bulk-action', action.key)
+          .text(action.label)
+          .on('click', () => action.handler(ids));
+
+        $actions.append($btn);
+      });
+    }
+  };
+
+  /**
+   * Patch de AndreaniGrid: agrega manejo de chips client_type (radios)
+   * + hook render() en computeExtraParams para que AndreaniFilters
+   * mantenga sincronizados el contador y los pills activos.
+   */
+  AndreaniGrid.bindClientTypeChips = function() {
+    $(document).on('click', '.andreani-chip[data-filter-group="client_type"]', function(e) {
+      e.preventDefault();
+      const $chip = $(this);
+      const value = $chip.data('client-type') || '';
+
+      $('.andreani-chip[data-filter-group="client_type"]')
+        .removeClass('andreani-chip--active')
+        .attr('aria-checked', 'false');
+
+      $chip.addClass('andreani-chip--active').attr('aria-checked', 'true');
+      $('input[name="client_type"]').val(value);
+
+      AndreaniGrid.updateResetVisibility();
+
+      const extraParams = AndreaniGrid.computeExtraParams();
+      extraParams.client_type = value;
+
+      if (window.AndreaniTableLoader && AndreaniTableLoader.loadTable) {
+        AndreaniTableLoader.loadTable(extraParams);
+      }
+
+      if (window.AndreaniFilters) AndreaniFilters.render();
+    });
+  };
+
+  // Wrap computeExtraParams para disparar el render del popover/pills
+  // sin tocar la lógica original (que es compartida con muchos lugares).
+  const __originalComputeExtraParams = AndreaniGrid.computeExtraParams;
+  AndreaniGrid.computeExtraParams = function() {
+    const result = __originalComputeExtraParams.apply(this, arguments);
+    if (window.AndreaniFilters && AndreaniFilters.render) {
+      // Render asíncrono para que el DOM ya tenga las clases aplicadas
+      // por el caller antes de leer el estado.
+      setTimeout(() => AndreaniFilters.render(), 0);
+    }
+    return result;
+  };
+
+  // Delegate de "✕" en pills activos.
+  $(document).on('click', '.andreani-active-pill__remove', function() {
+    if (window.AndreaniFilters) AndreaniFilters.removePill($(this).closest('.andreani-active-pill'));
+  });
+
   /* ========================================
    * INITIALIZATION
    * ======================================== */
@@ -2080,6 +2502,9 @@
     AndreaniInfoBox.init();
     AndreaniTabs.init();
     AndreaniGrid.init();
+    AndreaniGrid.bindClientTypeChips();
+    AndreaniFilters.init();
+    AndreaniBulkBar.init();
     AndreaniRowExpander.init();
   });
 
@@ -2089,5 +2514,7 @@
   window.AndreaniInfoBox = AndreaniInfoBox;
   window.AndreaniTabs = AndreaniTabs;
   window.AndreaniGrid = AndreaniGrid;
+  window.AndreaniFilters = AndreaniFilters;
+  window.AndreaniBulkBar = AndreaniBulkBar;
   window.AndreaniRowExpander = AndreaniRowExpander;
 })(jQuery);

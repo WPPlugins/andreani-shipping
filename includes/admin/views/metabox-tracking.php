@@ -14,8 +14,11 @@ $status_classes = array(
 );
 
 $status_class = isset( $status_classes[ $data['status'] ] ) ? $status_classes[ $data['status'] ] : '';
-$type_label   = 'corporativo' === $data['client_type'] ? 'Corpo' : 'Pyme';
-$type_class   = 'corporativo' === $data['client_type'] ? 'andr-badge--corpo andreani-badge--corpo' : 'andr-badge--pyme andreani-badge--pyme';
+$type_info    = Andreani_Client_Type::from_id( $data['client_type'] );
+$type_label   = $type_info ? $type_info->short_label() : 'Pyme';
+$type_class   = $type_info
+	? $type_info->badge_css_class() . ' andreani-badge--' . ( $type_info->is( Andreani_Client_Type::CORPORATIVO ) ? 'corpo' : 'pyme' )
+	: 'andr-badge--pyme andreani-badge--pyme';
 ?>
 <div class="andreani-metabox <?php echo esc_attr( $status_class ); ?>">
 
@@ -104,9 +107,7 @@ $type_class   = 'corporativo' === $data['client_type'] ? 'andr-badge--corpo andr
 		<?php endif; ?>
 
 		<?php if ( 'success' === $data['status'] ) :
-			$portal_url = 'corporativo' === $data['client_type']
-				? ANDREANI_CORPO_HISTORIAL_URL
-				: ANDREANI_PYME_HISTORIAL_URL;
+			$portal_url = $type_info ? $type_info->historial_url() : ANDREANI_PYME_HISTORIAL_URL;
 		?>
 			<a href="<?php echo esc_url( $portal_url ); ?>"
 			   target="_blank"

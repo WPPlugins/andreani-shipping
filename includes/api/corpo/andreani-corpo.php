@@ -1,8 +1,5 @@
 <?php
 /**
- * Andreani_Corpo_Api
- * Implementación específica para clientes Corporativos
- *
  * @package Andreani_Shipping
  */
 
@@ -16,8 +13,6 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 	protected static $client_type = 'corporativo';
 
 	/**
-	 * Construir body de cotización para API Corporativo
-	 *
 	 * @param array $package Paquete de WooCommerce
 	 * @return array|null Body para la API, null si no hay contratos
 	 */
@@ -28,7 +23,7 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 			return null;
 		}
 
-		$products = Andreani_Api_Utils::prepare_products_for_cotizacion( $package, $this->mostrar_sin_decimales );
+		$products = Andreani_Api_Response::prepare_products_for_cotizacion( $package, $this->mostrar_sin_decimales );
 		if ( empty( $products ) ) {
 			return null;
 		}
@@ -51,95 +46,39 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 		return $body;
 	}
 
-	/**
-	 * Obtener contrato para modo de entrega
-	 *
-	 * @param string $delivery_mode Modo de entrega
-	 * @return array|WP_Error Objeto contrato completo o error
-	 */
 	protected function get_contract_for_delivery_mode( $delivery_mode ) {
-		$contrato = null;
 		foreach ( $this->info_cliente['contratos'] as $item ) {
 			if ( $item['modoDeEntregaNombre'] === $delivery_mode ) {
-				$contrato = $item;
-				break;
+				return new Andreani_Contract( $item );
 			}
 		}
 
-		if ( is_null( $contrato ) ) {
-			return new WP_Error(
-				'andreani_order_invalid_delivery_mode',
-				'El modo de entrega no está configurado en los contratos de Andreani Corporativo'
-			);
-		}
-
-		return $contrato;
+		return new WP_Error(
+			'andreani_order_invalid_delivery_mode',
+			'El modo de entrega no está configurado en los contratos de Andreani Corporativo'
+		);
 	}
 
-	/**
-	 * Mapear datos de orden a estructura de API Corporativo
-	 *
-	 * @param WC_Order $order Orden de WooCommerce
-	 * @param array    $contract_data Objeto contrato completo
-	 * @return array|null Datos mapeados o null si error
-	 */
-	protected function map_order_data( $order, $contract_data ) {
-		$order_id = $order->get_id();
-
-		$destination_data = Andreani_Api_Utils::get_order_destination_data( $order );
-		if ( is_wp_error( $destination_data ) ) {
-			return $destination_data;
-		}
-
-		$recipient_data = Andreani_Api_Utils::get_order_recipient_data(
-			$order,
-			$destination_data['use_shipping']
-		);
-
-		$products = Andreani_Api_Utils::prepare_products_for_orden(
-			$order,
-			$this->mostrar_sin_decimales
-		);
-		if ( is_wp_error( $products ) ) {
-			return $products;
-		}
-
-		$code_branch = '';
-		if ( $contract_data['modoDeEntregaNombre'] === 'sucursal' ) {
-			$code_branch = Andreani_Api_Utils::get_branch_code_for_order( $order_id );
-			if ( empty( $code_branch ) ) {
-				Andreani_Utils::andreani_log(
-					"[ORDEN #{$order_id}] Código de sucursal no encontrado - el cliente debe seleccionar una sucursal en el checkout",
-					'error'
-				);
-				return new WP_Error(
-					'andreani_branch_missing',
-					'Código de sucursal no encontrado: el cliente no seleccionó sucursal en el checkout',
-					array(
-						'delivery_mode' => 'sucursal',
-						'order_id'      => $order_id,
-					)
-				);
-			}
-		}
+	protected function assemble_order_body( array $context, Andreani_Contract $contract ) {
+		$destination = $context['destination'];
 
 		return array(
-			'price_shipment' => floatval( $order->get_shipping_total() ),
-			'remito'         => (string) $order_id,
+			'price_shipment' => $context['shipping_total'],
+			'remito'         => $context['remito'],
 			'origin'         => array(
 				'postal_code' => $this->cp_origen,
 			),
 			'destination'    => array(
-				'street'      => $destination_data['street'],
-				'number'      => $destination_data['number'],
-				'floor'       => ! empty( $destination_data['address_2'] ) ? $destination_data['address_2'] : '',
-				'postal_code' => $destination_data['postcode'],
-				'locality'    => $destination_data['city'],
-				'province'    => $destination_data['state'],
-				'code_branch' => $code_branch,
+				'street'      => $destination['street'],
+				'number'      => $destination['number'],
+				'floor'       => ! empty( $destination['address_2'] ) ? $destination['address_2'] : '',
+				'postal_code' => $destination['postcode'],
+				'locality'    => $destination['city'],
+				'province'    => $destination['state'],
+				'code_branch' => $context['code_branch'],
 			),
-			'recipient'      => $recipient_data,
-			'products'       => $products,
+			'recipient'      => $context['recipient'],
+			'products'       => $context['products'],
 			'userAO'         => array_merge(
 				array(
 					'clientId' => $this->info_cliente['clienteId'],
@@ -152,68 +91,16 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 				)
 			),
 			'contract'       => array(
-				'contract_number' => $contract_data['numeroDeContrato'],
-				'shipping_type'   => $contract_data['tipoDeEnvioNombre'],
-				'delivery_mode'   => $contract_data['modoDeEntregaNombre'],
-				'description'     => $contract_data['plantilla'],
+				'contract_number' => $contract->get_number(),
+				'shipping_type'   => $contract->get_shipping_type(),
+				'delivery_mode'   => $contract->get_delivery_mode(),
+				'description'     => $contract->get_template(),
 			),
 		);
 	}
 
 	/**
-	 * Guardar respuesta de creación de orden Corporativo
-	 *
-	 * @param WC_Order $order Orden de WooCommerce
-	 * @param array    $response Respuesta de la API
-	 */
-	protected function save_order_response( $order, $response ) {
-		$order_id = $order->get_id();
-
-		if ( isset( $response['response']['trackingNumber'] ) ) {
-			$tracking_number = $response['response']['trackingNumber'];
-			$order->update_meta_data( '_order_andreani_tracking_number', sanitize_text_field( $tracking_number ) );
-			$order->update_meta_data( '_order_andreani_created', true );
-			$order->update_meta_data( '_order_andreani_client_type', static::$client_type );
-			$order->delete_meta_data( '_andreani_last_error' );
-			$order->delete_meta_data( '_andreani_last_error_body' );
-
-			// numeroInterno = "#{remito}-{shipmentId}" — formato del portal de Andreani.
-			// Construido por la API intermedia con el Mongo ObjectId del documento.
-			// Lo guardamos para mostrarlo en la grilla.
-			if ( ! empty( $response['response']['numeroInterno'] ) ) {
-				$order->update_meta_data( '_order_andreani_numero_interno', sanitize_text_field( $response['response']['numeroInterno'] ) );
-			}
-
-			$shipping_method = $order->get_meta( '_chosen_shipping', true );
-			$delivery_mode   = Andreani_Api_Utils::get_delivery_mode_from_shipping_method( $shipping_method, static::SHIPPING_METHOD_PREFIX );
-			$order->update_meta_data( '_order_andreani_delivery_mode', sanitize_text_field( $delivery_mode ) );
-
-			// Persistir el numeroDeContrato real usado al momento de crear el envío.
-			// Si la cuenta cambia los contratos en el futuro, el dato del meta sigue
-			// siendo correcto. El render del detalle lo lee desde acá y solo cae a
-			// inferencia (cruce con la option) cuando este meta no existe.
-			$contract_data = $this->get_contract_for_delivery_mode( $delivery_mode );
-			if ( ! is_wp_error( $contract_data ) && ! empty( $contract_data['numeroDeContrato'] ) ) {
-				$order->update_meta_data( '_order_andreani_contract_number', sanitize_text_field( $contract_data['numeroDeContrato'] ) );
-			}
-
-			$order->save();
-			Andreani_Utils::andreani_log(
-				"[ORDEN #{$order_id}] Creada exitosamente en Andreani Corporativo - Tracking: {$tracking_number}",
-				'info'
-			);
-		} else {
-			Andreani_Utils::andreani_log(
-				"[ORDEN #{$order_id}] Respuesta sin trackingNumber - Revisar respuesta de API",
-				'error'
-			);
-		}
-	}
-
-	/**
-	 * Guardar información del cliente Corporativo
-	 * Filtra contratos para incluir solo encomienda y paquetes
-	 * Normaliza nombres de modos de entrega antes de guardar
+	 * Filtra contratos a encomienda/paquetes/bigger y normaliza nombres de modos de entrega.
 	 *
 	 * @param array $data Datos del cliente desde API
 	 */
@@ -244,8 +131,7 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 	}
 
 	/**
-	 * Normalizar el nombre del modo de entrega
-	 * Convierte nombres de la API a nombres internos del plugin
+	 * Convierte nombres de la API ('A domicilio', 'A sucursal', etc.) a nombres internos del plugin.
 	 *
 	 * @param string $modo_entrega_nombre Nombre desde la API
 	 * @return string Nombre normalizado
@@ -265,8 +151,6 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 	}
 
 	/**
-	 * Obtener etiqueta del envío en formato PDF
-	 *
 	 * @param int $order_id ID de la orden WooCommerce
 	 * @return array|WP_Error Array con PDF en base64 o error
 	 */

@@ -60,11 +60,10 @@
 
 /* Estados de envío Andreani — alineados al flujo:
  *   not-packaged → packaged → ready → in-transit → delivered.
- * "ready" e "in-transit" son transicionales: cuando los eventos Kafka estén
- * conectados, "ready" desaparece y los webhooks alimentarán in-transit/delivered. */
+ * "in-transit" y "delivered" están reservados para una integración futura. */
 .andr-status--not-packaged {
-	background: var(--andr-gray-100);
-	color: var(--andr-color-text-muted);
+	background: var(--andr-color-warning-subtle);
+	color: var(--andr-color-warning-strong);
 }
 
 .andr-status--packaged {

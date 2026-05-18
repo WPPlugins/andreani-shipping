@@ -8,6 +8,11 @@ defined( 'ABSPATH' ) || exit;
 require_once ANDREANI_PLUGIN_DIR . 'includes/services/andreani-settings-service.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/services/andreani-cache-service.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/andreani-api-interface.php';
+require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-client-type.php';
+require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-contract.php';
+require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-postcode.php';
+require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-order-mapper.php';
+require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-api-response.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-base-api.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-api-utils.php';
 
@@ -45,9 +50,6 @@ class Andreani_Api_Manager {
         return Andreani_Settings_Service::get_client_type();
     }
 
-    /**
-     * Factory: crea instancia de API según tipo de cliente (pyme/corpo)
-     */
     private static function create_api_instance( $settings ) {
         if ( empty( $settings['hash_andreani'] ) ) {
             Andreani_Utils::andreani_log( '[CONFIG] Credencial ID no configurada', 'error' );
@@ -91,9 +93,6 @@ class Andreani_Api_Manager {
         }
     }
 
-    /**
-     * Magic method para delegar llamadas a la API configurada con cache
-     */
     public static function __callStatic( $method, $args ) {
         $cache_result = Andreani_Cache_Service::get( $method, $args );
         if ( $cache_result !== null ) {

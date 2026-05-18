@@ -219,7 +219,7 @@ class Andreani_Cotizador_Widget {
 		$product_id = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
 		$quantity = isset( $_POST['quantity'] ) ? absint( $_POST['quantity'] ) : 1;
 
-		if ( empty( $postcode ) || ! Andreani_Api_Utils::validate_postcode( $postcode ) ) {
+		if ( empty( $postcode ) || ! Andreani_Postcode::is_valid( $postcode ) ) {
 			wp_send_json_error( array(
 				'message' => __( 'Código postal inválido. Debe ser de 4 dígitos o formato CPA (ej: C1425ABC).', 'andreani-shipping' ),
 			) );

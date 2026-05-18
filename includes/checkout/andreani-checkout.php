@@ -1,7 +1,5 @@
 <?php
 /**
- * Checkout class for Andreani WooCommerce plugin.
- *
  * @package AndreaniPlugin
  */
 
@@ -21,11 +19,10 @@ class Andreani_Checkout {
         add_action( 'wp_enqueue_scripts', array( $this, 'add_checkout_scripts' ) );
         add_filter( 'script_loader_tag', array( $this, 'add_defer_attribute' ), 10, 2 );
         add_action( 'woocommerce_checkout_update_order_meta', array( $this, 'update_andreani_order_meta' ), 10, 1 );
+        add_action( 'woocommerce_checkout_create_order_shipping_item', array( $this, 'persist_andreani_rate_id' ), 10, 4 );
         add_action( 'woocommerce_checkout_init', array( $this, 'update_cp_from_session' ) );
         add_action( 'woocommerce_after_calculate_totals', array( $this, 'process_after_shipping_calculator' ), 10 );
         add_action( 'woocommerce_checkout_update_order_review', array( $this, 'capture_postcode_from_checkout_update' ), 5 );
-        add_action( 'wp_ajax_andreani_get_sucursales', array( $this, 'ajax_get_sucursales' ) );
-        add_action( 'wp_ajax_nopriv_andreani_get_sucursales', array( $this, 'ajax_get_sucursales' ) );
         add_action( 'woocommerce_checkout_process', array( $this, 'validate_sucursal_field' ) );
         add_action( 'woocommerce_cart_calculate_fees', array( $this, 'agregar_costo_adicional' ) );
 
@@ -146,7 +143,6 @@ class Andreani_Checkout {
     private function build_sucursales_markup( $instance_id = 0 ) {
         $cp_destino = $this->get_current_postcode();
 
-        // IDs: primera instancia usa nombres legacy; las demás agregan sufijo.
         $suffix        = ( 0 === $instance_id ) ? '' : '_' . $instance_id;
         $select_id     = 'sucursales_andreani' . $suffix;
         $nombre_id     = 'sucursal_nombre' . $suffix;
@@ -191,7 +187,6 @@ class Andreani_Checkout {
             return;
         }
 
-        // El hook del checkout clásico siempre usa la instancia 0 (IDs legacy).
         echo '<tr class="andreani-sucursales-row">';
         echo '<th>' . esc_html__( 'Sucursal', 'andreani-shipping' ) . ' <span class="required">*</span></th>';
         echo '<td>';
@@ -316,7 +311,6 @@ class Andreani_Checkout {
             true
         );
 
-        // Objeto global para el JS del checkout. El frontend-dev lo consume como `andreaniCheckout.*`.
         wp_localize_script(
             'andreani-checkout-js',
             'andreaniCheckout',
@@ -448,12 +442,6 @@ class Andreani_Checkout {
             return;
         }
 
-        if ( ! empty( $_POST ) ) {
-            if ( ! isset( $_POST['woocommerce-process-checkout-nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['woocommerce-process-checkout-nonce'] ) ), 'woocommerce-process_checkout' ) ) {
-                return;
-            }
-        }
-
         $order = wc_get_order( $order_id );
         if ( ! $order ) {
             return;
@@ -535,74 +523,23 @@ class Andreani_Checkout {
         }
     }
 
-    public function ajax_get_sucursales() {
-        // Dual-nonce: acepta tanto el nonce propio de Andreani (introducido en v1.5.0)
-        // como el nonce legacy de WooCommerce ('update-order-review').
-        // El soporte al nonce legacy se eliminará en v1.5.0.
-        $new_ok    = isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'andreani_checkout_nonce' );
-        $legacy_ok = isset( $_POST['security'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['security'] ) ), 'update-order-review' );
-
-        if ( ! $new_ok && ! $legacy_ok ) {
-            wp_send_json_error( array( 'message' => __( 'Nonce inválido', 'andreani-shipping' ) ), 403 );
+    public function persist_andreani_rate_id( $item, $package_key, $package, $order ) {
+        $method_id = $item->get_method_id();
+        if ( ANDREANI_SHIPPING_METHOD_ID !== $method_id ) {
             return;
         }
 
-        if ( ! isset( $_POST['postcode'] ) ) {
-            wp_send_json_error( array( 'message' => __( 'Código postal requerido', 'andreani-shipping' ) ) );
+        $chosen = WC()->session ? WC()->session->get( 'chosen_shipping_methods' ) : null;
+        if ( empty( $chosen ) || ! is_array( $chosen ) ) {
             return;
         }
 
-        $postcode = sanitize_text_field( wp_unslash( $_POST['postcode'] ) );
-        
-        if ( ! Andreani_Api_Utils::validate_postcode( $postcode ) ) {
-            wp_send_json_error( array( 
-                'message' => __( 'Formato de código postal inválido. Debe ser de 4 dígitos o formato CPA (ej: C1425ABC).', 'andreani-shipping' )
-            ) );
-            return;
-        }
-        
-        if ( empty( $postcode ) || strlen( $postcode ) < 4 ) {
-            wp_send_json_error(array('message' => 'Código postal inválido'));
+        $rate_id = isset( $chosen[ $package_key ] ) ? $chosen[ $package_key ] : reset( $chosen );
+        if ( empty( $rate_id ) ) {
             return;
         }
 
-        Andreani_Utils::set_session_data('cp_destino', $postcode);
-        Andreani_Utils::andreani_log("[CHECKOUT] Solicitando sucursales para CP: {$postcode}", 'debug');
-
-        $result = Andreani_Api_Manager::get_sucursales($postcode);
-
-        if (is_wp_error($result)) {
-            Andreani_Utils::andreani_log("[CHECKOUT] Error al obtener sucursales para CP {$postcode}: " . $result->get_error_message(), 'error');
-            wp_send_json_error(array('message' => $result->get_error_message()));
-            return;
-        }
-
-        if (empty($result)) {
-            Andreani_Utils::andreani_log("[CHECKOUT] No se encontraron sucursales para CP {$postcode}", 'warning');
-            wp_send_json_success(array(
-                'options' => array("0" => "No se encontraron sucursales para el código postal " . $postcode),
-                'details' => array(),
-                'postcode' => $postcode
-            ));
-            return;
-        }
-
-        if (isset($result['options'])) {
-            $options = $result['options'];
-            $details = isset($result['details']) ? $result['details'] : array();
-        } else {
-            $options = $result;
-            $details = array();
-        }
-
-        $count = is_array($options) ? count($options) : 0;
-        Andreani_Utils::andreani_log("[CHECKOUT] Enviando {$count} sucursales al frontend para CP {$postcode}", 'debug');
-
-        wp_send_json_success(array(
-            'options' => $options,
-            'details' => $details,
-            'postcode' => $postcode
-        ));
+        $item->add_meta_data( '_andreani_rate_id', sanitize_text_field( $rate_id ), true );
     }
 
     /**
@@ -746,7 +683,7 @@ class Andreani_Checkout {
         }
 
         // Buscar primero por slug normalizado (1.5.0+), fallback a key cruda para config vieja.
-        $modo_key = Andreani_Api_Utils::normalize_modo_key( $modo );
+        $modo_key = Andreani_Api_Response::normalize_modo_key( $modo );
         if ( '' !== $modo_key && isset( $config_por_modo[ $modo_key ] ) ) {
             $modo_config = $config_por_modo[ $modo_key ];
         } elseif ( isset( $config_por_modo[ $modo ] ) ) {
@@ -779,8 +716,7 @@ class Andreani_Checkout {
     }
 
     private function extraer_modo_de_metodo( $method ) {
-        $prefixes = array( 'andreani_pyme_', 'andreani_corporativo_' );
-        foreach ( $prefixes as $prefix ) {
+        foreach ( Andreani_Client_Type::all_prefixes() as $prefix ) {
             if ( strpos( $method, $prefix ) === 0 ) {
                 return str_replace( $prefix, '', $method );
             }

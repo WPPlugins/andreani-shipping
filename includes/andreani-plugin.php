@@ -33,6 +33,7 @@ class Andreani_Plugin {
             'includes/api/andreani-api-manager.php',
             'includes/assets/class-andreani-core-assets.php',
             'includes/checkout/andreani-checkout.php',
+            'includes/checkout/class-andreani-sucursales-ajax.php',
             'includes/order/andreani-order.php',
             'includes/cotizador/class-andreani-cotizador-widget.php',
             'includes/admin/class-andreani-product-bultos.php',
@@ -50,6 +51,7 @@ class Andreani_Plugin {
         if ( is_admin() ) {
             $admin_files = array(
                 'includes/admin/class-andreani-admin-menu.php',
+                'includes/admin/class-andreani-shipment-detail-view.php',
                 'includes/admin/class-andreani-shipments-list.php',
                 'includes/admin/class-andreani-order-metabox.php',
                 'includes/admin/class-andreani-ajax-handler.php',
@@ -127,6 +129,9 @@ class Andreani_Plugin {
         if ( $is_frontend || $is_ajax ) {
             if ( class_exists( 'Andreani_Checkout' ) ) {
                 Andreani_Checkout::get_instance();
+            }
+            if ( class_exists( 'Andreani_Sucursales_Ajax' ) ) {
+                Andreani_Sucursales_Ajax::get_instance();
             }
         }
 
@@ -213,9 +218,6 @@ class Andreani_Plugin {
         return $methods;
     }
 
-    /**
-     * Valida requisitos al activar: WooCommerce activo, país Argentina, sin conflictos
-     */
     public static function activation_check() {
         if ( ! self::is_woocommerce_active() ) {
             self::deactivate_with_message( 'El plugin Grupo Logístico Andreani requiere WooCommerce para funcionar.' );
