@@ -101,22 +101,51 @@ class Andreani_Utils {
             return $response_body;
         }
 
-        if ( isset( $decoded['message'] ) ) {
+        if ( isset( $decoded['message'] ) && is_string( $decoded['message'] ) ) {
             return $decoded['message'];
         }
-        if ( isset( $decoded['error']['message'] ) ) {
+        if ( isset( $decoded['error']['message'] ) && is_string( $decoded['error']['message'] ) ) {
             return $decoded['error']['message'];
         }
-        if ( isset( $decoded['response']['message'] ) ) {
+        if ( isset( $decoded['response']['message'] ) && is_string( $decoded['response']['message'] ) ) {
             return $decoded['response']['message'];
         }
         if ( isset( $decoded['errors'] ) && is_array( $decoded['errors'] ) ) {
-            return implode( ', ', array_map( function( $e ) {
-                return is_array( $e ) && isset( $e['message'] ) ? $e['message'] : (string) $e;
-            }, $decoded['errors'] ) );
+            return self::format_errors_array( $decoded['errors'] );
+        }
+        if ( isset( $decoded['title'] ) && is_string( $decoded['title'] ) ) {
+            return $decoded['title'];
         }
 
         return 'Error desconocido';
+    }
+
+    private static function format_errors_array( $errors ) {
+        $messages = array();
+
+        foreach ( $errors as $key => $value ) {
+            if ( is_array( $value ) ) {
+                if ( isset( $value['message'] ) && is_string( $value['message'] ) ) {
+                    $messages[] = $value['message'];
+                    continue;
+                }
+                $flat = array();
+                foreach ( $value as $msg ) {
+                    if ( is_string( $msg ) ) {
+                        $flat[] = $msg;
+                    }
+                }
+                if ( ! empty( $flat ) ) {
+                    $messages[] = is_string( $key ) ? "{$key}: " . implode( ', ', $flat ) : implode( ', ', $flat );
+                }
+                continue;
+            }
+            if ( is_string( $value ) ) {
+                $messages[] = is_string( $key ) ? "{$key}: {$value}" : $value;
+            }
+        }
+
+        return empty( $messages ) ? 'Error desconocido' : implode( ' | ', $messages );
     }
 
     private static function is_debug_mode_enabled() {
@@ -350,6 +379,21 @@ class Andreani_Utils {
         }
 
         return null;
+    }
+
+    /**
+     * El servicio API normaliza el tipo en `clientType` (snake_case).
+     * El hash no permite distinguir Pyme de Middle Market — se resuelve con el response.
+     *
+     * @return string|null Tipo conocido ('pyme'|'middle_market'|'corporativo') o null si no se puede determinar.
+     */
+    public static function detect_client_type_from_login_response( $login_response ) {
+        if ( ! is_array( $login_response ) || empty( $login_response['clientType'] ) ) {
+            return null;
+        }
+        $type = strtolower( trim( (string) $login_response['clientType'] ) );
+        $known_types = array( 'pyme', 'middle_market', 'corporativo' );
+        return in_array( $type, $known_types, true ) ? $type : null;
     }
 
     public static function extract_name_parts($full_name) {

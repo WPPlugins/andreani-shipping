@@ -97,24 +97,15 @@ $andreani_awaiting_count = $andreani_has_payment ? $andreani_stats['awaiting'] :
 							</header>
 							<div class="andreani-filters-section__body">
 								<div class="andreani-quick-filters__group" role="group" aria-label="<?php esc_attr_e( 'Estado del envío', 'andreani-shipping' ); ?>">
+									<button type="button" class="andreani-chip" data-quick-filter="not_packaged" data-filter-group="status" aria-pressed="false"><?php esc_html_e( 'Por Empaquetar', 'andreani-shipping' ); ?></button>
+									<button type="button" class="andreani-chip" data-quick-filter="packaged" data-filter-group="status" aria-pressed="false"><?php esc_html_e( 'Empaquetados', 'andreani-shipping' ); ?></button>
 									<button type="button" class="andreani-chip" data-quick-filter="ready" data-filter-group="status" aria-pressed="false"><?php esc_html_e( 'Listos', 'andreani-shipping' ); ?></button>
-									<button type="button" class="andreani-chip" data-quick-filter="pending" data-filter-group="status" aria-pressed="false"><?php esc_html_e( 'Pendientes', 'andreani-shipping' ); ?></button>
-									<button type="button" class="andreani-chip" data-quick-filter="errors" data-filter-group="status" aria-pressed="false"><?php esc_html_e( 'Errores', 'andreani-shipping' ); ?></button>
+									<?php /* Chips reservados para futuras versiones (in_transit / delivered): cuando se integre tracking real, descomentar.
+									<button type="button" class="andreani-chip" data-quick-filter="in_transit" data-filter-group="status" aria-pressed="false"><?php esc_html_e( 'En camino', 'andreani-shipping' ); ?></button>
+									<button type="button" class="andreani-chip" data-quick-filter="delivered" data-filter-group="status" aria-pressed="false"><?php esc_html_e( 'Entregados', 'andreani-shipping' ); ?></button>
+									*/ ?>
+									<button type="button" class="andreani-chip" data-quick-filter="errors" data-filter-group="status" aria-pressed="false"><?php esc_html_e( 'Con error', 'andreani-shipping' ); ?></button>
 								</div>
-							</div>
-						</section>
-
-						<section class="andreani-filters-section" data-section-key="client_type">
-							<header class="andreani-filters-section__header">
-								<h4 class="andreani-filters-section__title"><?php esc_html_e( 'Tipo de cliente', 'andreani-shipping' ); ?></h4>
-							</header>
-							<div class="andreani-filters-section__body">
-								<div class="andreani-quick-filters__group" role="radiogroup" aria-label="<?php esc_attr_e( 'Tipo de cliente', 'andreani-shipping' ); ?>">
-									<button type="button" class="andreani-chip" data-client-type="" data-filter-group="client_type" role="radio" aria-checked="true"><?php esc_html_e( 'Todos', 'andreani-shipping' ); ?></button>
-									<button type="button" class="andreani-chip" data-client-type="pyme" data-filter-group="client_type" role="radio" aria-checked="false"><?php esc_html_e( 'Pyme', 'andreani-shipping' ); ?></button>
-									<button type="button" class="andreani-chip" data-client-type="corporativo" data-filter-group="client_type" role="radio" aria-checked="false"><?php esc_html_e( 'Corpo', 'andreani-shipping' ); ?></button>
-								</div>
-								<input type="hidden" name="client_type" value="" />
 							</div>
 						</section>
 
@@ -176,6 +167,19 @@ $andreani_awaiting_count = $andreani_has_payment ? $andreani_stats['awaiting'] :
 					</svg>
 				</div>
 			</div>
+		</div>
+
+		<?php $current_per_page = Andreani_Shipments_List::resolve_per_page(); ?>
+		<div class="andreani-per-page" role="group" aria-label="<?php esc_attr_e( 'Cantidad por página', 'andreani-shipping' ); ?>">
+			<span class="andreani-per-page__label"><?php esc_html_e( 'Por página', 'andreani-shipping' ); ?></span>
+			<?php foreach ( Andreani_Shipments_List::PER_PAGE_OPTIONS as $opt ) : ?>
+				<button
+					type="button"
+					class="andreani-per-page__btn<?php echo $current_per_page === $opt ? ' is-active' : ''; ?>"
+					data-per-page="<?php echo esc_attr( $opt ); ?>"
+					aria-pressed="<?php echo $current_per_page === $opt ? 'true' : 'false'; ?>"
+				><?php echo esc_html( $opt ); ?></button>
+			<?php endforeach; ?>
 		</div>
 	</form>
 </div>

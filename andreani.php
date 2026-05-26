@@ -3,7 +3,7 @@
  * Plugin Name: Andreani WooCommerce
  * Plugin URI: https://wordpress.org/plugins/andreani-shipping
  * Description: Plugin oficial de Andreani. Simplifica la gestión de tus envíos con Andreani.
- * Version: 1.5.1
+ * Version: 1.5.2
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * WC requires at least: 5.0
@@ -33,11 +33,16 @@ if ( ! defined( 'ANDREANI_PLUGIN_URL' ) ) {
 }
 
 if ( ! defined( 'ANDREANI_PLUGIN_VERSION' ) ) {
-	define( 'ANDREANI_PLUGIN_VERSION', '1.5.1' );
+	define( 'ANDREANI_PLUGIN_VERSION', '1.5.2' );
 }
 
 if ( ! defined( 'ANDREANI_SHIPPING_METHOD_ID' ) ) {
 	define( 'ANDREANI_SHIPPING_METHOD_ID', 'andreani_flexipaas' );
+}
+
+// Fecha de corte para persistencia en la API. Orders anteriores se leen de la BD local de WP.
+if ( ! defined( 'ANDREANI_API_CUTOFF' ) ) {
+	define( 'ANDREANI_API_CUTOFF', '2026-04-27T21:06:21.966+00:00' );
 }
 
 add_action( 'before_woocommerce_init', function() {

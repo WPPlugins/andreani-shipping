@@ -29,7 +29,11 @@ class Andreani_Pyme_Api extends Andreani_Base_Api {
 	}
 
 	protected function get_contract_for_delivery_mode( $delivery_mode ) {
-		foreach ( $this->info_cliente['contratos'] as $contrato ) {
+		$contratos = isset( $this->info_cliente['contratos'] ) && is_array( $this->info_cliente['contratos'] )
+			? $this->info_cliente['contratos']
+			: array();
+
+		foreach ( $contratos as $contrato ) {
 			if ( $contrato['modoDeEntregaNombre'] === $delivery_mode ) {
 				$id = isset( $contrato['id'] ) ? $contrato['id'] : null;
 				return new Andreani_Contract( $contrato, $id );

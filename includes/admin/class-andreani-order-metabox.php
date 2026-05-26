@@ -124,9 +124,20 @@ class Andreani_Order_Metabox {
 		}
 
 		$last_error      = $order->get_meta( '_andreani_last_error', true );
+		$last_error_code = $order->get_meta( '_andreani_last_error_code', true );
 		$last_error_body = $order->get_meta( '_andreani_last_error_body', true );
 
-		return array(
+		$recipient_dni = $order->get_meta( '_shipping_dni', true );
+		if ( empty( $recipient_dni ) ) {
+			$recipient_dni = $order->get_meta( '_billing_dni', true );
+		}
+
+		$recipient_phone = method_exists( $order, 'get_shipping_phone' ) ? (string) $order->get_shipping_phone() : '';
+		if ( '' === $recipient_phone ) {
+			$recipient_phone = (string) $order->get_billing_phone();
+		}
+
+		$data = array(
 			'order_id'         => $order_id,
 			'status'           => $status,
 			'status_label'     => $status_label,
@@ -140,7 +151,86 @@ class Andreani_Order_Metabox {
 			'can_download'     => $type_info && $type_info->supports_label_pdf() && ! empty( $tracking ),
 			'created'          => $created,
 			'last_error'       => $last_error,
+			'last_error_code'  => $last_error_code,
 			'last_error_body'  => $last_error_body,
+			'recipient_name'     => $order->get_billing_first_name(),
+			'recipient_lastname' => $order->get_billing_last_name(),
+			'recipient_phone'    => $recipient_phone,
+			'recipient_email'    => $order->get_billing_email(),
+			'recipient_dni'      => (string) $recipient_dni,
 		);
+
+		return $this->maybe_hydrate_from_api( $order, $data );
+	}
+
+	private function maybe_hydrate_from_api( $order, array $data ) {
+		$data['source']         = 'wc';
+		$data['api_failure']    = false;
+		$data['api_updated_at'] = '';
+
+		if ( ! $this->should_hydrate( $order ) ) {
+			return $data;
+		}
+
+		static $cache = array();
+		$key = $order->get_id();
+
+		if ( ! isset( $cache[ $key ] ) ) {
+			$cache[ $key ] = $this->fetch_api_data( (string) $key );
+		}
+
+		return array_merge( $data, $cache[ $key ] );
+	}
+
+	private function fetch_api_data( $order_id ) {
+		$api = Andreani_Shipments_Api::get_instance();
+
+		if ( ! $api->health_check() ) {
+			return array( 'api_failure' => true );
+		}
+
+		$shipment = $api->get_shipment( $order_id );
+
+		if ( is_wp_error( $shipment ) ) {
+			return array( 'api_failure' => true );
+		}
+
+		$hydrated = array( 'source' => 'api' );
+
+		if ( ! empty( $shipment['trackingNumber'] ) ) {
+			$hydrated['tracking_number'] = $shipment['trackingNumber'];
+		}
+		if ( ! empty( $shipment['pedidoId'] ) ) {
+			$hydrated['pedido_id'] = $shipment['pedidoId'];
+		}
+		if ( ! empty( $shipment['errorMessage'] ) ) {
+			$hydrated['last_error'] = $shipment['errorMessage'];
+		}
+		if ( ! empty( $shipment['updatedAt'] ) ) {
+			$hydrated['api_updated_at'] = $shipment['updatedAt'];
+		}
+		if ( ! empty( $shipment['status'] ) ) {
+			$hydrated['api_status'] = $shipment['status'];
+		}
+
+		return $hydrated;
+	}
+
+	private function should_hydrate( $order ) {
+		if ( ! defined( 'ANDREANI_API_CUTOFF' ) || ! class_exists( 'Andreani_Shipments_Api' ) ) {
+			return false;
+		}
+
+		$cutoff = strtotime( ANDREANI_API_CUTOFF );
+		if ( ! $cutoff ) {
+			return false;
+		}
+
+		$created = $order->get_date_created();
+		if ( ! $created ) {
+			return false;
+		}
+
+		return $created->getTimestamp() >= $cutoff;
 	}
 }

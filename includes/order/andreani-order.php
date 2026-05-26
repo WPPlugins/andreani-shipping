@@ -83,26 +83,29 @@ class Andreani_Order {
             ? $order->get_meta( $type_info->manual_tracking_meta_key(), true )
             : '';
 
-        $is_pyme  = $type_info->is( Andreani_Client_Type::PYME ) && $order_created;
-        $is_corpo = $type_info->is( Andreani_Client_Type::CORPORATIVO ) && ! empty( $tracking_number );
-
-        if ( ! $has_sucursal && ! $is_pyme && ! $is_corpo ) {
+        if ( ! $has_sucursal && ! $type_info->is_visible_for_customer( $order_created, $tracking_number ) ) {
             return null;
         }
+
+        $uses_manual_tracking = $type_info->can( 'manual_tracking' );
+        $uses_label_pdf       = $type_info->can( 'label_pdf' );
+
+        $shows_orden_id_block = $uses_manual_tracking && $order_created;
+        $shows_tracking_block = $uses_label_pdf && ! empty( $tracking_number );
 
         $final_tracking     = '';
         $final_tracking_url = '';
 
-        if ( $is_corpo && ! empty( $tracking_number ) ) {
+        if ( $shows_tracking_block ) {
             $final_tracking     = $tracking_number;
             $final_tracking_url = 'https://www.andreani.com/envio/' . $tracking_number;
-        } elseif ( $type_info->supports_manual_tracking() && ! empty( $manual_tracking ) ) {
+        } elseif ( $uses_manual_tracking && ! empty( $manual_tracking ) ) {
             $final_tracking     = $manual_tracking;
             $final_tracking_url = 'https://www.andreani.com/envio/' . $manual_tracking;
         }
 
         $orden_id = '';
-        if ( $is_pyme ) {
+        if ( $shows_orden_id_block ) {
             $orden_id = (string) $order->get_meta( '_order_andreani_numero_interno', true );
             if ( '' === $orden_id && ! empty( $pedido_id ) ) {
                 $orden_id = '#' . $order->get_order_number() . '-' . $pedido_id;
@@ -111,9 +114,9 @@ class Andreani_Order {
 
         return array(
             'title'              => __( 'Envío Andreani', 'andreani-shipping' ),
-            'is_pyme'            => $is_pyme,
-            'is_pyme_shipped'    => $is_pyme && $type_shipped,
-            'is_corpo'           => $is_corpo,
+            'is_pyme'            => $shows_orden_id_block,
+            'is_pyme_shipped'    => $shows_orden_id_block && $type_shipped,
+            'is_corpo'           => $shows_tracking_block,
             'has_sucursal'       => $has_sucursal,
             'sucursal_nombre'    => $sucursal_nombre,
             'sucursal_direccion' => $sucursal_direccion,

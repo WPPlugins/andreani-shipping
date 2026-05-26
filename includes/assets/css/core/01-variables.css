@@ -74,6 +74,17 @@
 	--andr-orange-800: #8b3c17;
 	--andr-orange-900: #5d2810;
 
+	--andr-violet-50:  #f5f3ff;
+	--andr-violet-100: #ede9fe;
+	--andr-violet-200: #ddd6fe;
+	--andr-violet-300: #c4b5fd;
+	--andr-violet-400: #a78bfa;
+	--andr-violet-500: #8b5cf6;
+	--andr-violet-600: #7c3aed;
+	--andr-violet-700: #6d28d9;
+	--andr-violet-800: #5b21b6;
+	--andr-violet-900: #4c1d95;
+
 	/* Semantic tokens */
 	--andr-color-brand:          var(--andr-red-600);
 	--andr-color-brand-hover:    var(--andr-red-700);
@@ -116,6 +127,10 @@
 	--andr-color-info:        var(--andr-blue-600);
 	--andr-color-info-subtle: var(--andr-blue-50);
 	--andr-color-info-strong: var(--andr-blue-700);
+
+	--andr-color-mm:        var(--andr-violet-600);
+	--andr-color-mm-subtle: var(--andr-violet-100);
+	--andr-color-mm-strong: var(--andr-violet-700);
 
 	/* Spacing (4px scale) */
 	--andr-sp-0: 0;

@@ -225,6 +225,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 				'error'
 			);
 			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->update_meta_data( '_andreani_last_error_code', $context->get_error_code() );
 			$order->update_meta_data( '_andreani_last_error_body', $body_json );
 			$order->save();
 			return new WP_Error( $context->get_error_code(), $error_msg, $context->get_error_data() );
@@ -245,6 +246,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			);
 			$body_json = wp_json_encode( $body_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->update_meta_data( '_andreani_last_error_code', 'andreani_data_mapping_error' );
 			$order->update_meta_data( '_andreani_last_error_body', $body_json );
 			$order->save();
 			return new WP_Error( 'andreani_data_mapping_error', $error_msg );
@@ -273,6 +275,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 				'error'
 			);
 			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->update_meta_data( '_andreani_last_error_code', 'andreani_order_creation_error' );
 			$order->update_meta_data( '_andreani_last_error_body', $body_json );
 			$order->save();
 			return new WP_Error( 'andreani_order_creation_error', $error_msg );
@@ -286,6 +289,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 				'error'
 			);
 			$order->update_meta_data( '_andreani_last_error', $error_msg );
+			$order->update_meta_data( '_andreani_last_error_code', $decoded_response->get_error_code() );
 			$order->update_meta_data( '_andreani_last_error_body', $body_json );
 			$order->save();
 			return $decoded_response;
@@ -298,6 +302,10 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 
 	protected function get_client_info() {
 		return get_option( static::CLIENT_INFO_OPTION, null );
+	}
+
+	public function get_access_token() {
+		return isset( $this->info_cliente['accessToken'] ) ? $this->info_cliente['accessToken'] : null;
 	}
 
 	protected function validate_order( $order_id ) {
@@ -316,6 +324,11 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		}
 
 		$recipient = Andreani_Order_Mapper::get_recipient_data( $order, $destination['use_shipping'] );
+
+		$recipient_error = self::validate_recipient( $recipient );
+		if ( is_wp_error( $recipient_error ) ) {
+			return $recipient_error;
+		}
 
 		$products = Andreani_Order_Mapper::prepare_products_for_orden( $order, $this->mostrar_sin_decimales );
 		if ( is_wp_error( $products ) ) {
@@ -371,6 +384,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		$order->update_meta_data( '_order_andreani_created', true );
 		$order->update_meta_data( '_order_andreani_client_type', $type_info->id() );
 		$order->delete_meta_data( '_andreani_last_error' );
+		$order->delete_meta_data( '_andreani_last_error_code' );
 		$order->delete_meta_data( '_andreani_last_error_body' );
 
 		if ( ! empty( $response['response']['numeroInterno'] ) ) {
@@ -386,11 +400,67 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			$order->update_meta_data( '_order_andreani_contract_number', sanitize_text_field( $contract->get_number() ) );
 		}
 
+		$has_origin_meta = (string) $order->get_meta( '_order_andreani_sucursal_origen_nombre', true );
+		if ( '' === $has_origin_meta && ! empty( $this->cp_origen ) ) {
+			$sucursales = $this->get_sucursales( $this->cp_origen );
+			if ( ! is_wp_error( $sucursales ) && ! empty( $sucursales['details'] ) ) {
+				$first_code   = array_key_first( $sucursales['details'] );
+				$first_branch = $sucursales['details'][ $first_code ];
+				$order->update_meta_data( '_order_andreani_sucursal_origen_codigo', sanitize_text_field( (string) $first_code ) );
+				if ( ! empty( $first_branch['descripcion'] ) ) {
+					$order->update_meta_data( '_order_andreani_sucursal_origen_nombre', sanitize_text_field( (string) $first_branch['descripcion'] ) );
+				}
+				if ( ! empty( $first_branch['direccion'] ) ) {
+					$order->update_meta_data( '_order_andreani_sucursal_origen_direccion', sanitize_text_field( (string) $first_branch['direccion'] ) );
+				}
+			}
+		}
+
 		$order->save();
 
 		Andreani_Utils::andreani_log(
 			"[ORDEN #{$order_id}] Creada exitosamente en Andreani {$type_info->label()} - {$type_info->tracking_log_label()}: {$identifier}",
 			'info'
+		);
+	}
+
+	protected static function validate_recipient( array $recipient ) {
+		$missing = array();
+
+		if ( empty( $recipient['name'] ) ) {
+			$missing[] = 'name';
+		}
+		if ( empty( $recipient['last_name'] ) ) {
+			$missing[] = 'last_name';
+		}
+		if ( empty( $recipient['phone_number'] ) ) {
+			$missing[] = 'phone';
+		}
+
+		if ( empty( $missing ) ) {
+			return true;
+		}
+
+		$labels = array(
+			'name'       => 'nombre',
+			'last_name'  => 'apellido',
+			'phone'      => 'teléfono',
+		);
+		$missing_labels = array_map(
+			function( $field ) use ( $labels ) {
+				return isset( $labels[ $field ] ) ? $labels[ $field ] : $field;
+			},
+			$missing
+		);
+		$message = sprintf(
+			'No se puede crear el envío: falta %s del destinatario. Editá los datos y reintentá.',
+			implode( ', ', $missing_labels )
+		);
+
+		return new WP_Error(
+			'andreani_missing_recipient_fields',
+			$message,
+			array( 'missing_fields' => $missing )
 		);
 	}
 

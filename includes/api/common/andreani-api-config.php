@@ -20,7 +20,7 @@ class Andreani_Api_Config {
             'login'      => $base_url . '/api/v1/Login',
         );
 
-        if ( $client_type === 'pyme' ) {
+        if ( $client_type === 'pyme' || $client_type === 'middle_market' ) {
             return array_merge( $common_endpoints, array(
                 'cotizacion' => $base_url . '/api/v1/Pyme/rates',
                 'orden'      => $base_url . '/api/v1/Pyme/ShippingRegistration',

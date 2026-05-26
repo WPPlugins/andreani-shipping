@@ -56,8 +56,8 @@ class Andreani_Admin_Menu {
 
 		add_submenu_page(
 			self::MENU_SLUG,
-			__( 'Configuracion', 'andreani-shipping' ),
-			__( 'Configuracion', 'andreani-shipping' ),
+			__( 'Configuración', 'andreani-shipping' ),
+			__( 'Configuración', 'andreani-shipping' ),
 			self::CAPABILITY,
 			'andreani-config',
 			'__return_null'

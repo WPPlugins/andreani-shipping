@@ -22,6 +22,7 @@ class Andreani_Ajax_Handler {
 		add_action( 'wp_ajax_andreani_retry_order', array( $this, 'handle_retry_order' ) );
 		add_action( 'wp_ajax_andreani_get_etiqueta', array( $this, 'handle_get_etiqueta' ) );
 		add_action( 'wp_ajax_andreani_load_shipments_table', array( $this, 'handle_load_shipments_table' ) );
+		add_action( 'wp_ajax_andreani_update_recipient_and_retry', array( $this, 'handle_update_recipient_and_retry' ) );
 
 		Andreani_Shipped_Marker::get_instance();
 		Andreani_Bulk_Operations::get_instance();
@@ -139,6 +140,108 @@ class Andreani_Ajax_Handler {
 		) );
 	}
 
+	public function handle_update_recipient_and_retry() {
+		check_ajax_referer( 'andreani_update_recipient_and_retry', 'nonce' );
+
+		if ( ! $this->user_can_manage_orders() ) {
+			wp_send_json_error( array(
+				'message' => __( 'No tenes permisos para editar el envío.', 'andreani-shipping' ),
+			), 403 );
+		}
+
+		$order_id = $this->get_order_id_from_request();
+		if ( ! $order_id ) {
+			wp_send_json_error( array(
+				'message' => __( 'ID de orden inválido.', 'andreani-shipping' ),
+			), 400 );
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			wp_send_json_error( array(
+				'message' => __( 'Orden no encontrada.', 'andreani-shipping' ),
+			), 404 );
+		}
+
+		if ( $order->get_meta( '_order_andreani_created', true ) ) {
+			wp_send_json_error( array(
+				'message' => __( 'El envío ya fue generado en Andreani. No se puede editar.', 'andreani-shipping' ),
+			), 409 );
+		}
+
+		$phone = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
+		$dni   = isset( $_POST['dni'] )   ? sanitize_text_field( wp_unslash( $_POST['dni'] ) )   : '';
+
+		$errors = $this->validate_recipient_input( $phone, $dni );
+		if ( ! empty( $errors ) ) {
+			wp_send_json_error( array(
+				'message' => __( 'Datos inválidos.', 'andreani-shipping' ),
+				'errors'  => $errors,
+			), 422 );
+		}
+
+		$order->set_billing_phone( $phone );
+		if ( method_exists( $order, 'set_shipping_phone' ) ) {
+			$order->set_shipping_phone( $phone );
+		}
+		if ( '' !== $dni ) {
+			$order->update_meta_data( '_billing_dni', $dni );
+		}
+		$order->save();
+
+		Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Destinatario actualizado por admin (phone={$phone}, dni={$dni}), reintentando alta", 'info' );
+
+		$this->fix_shipping_method_prefix( $order );
+
+		$retry_count     = (int) $order->get_meta( '_andreani_retry_count', true );
+		$current_attempt = $retry_count + 1;
+		$order->update_meta_data( '_andreani_retry_count', $current_attempt );
+
+		Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] Llamando Andreani_Api_Manager::create_orden (intento {$current_attempt})", 'info' );
+		$response = Andreani_Api_Manager::create_orden( $order_id );
+		Andreani_Utils::andreani_log( "[ORDEN #{$order_id}] create_orden retornó: " . ( is_wp_error( $response ) ? 'WP_Error: ' . $response->get_error_message() : 'OK' ), 'info' );
+
+		if ( is_wp_error( $response ) ) {
+			$order->save();
+			wp_send_json_error( array(
+				'message'  => $response->get_error_message(),
+				'type'     => 'error',
+				'row_html' => $this->get_row_html( $order_id ),
+			) );
+		}
+
+		$order->save();
+
+		wp_send_json_success( array(
+			'message'  => __( 'Datos actualizados y envío generado correctamente.', 'andreani-shipping' ),
+			'type'     => 'success',
+			'row_html' => $this->get_row_html( $order_id ),
+		) );
+	}
+
+	private function validate_recipient_input( $phone, $dni ) {
+		$errors = array();
+
+		if ( '' === $phone ) {
+			$errors['phone'] = __( 'El teléfono es obligatorio.', 'andreani-shipping' );
+		} else {
+			$phone_digits = preg_replace( '/\D/', '', $phone );
+			if ( strlen( $phone_digits ) < 8 ) {
+				$errors['phone'] = __( 'El teléfono debe tener al menos 8 dígitos.', 'andreani-shipping' );
+			}
+		}
+		if ( '' === $dni ) {
+			$errors['dni'] = __( 'El DNI/CUIT es obligatorio.', 'andreani-shipping' );
+		} else {
+			$dni_digits = preg_replace( '/\D/', '', $dni );
+			if ( strlen( $dni_digits ) < 7 || strlen( $dni_digits ) > 11 ) {
+				$errors['dni'] = __( 'El DNI/CUIT debe tener entre 7 y 11 dígitos.', 'andreani-shipping' );
+			}
+		}
+
+		return $errors;
+	}
+
 	public function handle_load_shipments_table() {
 		check_ajax_referer( 'andreani_load_shipments', 'nonce' );
 
@@ -157,7 +260,9 @@ class Andreani_Ajax_Handler {
 		$list_table->display();
 		$table_html = ob_get_clean();
 
-		$table_html = $list_table->get_fallback_notice_html() . $table_html;
+		$table_html = $list_table->get_api_failure_notice_html()
+			. $list_table->get_fallback_notice_html()
+			. $table_html;
 
 		wp_send_json_success( array(
 			'html'        => $table_html,

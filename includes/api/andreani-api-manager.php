@@ -77,6 +77,11 @@ class Andreani_Api_Manager {
                     require_once ANDREANI_PLUGIN_DIR . 'includes/api/pyme/andreani-pyme.php';
                 }
                 $api = Andreani_Pyme_Api::get_instance();
+            } elseif ( $tipo_cliente === 'middle_market' ) {
+                if ( ! class_exists( 'Andreani_Middle_Market_Api' ) ) {
+                    require_once ANDREANI_PLUGIN_DIR . 'includes/api/middlemarket/andreani-middlemarket.php';
+                }
+                $api = Andreani_Middle_Market_Api::get_instance();
             } else {
                 if ( ! class_exists( 'Andreani_Corpo_Api' ) ) {
                     require_once ANDREANI_PLUGIN_DIR . 'includes/api/corpo/andreani-corpo.php';
@@ -110,6 +115,12 @@ class Andreani_Api_Manager {
         return $result;
     }
 
+    /**
+     * El hash distingue solo Pyme vs Corpo. Si es Pyme, refinamos a Middle Market
+     * leyendo `clientType` del response (normalizado en snake_case).
+     *
+     * @return string|false Tipo resuelto ('pyme'|'middle_market'|'corporativo') o false.
+     */
     public static function validate_hash( $hash, $tipo_cliente = null ) {
         if ( empty( $tipo_cliente ) ) {
             $tipo_cliente = Andreani_Utils::detect_client_type_from_hash( $hash );
@@ -126,7 +137,30 @@ class Andreani_Api_Manager {
         );
 
         $temp_api = self::create_api_instance( $temp_settings );
-        return $temp_api ? $temp_api->validate_hash( $hash ) : false;
+        if ( ! $temp_api ) {
+            return false;
+        }
+
+        $valid = $temp_api->validate_hash( $hash );
+        if ( ! $valid ) {
+            return false;
+        }
+
+        if ( 'pyme' === $tipo_cliente ) {
+            $pyme_info = get_option( Andreani_Pyme_Api::CLIENT_INFO_OPTION, null );
+            $resolved  = Andreani_Utils::detect_client_type_from_login_response( $pyme_info );
+            if ( 'middle_market' === $resolved ) {
+                if ( ! class_exists( 'Andreani_Middle_Market_Api' ) ) {
+                    require_once ANDREANI_PLUGIN_DIR . 'includes/api/middlemarket/andreani-middlemarket.php';
+                }
+                update_option( Andreani_Middle_Market_Api::CLIENT_INFO_OPTION, $pyme_info );
+                delete_option( Andreani_Pyme_Api::CLIENT_INFO_OPTION );
+                self::$api_instance = null;
+                return Andreani_Client_Type::MIDDLE_MARKET;
+            }
+        }
+
+        return $tipo_cliente;
     }
 
     public static function clear_settings_cache() {

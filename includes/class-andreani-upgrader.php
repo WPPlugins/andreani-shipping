@@ -16,6 +16,7 @@ class Andreani_Upgrader {
 		'1.4.0' => 'upgrade_1_4_0',
 		'1.4.5' => 'upgrade_1_4_5',
 		'1.5.0' => 'upgrade_1_5_0',
+		'1.5.2' => 'upgrade_1_5_2',
 	);
 
 	public static function maybe_upgrade() {
@@ -328,13 +329,8 @@ class Andreani_Upgrader {
 		// (lista de contratos, razón social, tokens, etc.) con la lógica ya existente de corpo/pyme.
 		if ( 'ok' === $last_result['status'] && class_exists( 'Andreani_Api_Manager' ) ) {
 			try {
-				$api = Andreani_Api_Manager::create_api_instance( $hash );
-				if ( $api && method_exists( $api, 'validate_hash' ) ) {
-					$api->validate_hash( $hash );
-				}
+				Andreani_Api_Manager::validate_hash( $hash );
 			} catch ( \Throwable $e ) {
-				// No marcamos error: el re-login en sí fue OK. Si validate_hash falla,
-				// el próximo request normal (cotización, sucursales) refrescará client_info.
 				Andreani_Utils::andreani_log( '[UPGRADE 1.5.0] Post-relogin validate_hash lanzó excepción: ' . $e->getMessage(), 'warning' );
 			}
 		}
@@ -395,8 +391,11 @@ class Andreani_Upgrader {
 		unset( $settings['hash_andreani'], $settings['tipo_cliente'] );
 
 		// Info del cliente descargada de la API: se regenera al próximo login exitoso.
-		delete_option( 'andreani_corporativo_info' );
-		delete_option( 'andreani_pyme_info' );
+		if ( class_exists( 'Andreani_Client_Type' ) ) {
+			foreach ( Andreani_Client_Type::all_info_option_names() as $option_name ) {
+				delete_option( $option_name );
+			}
+		}
 		delete_option( 'andreani_cp_origen_valid' );
 	}
 
@@ -477,5 +476,86 @@ class Andreani_Upgrader {
 		} else {
 			update_option( 'andreani_expired_credentials', $expired, false );
 		}
+	}
+
+	/**
+	 * Migración v1.5.2: persiste el `tipo_cliente` explícito en cada instancia
+	 * de shipping zone y detecta Middle Market desde `andreani_pyme_info`.
+	 *
+	 * Antes de v1.5.2 el `tipo_cliente` se derivaba del hash en cada lectura.
+	 * Ese mecanismo solo distingue Pyme vs Corpo, pero hay dos sabores que comparten
+	 * el hash de Pyme (Pyme tradicional y Middle Market).
+	 * El tipo resuelto se obtiene del `clientType` del response.
+	 *
+	 * 100% offline — no hace requests HTTP. Usa info ya persistida.
+	 */
+	private static function upgrade_1_5_2() {
+		global $wpdb;
+
+		$pyme_info = get_option( 'andreani_pyme_info', null );
+		$is_middle_market = false;
+
+		if ( is_array( $pyme_info ) && ! empty( $pyme_info['clientType'] ) ) {
+			$normalized       = strtolower( trim( (string) $pyme_info['clientType'] ) );
+			$is_middle_market = ( 'middle_market' === $normalized );
+		}
+
+		if ( $is_middle_market ) {
+			update_option( 'andreani_middlemarket_info', $pyme_info, false );
+			delete_option( 'andreani_pyme_info' );
+			Andreani_Utils::andreani_log( '[UPGRADE 1.5.2] andreani_pyme_info movido a andreani_middlemarket_info (clientType=middle_market)', 'info' );
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$instances = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT option_name, option_value
+				FROM {$wpdb->options}
+				WHERE option_name LIKE %s
+				AND option_name LIKE %s",
+				'woocommerce_andreani_%',
+				'%_settings'
+			)
+		);
+
+		if ( empty( $instances ) ) {
+			Andreani_Utils::andreani_log( '[UPGRADE 1.5.2] No se encontraron instancias de Andreani', 'info' );
+			return;
+		}
+
+		$migrated_count = 0;
+
+		foreach ( $instances as $row ) {
+			$settings = maybe_unserialize( $row->option_value );
+			if ( ! is_array( $settings ) ) {
+				continue;
+			}
+
+			$hash = isset( $settings['hash_andreani'] ) ? $settings['hash_andreani'] : '';
+			if ( empty( $hash ) ) {
+				continue;
+			}
+
+			$current_tipo = isset( $settings['tipo_cliente'] ) ? $settings['tipo_cliente'] : '';
+			$detected     = Andreani_Utils::detect_client_type_from_hash( $hash );
+
+			$new_tipo = $current_tipo;
+
+			if ( empty( $new_tipo ) && ! empty( $detected ) ) {
+				$new_tipo = $detected;
+			}
+
+			if ( $is_middle_market && 'pyme' === $new_tipo ) {
+				$new_tipo = 'middle_market';
+			}
+
+			if ( ! empty( $new_tipo ) && $new_tipo !== $current_tipo ) {
+				$settings['tipo_cliente'] = $new_tipo;
+				update_option( $row->option_name, $settings, false );
+				$migrated_count++;
+			}
+		}
+
+		Andreani_Utils::andreani_log( "[UPGRADE 1.5.2] {$migrated_count} instancia(s) con tipo_cliente persistido", 'info' );
 	}
 }

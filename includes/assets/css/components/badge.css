@@ -40,6 +40,11 @@
 	color: var(--andr-color-info-strong);
 }
 
+.andr-badge--mm {
+	background: var(--andr-color-mm-subtle);
+	color: var(--andr-color-mm-strong);
+}
+
 .andr-badge--success {
 	background: var(--andr-color-success-subtle);
 	color: var(--andr-color-success-strong);

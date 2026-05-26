@@ -16,15 +16,30 @@ $status_classes = array(
 $status_class = isset( $status_classes[ $data['status'] ] ) ? $status_classes[ $data['status'] ] : '';
 $type_info    = Andreani_Client_Type::from_id( $data['client_type'] );
 $type_label   = $type_info ? $type_info->short_label() : 'Pyme';
-$type_class   = $type_info
-	? $type_info->badge_css_class() . ' andreani-badge--' . ( $type_info->is( Andreani_Client_Type::CORPORATIVO ) ? 'corpo' : 'pyme' )
+$type_class = $type_info
+	? $type_info->display( 'badge_css_class' ) . ' andreani-badge--' . $type_info->display( 'badge_css_suffix' )
 	: 'andr-badge--pyme andreani-badge--pyme';
 ?>
 <div class="andreani-metabox <?php echo esc_attr( $status_class ); ?>">
 
+	<?php if ( ! empty( $data['api_failure'] ) ) : ?>
+		<div class="andreani-metabox__api-down" role="status">
+			<span class="dashicons dashicons-warning"></span>
+			<?php esc_html_e( 'Datos en línea no disponibles. Mostrando información local.', 'andreani-shipping' ); ?>
+		</div>
+	<?php endif; ?>
+
 	<div class="andreani-metabox__header">
 		<span class="andreani-metabox__status"><?php echo esc_html( $data['status_label'] ); ?></span>
-		<span class="andr-badge andreani-badge <?php echo esc_attr( $type_class ); ?>"><?php echo esc_html( $type_label ); ?></span>
+		<div class="andreani-metabox__badges">
+			<span class="andr-badge andreani-badge <?php echo esc_attr( $type_class ); ?>"><?php echo esc_html( $type_label ); ?></span>
+			<?php if ( isset( $data['source'] ) && 'api' === $data['source'] ) : ?>
+				<span class="andreani-metabox__online-badge" title="<?php esc_attr_e( 'Datos sincronizados con el back', 'andreani-shipping' ); ?>">
+					<span class="dashicons dashicons-cloud-saved"></span>
+					<?php esc_html_e( 'En línea', 'andreani-shipping' ); ?>
+				</span>
+			<?php endif; ?>
+		</div>
 	</div>
 
 	<?php if ( 'error' === $data['status'] && ! empty( $data['last_error'] ) ) : ?>
@@ -52,6 +67,26 @@ $type_class   = $type_info
 				<?php endif; ?>
 			</div>
 		</div>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $data['can_retry'] ) && ! empty( $data['last_error'] ) ) :
+		$edit_url = add_query_arg(
+			array(
+				'page' => 'andreani-shipping',
+				's'    => $data['order_id'],
+				'open' => $data['order_id'],
+			),
+			admin_url( 'admin.php' )
+		);
+	?>
+		<a href="<?php echo esc_url( $edit_url ); ?>"
+		   target="_blank"
+		   rel="noopener noreferrer"
+		   class="button button-primary andreani-metabox__edit-recipient">
+			<span class="dashicons dashicons-edit"></span>
+			<?php esc_html_e( 'Editar destinatario en la grilla', 'andreani-shipping' ); ?>
+			<span class="dashicons dashicons-external"></span>
+		</a>
 	<?php endif; ?>
 
 	<?php if ( ! empty( $data['identifier'] ) ) : ?>

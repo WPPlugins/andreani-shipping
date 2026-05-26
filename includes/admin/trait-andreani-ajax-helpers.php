@@ -29,8 +29,8 @@ trait Andreani_Ajax_Helpers_Trait {
 			return;
 		}
 
-		$hash      = Andreani_Settings_Service::get( 'hash_andreani', '' );
-		$type_info = Andreani_Client_Type::from_id( Andreani_Utils::detect_client_type_from_hash( $hash ) );
+		// El retry se ejecuta SIEMPRE contra el cliente activo del plugin, no contra el client_type histórico de la orden.
+		$type_info = Andreani_Client_Type::from_id( Andreani_Api_Manager::get_client_type() );
 		if ( ! $type_info ) {
 			return;
 		}

@@ -20,14 +20,6 @@ if ( ! defined( 'ANDREANI_CORPO_HISTORIAL_URL' ) ) {
 
 class Andreani_Tracking_Display {
 
-    /**
-     * Render genérico para PyME y Corpo (admin o vista de orden)
-     *
-     * @param int $order_id
-     * @param string $client_type 'pyme'|'corpo' (puede ser null para autodetección)
-     * @param string $context 'admin'|'order_view'
-     * @return string
-     */
     public static function render_display( $order_id, $client_type = null, $context = 'admin' ) {
         $order = wc_get_order( $order_id );
 
@@ -39,14 +31,15 @@ class Andreani_Tracking_Display {
             $client_type = Andreani_Api_Manager::get_client_type();
         }
 
-        $state = self::normalize_order_state( $order, $client_type );
+        $type_info = Andreani_Client_Type::from_id( $client_type );
+        $state     = self::normalize_order_state( $order, $type_info );
 
         $html = "<div class='woocommerce-column woocommerce-column--3 woocommerce-column--andreani col-3 andreani-wrapper'>";
 
         if ( $state['created'] && ! empty( $state['id'] ) ) {
-            $config = self::build_success_config( $state, $client_type, $context );
+            $config = self::build_success_config( $state, $type_info, $context );
 
-            if ( 'admin' === $context && 'corporativo' === $client_type ) {
+            if ( 'admin' === $context && $type_info && $type_info->can( 'label_pdf' ) ) {
                 $config['button_action'] = 'download_label';
                 unset( $config['button_url'] );
                 $config['ajax_action'] = 'andreani_get_etiqueta';
@@ -58,7 +51,7 @@ class Andreani_Tracking_Display {
             $html .= self::render_tracking_card( $config );
         } else {
             if ( 'admin' === $context ) {
-                $config = self::build_error_config( $state, $client_type, $order_id );
+                $config = self::build_error_config( $state, $type_info, $order_id );
                 $html .= self::render_tracking_card( $config );
             }
         }
@@ -68,51 +61,45 @@ class Andreani_Tracking_Display {
         return $html;
     }
 
-    private static function normalize_order_state( $order, $client_type ) {
-        if ( ! $order ) {
-            return array(
-                'created'       => false,
-                'id'            => '',
-                'id_label'      => '',
-                'url'           => '',
-                'url_text'      => '',
-                'retry_enabled' => false,
-            );
+    private static function normalize_order_state( $order, $type_info ) {
+        $empty_state = array(
+            'created'       => false,
+            'id'            => '',
+            'id_label'      => '',
+            'url'           => '',
+            'url_text'      => '',
+            'retry_enabled' => false,
+        );
+
+        if ( ! $order || ! $type_info ) {
+            return $empty_state;
         }
 
-        $created = (bool) $order->get_meta( '_order_andreani_created', true );
+        $created       = (bool) $order->get_meta( '_order_andreani_created', true );
         $retry_enabled = ! $order->get_meta( '_andreani_retry', true );
 
-        if ( 'corporativo' === $client_type ) {
-            $id = (string) $order->get_meta( '_order_andreani_tracking_number', true );
-            $id_label = 'Nro. de seguimiento';
-            $url = ANDREANI_CORPO_HISTORIAL_URL;
-            $url_text = 'Descargar etiqueta';
-        } else {
-            // Numero interno: persistido por save_order_response. Fallback al formato
-            // "#{order_number}-{pedido_id}" para órdenes pre-cambio de API.
+        if ( $type_info->can( 'id_orden_display' ) ) {
             $numero_interno = (string) $order->get_meta( '_order_andreani_numero_interno', true );
             if ( '' === $numero_interno ) {
-                $pedido_id = (string) $order->get_meta( '_order_andreani_pedido_id', true );
+                $pedido_id = (string) $order->get_meta( $type_info->tracking_meta_key(), true );
                 $numero_interno = ! empty( $pedido_id ) ? '#' . $order->get_order_number() . '-' . $pedido_id : '';
             }
             $id = $numero_interno;
-            $id_label = 'ID Orden';
-            $url = ANDREANI_PYME_HISTORIAL_URL;
-            $url_text = 'Gestionar mis envíos';
+        } else {
+            $id = (string) $order->get_meta( $type_info->tracking_meta_key(), true );
         }
 
         return array(
             'created'       => $created,
             'id'            => $id,
-            'id_label'      => $id_label,
-            'url'           => $url,
-            'url_text'      => $url_text,
+            'id_label'      => $type_info->display( 'tracking_id_label' ),
+            'url'           => $type_info->display( 'historial_url' ),
+            'url_text'      => $type_info->display( 'customer_action_url_text' ),
             'retry_enabled' => $retry_enabled,
         );
     }
 
-    private static function build_success_config( $state, $client_type, $context = 'admin' ) {
+    private static function build_success_config( $state, $type_info, $context = 'admin' ) {
         $config = array(
             'type' => 'success',
             'title' => '¡Tu envío fue generado exitosamente!',
@@ -125,9 +112,9 @@ class Andreani_Tracking_Display {
             $config['button_text'] = $state['url_text'];
             $config['button_url'] = $state['url'];
 
-            if ( 'corporativo' === $client_type && ! empty( $state['id'] ) ) {
+            if ( $type_info && $type_info->can( 'label_pdf' ) && ! empty( $state['id'] ) ) {
                 unset( $config['description'] );
-                $config['secondary_button_url'] = ANDREANI_CORPO_HISTORIAL_URL;
+                $config['secondary_button_url'] = $type_info->display( 'historial_url' );
                 $config['secondary_button_text'] = 'Gestionar mis envíos';
             }
         } else {
@@ -141,7 +128,7 @@ class Andreani_Tracking_Display {
         return $config;
     }
 
-    private static function build_error_config( $state, $client_type, $order_id ) {
+    private static function build_error_config( $state, $type_info, $order_id ) {
         $config = array(
             'type' => 'warning',
             'title' => 'Hubo un error al procesar el envío',
@@ -155,9 +142,13 @@ class Andreani_Tracking_Display {
             'retry_order_andreani_id' => $order_id,
         );
 
-        if ( 'pyme' === $client_type ) {
-            $config['secondary_button_url'] = ANDREANI_PYME_HACER_ENVIO_URL;
-            $config['secondary_button_text'] = 'Ir a Pymes Andreani';
+        if ( $type_info ) {
+            $portal_url   = $type_info->display( 'external_creation_portal_url' );
+            $portal_label = $type_info->display( 'external_creation_portal_label' );
+            if ( '' !== $portal_url && '' !== $portal_label ) {
+                $config['secondary_button_url']  = $portal_url;
+                $config['secondary_button_text'] = $portal_label;
+            }
         }
 
         return $config;

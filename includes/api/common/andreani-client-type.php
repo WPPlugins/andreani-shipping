@@ -17,8 +17,9 @@ if ( ! defined( 'ANDREANI_CORPO_HISTORIAL_URL' ) ) {
 
 class Andreani_Client_Type {
 
-	const PYME         = 'pyme';
-	const CORPORATIVO  = 'corporativo';
+	const PYME           = 'pyme';
+	const CORPORATIVO    = 'corporativo';
+	const MIDDLE_MARKET  = 'middle_market';
 
 	private static $registry = null;
 
@@ -33,15 +34,10 @@ class Andreani_Client_Type {
 	private $shipped_meta_key;
 	private $shipped_date_meta_key;
 	private $manual_tracking_meta_key;
-	private $supports_label_pdf;
-	private $supports_manual_tracking;
-	private $has_payment_step;
-	private $supports_contract_refresh;
-	private $shows_contract_details;
-	private $badge_css_class;
-	private $historial_url;
 	private $contract_filter_types;
 	private $contract_display_order;
+	private $capabilities    = array();
+	private $display_config  = array();
 
 	private function __construct( array $config ) {
 		$this->id                       = $config['id'];
@@ -55,15 +51,10 @@ class Andreani_Client_Type {
 		$this->shipped_meta_key         = $config['shipped_meta_key'];
 		$this->shipped_date_meta_key    = $config['shipped_date_meta_key'];
 		$this->manual_tracking_meta_key = $config['manual_tracking_meta_key'];
-		$this->supports_label_pdf        = $config['supports_label_pdf'];
-		$this->supports_manual_tracking  = $config['supports_manual_tracking'];
-		$this->has_payment_step          = $config['has_payment_step'];
-		$this->supports_contract_refresh = $config['supports_contract_refresh'];
-		$this->shows_contract_details    = $config['shows_contract_details'];
-		$this->badge_css_class           = $config['badge_css_class'];
-		$this->historial_url             = $config['historial_url'];
-		$this->contract_filter_types     = $config['contract_filter_types'];
-		$this->contract_display_order    = $config['contract_display_order'];
+		$this->contract_filter_types    = $config['contract_filter_types'];
+		$this->contract_display_order   = $config['contract_display_order'];
+		$this->capabilities             = $config['capabilities'];
+		$this->display_config           = $config['display'];
 	}
 
 	private static function registry() {
@@ -84,15 +75,26 @@ class Andreani_Client_Type {
 				'shipped_meta_key'         => '_andreani_pyme_shipped',
 				'shipped_date_meta_key'    => '_andreani_pyme_shipped_date',
 				'manual_tracking_meta_key' => '_andreani_pyme_manual_tracking',
-				'supports_label_pdf'        => false,
-				'supports_manual_tracking'  => true,
-				'has_payment_step'          => true,
-				'supports_contract_refresh' => false,
-				'shows_contract_details'    => false,
-				'badge_css_class'           => 'andr-badge--pyme',
-				'historial_url'             => ANDREANI_PYME_HISTORIAL_URL,
-				'contract_filter_types'     => array(),
-				'contract_display_order'    => array( 'llega hoy', 'estándar', 'sucursal', 'bigger' ),
+				'contract_filter_types'    => array(),
+				'contract_display_order'   => array( 'llega hoy', 'estándar', 'sucursal', 'bigger' ),
+				'capabilities' => array(
+					'label_pdf'         => false,
+					'manual_tracking'   => true,
+					'payment_step'      => true,
+					'contract_refresh'  => false,
+					'contract_details'  => false,
+					'pedido_id_row'     => true,
+					'id_orden_display'  => true,
+				),
+				'display' => array(
+					'historial_url'                  => ANDREANI_PYME_HISTORIAL_URL,
+					'badge_css_class'                => 'andr-badge--pyme',
+					'badge_css_suffix'               => 'pyme',
+					'tracking_id_label'              => 'ID Orden',
+					'customer_action_url_text'       => 'Gestionar mis envíos',
+					'external_creation_portal_url'   => ANDREANI_PYME_HACER_ENVIO_URL,
+					'external_creation_portal_label' => 'Ir a Pymes Andreani',
+				),
 			) ),
 			self::CORPORATIVO => new self( array(
 				'id'                       => self::CORPORATIVO,
@@ -106,15 +108,59 @@ class Andreani_Client_Type {
 				'shipped_meta_key'         => '_andreani_corpo_shipped',
 				'shipped_date_meta_key'    => '_andreani_corpo_shipped_date',
 				'manual_tracking_meta_key' => null,
-				'supports_label_pdf'        => true,
-				'supports_manual_tracking'  => false,
-				'has_payment_step'          => false,
-				'supports_contract_refresh' => true,
-				'shows_contract_details'    => true,
-				'badge_css_class'           => 'andr-badge--corpo',
-				'historial_url'             => ANDREANI_CORPO_HISTORIAL_URL,
-				'contract_filter_types'     => array( 'paquetes', 'encomienda', 'bigger' ),
-				'contract_display_order'    => array(),
+				'contract_filter_types'    => array( 'paquetes', 'encomienda', 'bigger' ),
+				'contract_display_order'   => array(),
+				'capabilities' => array(
+					'label_pdf'         => true,
+					'manual_tracking'   => false,
+					'payment_step'      => false,
+					'contract_refresh'  => true,
+					'contract_details'  => true,
+					'pedido_id_row'     => false,
+					'id_orden_display'  => false,
+				),
+				'display' => array(
+					'historial_url'                  => ANDREANI_CORPO_HISTORIAL_URL,
+					'badge_css_class'                => 'andr-badge--corpo',
+					'badge_css_suffix'               => 'corpo',
+					'tracking_id_label'              => 'Nro. de seguimiento',
+					'customer_action_url_text'       => 'Descargar etiqueta',
+					'external_creation_portal_url'   => '',
+					'external_creation_portal_label' => '',
+				),
+			) ),
+			self::MIDDLE_MARKET => new self( array(
+				'id'                       => self::MIDDLE_MARKET,
+				'label'                    => 'Middle Market',
+				'short_label'              => 'MM',
+				'prefix'                   => 'andreani_middlemarket_',
+				'info_option'              => 'andreani_middlemarket_info',
+				'tracking_meta_key'        => '_order_andreani_pedido_id',
+				'tracking_response_key'    => 'pedidoId',
+				'tracking_log_label'       => 'Pedido ID',
+				'shipped_meta_key'         => '_andreani_middlemarket_shipped',
+				'shipped_date_meta_key'    => '_andreani_middlemarket_shipped_date',
+				'manual_tracking_meta_key' => '_andreani_middlemarket_manual_tracking',
+				'contract_filter_types'    => array(),
+				'contract_display_order'   => array( 'llega hoy', 'estándar', 'sucursal', 'bigger' ),
+				'capabilities' => array(
+					'label_pdf'         => false,
+					'manual_tracking'   => true,
+					'payment_step'      => true,
+					'contract_refresh'  => false,
+					'contract_details'  => false,
+					'pedido_id_row'     => true,
+					'id_orden_display'  => true,
+				),
+				'display' => array(
+					'historial_url'                  => ANDREANI_PYME_HISTORIAL_URL,
+					'badge_css_class'                => 'andr-badge--mm',
+					'badge_css_suffix'               => 'mm',
+					'tracking_id_label'              => 'ID Orden',
+					'customer_action_url_text'       => 'Gestionar mis envíos',
+					'external_creation_portal_url'   => ANDREANI_PYME_HACER_ENVIO_URL,
+					'external_creation_portal_label' => 'Ir a Pymes Andreani',
+				),
 			) ),
 		);
 
@@ -129,6 +175,11 @@ class Andreani_Client_Type {
 	public static function corporativo() {
 		$registry = self::registry();
 		return $registry[ self::CORPORATIVO ];
+	}
+
+	public static function middle_market() {
+		$registry = self::registry();
+		return $registry[ self::MIDDLE_MARKET ];
 	}
 
 	public static function from_id( $id ) {
@@ -228,34 +279,6 @@ class Andreani_Client_Type {
 		return $this->manual_tracking_meta_key;
 	}
 
-	public function supports_label_pdf() {
-		return $this->supports_label_pdf;
-	}
-
-	public function supports_manual_tracking() {
-		return $this->supports_manual_tracking;
-	}
-
-	public function has_payment_step() {
-		return $this->has_payment_step;
-	}
-
-	public function historial_url() {
-		return $this->historial_url;
-	}
-
-	public function supports_contract_refresh() {
-		return $this->supports_contract_refresh;
-	}
-
-	public function shows_contract_details() {
-		return $this->shows_contract_details;
-	}
-
-	public function badge_css_class() {
-		return $this->badge_css_class;
-	}
-
 	public function contract_filter_types() {
 		return $this->contract_filter_types;
 	}
@@ -270,5 +293,48 @@ class Andreani_Client_Type {
 
 	public function equals( Andreani_Client_Type $other ) {
 		return $this->id === $other->id;
+	}
+
+	public function can( $capability ) {
+		return ! empty( $this->capabilities[ $capability ] );
+	}
+
+	public function display( $key, $default = '' ) {
+		return isset( $this->display_config[ $key ] ) ? $this->display_config[ $key ] : $default;
+	}
+
+	public function is_visible_for_customer( $order_created, $tracking_number ) {
+		if ( $this->can( 'manual_tracking' ) ) {
+			return (bool) $order_created;
+		}
+		return ! empty( $tracking_number );
+	}
+
+	public function supports_label_pdf() {
+		return $this->can( 'label_pdf' );
+	}
+
+	public function supports_manual_tracking() {
+		return $this->can( 'manual_tracking' );
+	}
+
+	public function has_payment_step() {
+		return $this->can( 'payment_step' );
+	}
+
+	public function supports_contract_refresh() {
+		return $this->can( 'contract_refresh' );
+	}
+
+	public function shows_contract_details() {
+		return $this->can( 'contract_details' );
+	}
+
+	public function historial_url() {
+		return $this->display( 'historial_url' );
+	}
+
+	public function badge_css_class() {
+		return $this->display( 'badge_css_class' );
 	}
 }

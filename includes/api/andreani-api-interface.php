@@ -50,7 +50,7 @@ interface Andreani_API_Interface {
 
     /**
      * Obtener tipo de cliente
-     * @return string Tipo de cliente ('pyme', 'corporativo', 'corporativo_old')
+     * @return string Tipo de cliente ('pyme', 'middle_market', 'corporativo')
      */
     public static function get_client_type();
 

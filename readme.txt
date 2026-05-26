@@ -4,7 +4,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.5.1
+Stable tag: 1.5.2
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, logistica
@@ -187,6 +187,15 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * El checkbox *Forzar carga de assets*: **sigue funcionando** pero casi nunca es necesario. Úsalo solo como último recurso.
 
 == Changelog ==
+
+= 1.5.2 =
+* Nuevo: Soporte para clientes Middle Market
+* Nuevo: Hidratación de la grilla de envíos contra el back de Andreani
+* Nuevo: Paginación en la grilla de envíos
+* Mejora: Indicador de error en la grilla para los envíos que no se pudieron empaquetar
+* Mejora: Filtros de la grilla simplificados
+* Fix: Reintento de envíos ahora respeta el cliente activo del plugin cuando se cambia de tipo de cliente entre la creación de la orden y el retry
+* Fix: El estado en la grilla ya no queda desfasado al marcar un envío como enviado
 
 = 1.5.1 =
 * Rediseño de la grilla de envíos con filtros agrupados y buscador más compacto

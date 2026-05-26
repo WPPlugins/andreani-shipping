@@ -297,22 +297,26 @@
     currentParams: {},
 
     /**
-     * Se ejecuta después de cada render AJAX (el HTML del banner viene en la
-     * misma respuesta). Auto-dismiss con `data-auto-dismiss="<ms>"` + bind del ✕.
+     * Se ejecuta después de cada render AJAX (los banners vienen en la misma
+     * respuesta). Maneja AMBOS notices del header de la grilla con el mismo
+     * patrón: auto-dismiss vía `data-auto-dismiss="<ms>"` + bind del ✕.
      */
     bindFallbackNotice() {
-      const $notice = this.$container.find('.andreani-fallback-notice').last();
-      if (!$notice.length) return;
+      const $notices = this.$container.find('.andreani-fallback-notice, .andreani-api-notice');
+      if (!$notices.length) return;
 
-      const dismiss = () => {
-        $notice.addClass('is-dismissing');
-        setTimeout(() => $notice.remove(), 320);
-      };
+      $notices.each(function() {
+        const $notice = $(this);
+        const dismiss = () => {
+          $notice.addClass('is-dismissing');
+          setTimeout(() => $notice.remove(), 320);
+        };
 
-      $notice.find('.andreani-fallback-notice__close').on('click', dismiss);
+        $notice.find('.andreani-fallback-notice__close, .andreani-api-notice__close').on('click', dismiss);
 
-      const timeout = parseInt($notice.attr('data-auto-dismiss'), 10);
-      if (timeout > 0) setTimeout(dismiss, timeout);
+        const timeout = parseInt($notice.attr('data-auto-dismiss'), 10);
+        if (timeout > 0) setTimeout(dismiss, timeout);
+      });
     },
 
     init() {
@@ -333,9 +337,9 @@
       const params = new URLSearchParams(window.location.search);
       return {
         paged: params.get('paged') || 1,
+        per_page: params.get('per_page') || '',
         orderby: params.get('orderby') || '',
         order: params.get('order') || '',
-        client_type: params.get('client_type') || '',
         andreani_status: params.get('andreani_status') || '',
         s: params.get('s') || '',
         andreani_date_from: params.get('andreani_date_from') || '',
@@ -385,6 +389,18 @@
         self.loadTable({ paged: paged });
       });
 
+      $(document).on('click', '.andreani-per-page__btn', function(e) {
+        e.preventDefault();
+        if (self.isLoading) return;
+        const $btn = $(this);
+        const value = parseInt($btn.data('per-page'), 10);
+        $('.andreani-per-page__btn').removeClass('is-active').attr('aria-pressed', 'false');
+        $btn.addClass('is-active').attr('aria-pressed', 'true');
+        self.currentParams.per_page = value;
+        self.currentParams.paged = 1;
+        self.loadTable();
+      });
+
       // Sortable columns (delegated)
       $(document).on('click', '#andreani-table-container th.sortable a, #andreani-table-container th.sorted a', (e) => {
         e.preventDefault();
@@ -412,15 +428,14 @@
 
       // Priorizar valores del form/container sobre los actuales
       const s = $form.find('input[name="s"]').val();
-      const containerClientType = $container.find('select[name="client_type"]').val();
-      const formClientType = $form.find('select[name="client_type"]').val();
-      const clientType = containerClientType !== undefined ? containerClientType :
-                         (formClientType !== undefined ? formClientType : this.currentParams.client_type);
 
       const containerStatus = $container.find('select[name="andreani_status"]').val();
       const formStatus = $form.find('select[name="andreani_status"]').val();
       const status = containerStatus !== undefined ? containerStatus :
                      (formStatus !== undefined ? formStatus : this.currentParams.andreani_status);
+
+      const $activePerPage = $('.andreani-per-page__btn.is-active');
+      const perPage = $activePerPage.length ? $activePerPage.data('per-page') : (this.currentParams.per_page || '');
 
       // Hidden inputs para los quick filter chips. Si el chip no fue activado,
       // mantenemos el valor actual de currentParams (que puede venir de URL).
@@ -429,8 +444,8 @@
 
       return {
         s: s !== undefined ? s : this.currentParams.s,
-        client_type: clientType || '',
         andreani_status: status || '',
+        per_page: perPage,
         andreani_date_from: dateFrom !== undefined ? dateFrom : (this.currentParams.andreani_date_from || ''),
         andreani_date_to: dateTo !== undefined ? dateTo : (this.currentParams.andreani_date_to || '')
       };
@@ -448,15 +463,15 @@
       this.showLoader();
 
       // Merge order: currentParams ← formParams ← extraParams.
-      // Si cambian filtros, reseteamos paged a 1.
-      const isFilterChange = extraParams.client_type !== undefined ||
-                             extraParams.andreani_status !== undefined ||
+      // Si cambian filtros (o per_page), reseteamos paged a 1.
+      const isFilterChange = extraParams.andreani_status !== undefined ||
                              extraParams.s !== undefined ||
                              extraParams.andreani_date_from !== undefined ||
                              extraParams.andreani_date_to !== undefined ||
+                             extraParams.per_page !== undefined ||
                              (formParams.s !== this.currentParams.s) ||
-                             (formParams.client_type !== this.currentParams.client_type) ||
                              (formParams.andreani_status !== this.currentParams.andreani_status) ||
+                             (formParams.per_page !== this.currentParams.per_page) ||
                              (formParams.andreani_date_from !== this.currentParams.andreani_date_from) ||
                              (formParams.andreani_date_to !== this.currentParams.andreani_date_to);
 
@@ -526,9 +541,9 @@
 
       const paged = parseInt(this.currentParams.paged, 10) || 1;
       if (paged > 1) params.set('paged', paged);
+      if (this.currentParams.per_page) params.set('per_page', this.currentParams.per_page);
       if (this.currentParams.orderby) params.set('orderby', this.currentParams.orderby);
       if (this.currentParams.order) params.set('order', this.currentParams.order);
-      if (this.currentParams.client_type) params.set('client_type', this.currentParams.client_type);
       if (this.currentParams.andreani_status) params.set('andreani_status', this.currentParams.andreani_status);
       if (this.currentParams.s) params.set('s', this.currentParams.s);
       if (this.currentParams.andreani_date_from) params.set('andreani_date_from', this.currentParams.andreani_date_from);
@@ -655,6 +670,46 @@
         });
       });
 
+      $(document).on('click', '.andreani-recipient-form__submit', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const $form = $(this).closest('.andreani-recipient-form');
+        if (!$form.length) return;
+        self.handleRecipientFormSubmit($form);
+      });
+
+      $(document).on('click', '.andreani-recipient-form__edit-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const $btn = $(this);
+        const $card = $btn.closest('.andreani-detail__card');
+        const $form = $card.find('.andreani-recipient-form');
+        if (!$form.length) return;
+        const isEditing = $form.hasClass('andreani-recipient-form--editing');
+        if (isEditing) {
+          $form.removeClass('andreani-recipient-form--editing');
+          $form.find('input').prop('disabled', true).attr('disabled', 'disabled');
+          self.resetRecipientHints($form);
+        } else {
+          $form.addClass('andreani-recipient-form--editing');
+          $form.find('input').prop('disabled', false).removeAttr('disabled');
+          const $firstEmpty = $form.find('input').filter(function() { return !this.value; }).first();
+          ($firstEmpty.length ? $firstEmpty : $form.find('input').first()).trigger('focus');
+        }
+      });
+
+      $(document).on('input', '.andreani-recipient-form input', function() {
+        const $input = $(this);
+        if (!$input.attr('aria-invalid')) return;
+        $input.removeAttr('aria-invalid');
+        const field = $input.attr('name');
+        const $hint = $input.closest('.andreani-recipient-form').find('[data-hint-for="' + field + '"]');
+        const original = $hint.data('original-text');
+        if (original !== undefined) {
+          $hint.text(original);
+        }
+      });
+
       $(document).on('click', '.andreani-download-label:not([disabled])', function(e) {
         e.preventDefault();
         const $btn = $(this);
@@ -697,8 +752,9 @@
 
         const orderId = $btn.data('order-id');
         const rollback = self.snapshotRow(orderId);
+        // El status final (ready/awaiting) lo decide el back; el chip se actualiza
+        // cuando vuelve el row_html del AJAX para evitar pisar el HTML del icon-only.
         self.applyOptimistic(orderId, {
-          status: { class: 'shipped', label: self.config.i18n?.shipped_label || 'Enviado' },
           hideActions: ['andreani-mark-shipped'],
           showActions: ['andreani-edit-tracking']
         });
@@ -944,9 +1000,10 @@
         $.post(self.config.ajax_url || ajaxurl, {
           action: 'andreani_export_shipments',
           nonce: self.config.nonce_export,
-          client_type: params.get('client_type') || '',
           andreani_status: params.get('andreani_status') || '',
-          search: params.get('s') || ''
+          search: params.get('s') || '',
+          andreani_date_from: params.get('andreani_date_from') || '',
+          andreani_date_to: params.get('andreani_date_to') || ''
         })
         .done((res) => {
           if (res.success && res.data.csv) {
@@ -1157,7 +1214,6 @@
         });
       } else {
         this.applyOptimistic(orderId, {
-          status: { class: 'shipped', label: this.t('shipped_label') || 'Enviado' },
           tracking: trackingValue,
           hideActions: ['andreani-mark-shipped'],
           showActions: ['andreani-edit-tracking']
@@ -1273,14 +1329,14 @@
       $('#andreani-bulk-shipped-pyme-hint').toggle(hasPyme);
 
       const html = orders.map((o) => {
-        const isPyme = o.client_type === 'pyme';
-        const type = isPyme ? 'pyme' : 'corpo';
+        const supportsManualTracking = o.client_type === 'pyme' || o.client_type === 'middle_market';
+        const type = o.client_type === 'corporativo' ? 'corpo' : (o.client_type === 'middle_market' ? 'mm' : 'pyme');
         const andreaniId = o.andreani_id || '';
         const orderDisplay = andreaniId ? `#${o.order_number} - ${andreaniId}` : `#${o.order_number}`;
         return `
           <div class="andreani-bulk-shipped__item andreani-bulk-shipped__item--${type}" data-order-id="${o.order_id}" data-client-type="${o.client_type}">
             <span class="andreani-bulk-shipped__order">${orderDisplay}</span>
-            ${isPyme ? `
+            ${supportsManualTracking ? `
               <span class="andreani-bulk-shipped__tracking-label">Nro seguimiento:</span>
               <input type="text" class="andreani-bulk-shipped__input" placeholder="(opcional)" data-order-id="${o.order_id}"/>
             ` : ''}
@@ -1363,6 +1419,128 @@
         }
       }, 5000);
       $confirm.data('timeout-id', timeoutId);
+    },
+
+    handleRecipientFormSubmit($form) {
+      const self = this;
+      if ($form.data('loading')) {
+        console.log('[Andreani] submit aborted: loading=true');
+        return;
+      }
+
+      const orderId = $form.data('order-id');
+      const url = $form.data('ajax-url') || this.config.ajax_url || ajaxurl;
+      const nonce = $form.data('nonce');
+      console.log('[Andreani] submit start', { orderId, url, hasNonce: !!nonce });
+      if (!orderId || !nonce) {
+        console.log('[Andreani] submit aborted: missing orderId or nonce');
+        return;
+      }
+
+      $form.find('.andreani-recipient-form__hint').each(function() {
+        const $hint = $(this);
+        if ($hint.data('original-text') === undefined) {
+          $hint.data('original-text', $hint.text());
+        }
+      });
+
+      const fields = {
+        phone: $form.find('[name="phone"]').val()?.trim() || '',
+        dni: $form.find('[name="dni"]').val()?.trim() || ''
+      };
+
+      this.resetRecipientHints($form);
+
+      const errors = this.validateRecipientFields(fields);
+      console.log('[Andreani] validation result', { fields, errors });
+      if (Object.keys(errors).length > 0) {
+        this.showRecipientErrors($form, errors);
+        return;
+      }
+
+      const $submit = $form.find('.andreani-recipient-form__submit');
+      const $feedback = $form.find('.andreani-recipient-form__feedback');
+      const originalText = $submit.html();
+      $form.data('loading', true);
+      $submit.prop('disabled', true).html('<span class="dashicons dashicons-update-alt andreani-spin"></span> ' + this.t('retry_loading'));
+      $feedback.removeClass('andreani-recipient-form__feedback--success andreani-recipient-form__feedback--error').text('');
+
+      const rollback = self.snapshotRow(orderId);
+      self.applyOptimistic(orderId, {
+        status: { class: 'pending', label: self.t('retry_loading') }
+      });
+
+      console.log('[Andreani] sending AJAX request to', url);
+      $.post(url, {
+        action: 'andreani_update_recipient_and_retry',
+        nonce: nonce,
+        order_id: orderId,
+        phone: fields.phone,
+        dni: fields.dni
+      })
+        .done((res) => {
+          console.log('[Andreani] AJAX response', res);
+          if (res.success) {
+            $feedback.addClass('andreani-recipient-form__feedback--success').text(res.data?.message || self.t('retry_success'));
+            if (res.data?.row_html) {
+              self.updateRow(orderId, res.data.row_html);
+            }
+          } else {
+            if (rollback) rollback();
+            if (res.data?.errors) {
+              self.showRecipientErrors($form, res.data.errors);
+            }
+            $feedback.addClass('andreani-recipient-form__feedback--error').text(res.data?.message || self.t('retry_error'));
+          }
+        })
+        .fail(() => {
+          if (rollback) rollback();
+          $feedback.addClass('andreani-recipient-form__feedback--error').text(self.t('network_error'));
+        })
+        .always(() => {
+          $form.data('loading', false);
+          $submit.prop('disabled', false).html(originalText);
+        });
+    },
+
+    validateRecipientFields(fields) {
+      const errors = {};
+      if (!fields.phone) {
+        errors.phone = this.t('recipient_phone_required') || 'El teléfono es obligatorio.';
+      } else if (fields.phone.replace(/\D/g, '').length < 8) {
+        errors.phone = this.t('recipient_phone_invalid') || 'El teléfono debe tener al menos 8 dígitos.';
+      }
+      if (!fields.dni) {
+        errors.dni = this.t('recipient_dni_required') || 'El DNI/CUIT es obligatorio.';
+      } else {
+        const dniDigits = fields.dni.replace(/\D/g, '').length;
+        if (dniDigits < 7 || dniDigits > 11) {
+          errors.dni = this.t('recipient_dni_invalid') || 'El DNI/CUIT debe tener entre 7 y 11 dígitos.';
+        }
+      }
+      return errors;
+    },
+
+    showRecipientErrors($form, errors) {
+      Object.keys(errors).forEach((field) => {
+        const $hint = $form.find('.andreani-recipient-form__hint[data-hint-for="' + field + '"]');
+        const $input = $form.find('[name="' + field + '"]');
+        $hint.text(errors[field]);
+        $input.attr('aria-invalid', 'true');
+      });
+      const firstField = Object.keys(errors)[0];
+      $form.find('[name="' + firstField + '"]').trigger('focus');
+    },
+
+    resetRecipientHints($form) {
+      $form.find('input').removeAttr('aria-invalid');
+      $form.find('.andreani-recipient-form__hint').each(function() {
+        const $hint = $(this);
+        const original = $hint.data('original-text');
+        if (original !== undefined) {
+          $hint.text(original);
+        }
+      });
     },
 
     ajaxAction($btn, opts) {
@@ -1957,13 +2135,11 @@
       $('input[name="andreani_date_from"]').val('');
       $('input[name="andreani_date_to"]').val('');
       $('select[name="andreani_status"]').val('');
-      $('select[name="client_type"]').val('');
       $('input[name="s"]').val('');
 
       if (window.AndreaniTableLoader && AndreaniTableLoader.loadTable) {
         AndreaniTableLoader.loadTable({
           andreani_status: '',
-          client_type: '',
           s: '',
           andreani_date_from: '',
           andreani_date_to: ''
@@ -2047,6 +2223,21 @@
 
     init() {
       this.bindEvents();
+      this.maybeAutoExpand();
+    },
+
+    maybeAutoExpand() {
+      const params = new URLSearchParams(window.location.search);
+      const openId = params.get('open');
+      if (!openId) return;
+      const self = this;
+      setTimeout(() => {
+        self.expand(openId);
+        const $row = $('tr[data-order-id="' + openId + '"]');
+        if ($row.length && $row[0].scrollIntoView) {
+          $row[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 100);
     },
 
     bindEvents() {
@@ -2126,7 +2317,7 @@
    * encapsula el comportamiento de open/close y la representación visual del
    * estado (pill afuera + contador en el trigger).
    *
-   * Favoritos: bandera por sección (date/status/client_type) en localStorage.
+   * Favoritos: bandera por sección (date/status) en localStorage.
    * Las secciones favoritas se mueven al tope del popover. No agregan UI extra
    * afuera para no romper la limpieza visual; el efecto es que el merchant
    * encuentra primero lo que más usa.
@@ -2242,16 +2433,14 @@
     },
 
     /**
-     * Lee el estado del DOM (chips activos + date inputs + client_type) y
-     * devuelve la lista de pills a mostrar.
+     * Lee el estado del DOM (chips activos + date inputs) y devuelve la lista
+     * de pills a mostrar.
      */
     collectActive() {
       const pills = [];
 
       $('.andreani-chip.andreani-chip--active').each((_, el) => {
         const $chip = $(el);
-        const group = $chip.data('filter-group');
-        if (group === 'client_type') return; // se maneja aparte
         const key = $chip.data('quick-filter');
         if (!key) return;
         const label = this.SECTION_LABELS[key] || $chip.text().trim();
@@ -2265,12 +2454,6 @@
       if (!isQuickDate && (dateFrom || dateTo)) {
         const text = (dateFrom || '…') + ' → ' + (dateTo || '…');
         pills.push({ type: 'date-range', key: 'custom', label: text, removeLabel: 'Quitar rango de fechas' });
-      }
-
-      const clientType = ($('input[name="client_type"]').val() || '').trim();
-      if (clientType) {
-        const labelMap = { pyme: 'Pyme', corporativo: 'Corpo' };
-        pills.push({ type: 'client-type', key: clientType, label: labelMap[clientType] || clientType, removeLabel: 'Quitar tipo' });
       }
 
       return pills;
@@ -2291,12 +2474,6 @@
       } else if (type === 'date-range') {
         $('input[name="andreani_date_from"]').val('');
         $('input[name="andreani_date_to"]').val('');
-      } else if (type === 'client-type') {
-        $('input[name="client_type"]').val('');
-        $('.andreani-chip[data-filter-group="client_type"]')
-          .removeClass('andreani-chip--active')
-          .attr('aria-checked', 'false');
-        $('.andreani-chip[data-client-type=""]').addClass('andreani-chip--active').attr('aria-checked', 'true');
       }
 
       if (window.AndreaniGrid && AndreaniGrid.updateResetVisibility) {
@@ -2443,37 +2620,6 @@
     }
   };
 
-  /**
-   * Patch de AndreaniGrid: agrega manejo de chips client_type (radios)
-   * + hook render() en computeExtraParams para que AndreaniFilters
-   * mantenga sincronizados el contador y los pills activos.
-   */
-  AndreaniGrid.bindClientTypeChips = function() {
-    $(document).on('click', '.andreani-chip[data-filter-group="client_type"]', function(e) {
-      e.preventDefault();
-      const $chip = $(this);
-      const value = $chip.data('client-type') || '';
-
-      $('.andreani-chip[data-filter-group="client_type"]')
-        .removeClass('andreani-chip--active')
-        .attr('aria-checked', 'false');
-
-      $chip.addClass('andreani-chip--active').attr('aria-checked', 'true');
-      $('input[name="client_type"]').val(value);
-
-      AndreaniGrid.updateResetVisibility();
-
-      const extraParams = AndreaniGrid.computeExtraParams();
-      extraParams.client_type = value;
-
-      if (window.AndreaniTableLoader && AndreaniTableLoader.loadTable) {
-        AndreaniTableLoader.loadTable(extraParams);
-      }
-
-      if (window.AndreaniFilters) AndreaniFilters.render();
-    });
-  };
-
   // Wrap computeExtraParams para disparar el render del popover/pills
   // sin tocar la lógica original (que es compartida con muchos lugares).
   const __originalComputeExtraParams = AndreaniGrid.computeExtraParams;
@@ -2502,7 +2648,6 @@
     AndreaniInfoBox.init();
     AndreaniTabs.init();
     AndreaniGrid.init();
-    AndreaniGrid.bindClientTypeChips();
     AndreaniFilters.init();
     AndreaniBulkBar.init();
     AndreaniRowExpander.init();

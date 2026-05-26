@@ -431,11 +431,20 @@
 }
 
 .andreani-shipments-wrap .wp-list-table tbody tr {
-	transition: background 0.1s ease;
+	transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .andreani-shipments-wrap .wp-list-table tbody tr:hover {
-	background: var(--andr-color-surface-subtle);
+	background: color-mix(in srgb, var(--andreani-primary) 5%, transparent);
+}
+
+.andreani-shipments-wrap .wp-list-table tbody tr.andreani-row--expanded {
+	background: color-mix(in srgb, var(--andreani-primary) 7%, transparent);
+	box-shadow: inset 3px 0 0 0 var(--andreani-primary);
+}
+
+.andreani-shipments-wrap .wp-list-table tbody tr.andreani-row--expanded:hover {
+	background: color-mix(in srgb, var(--andreani-primary) 10%, transparent);
 }
 
 .andreani-shipments-wrap .wp-list-table tbody tr:last-child td {
@@ -471,8 +480,15 @@
 }
 .andreani-shipments-wrap .column-status { width: 130px; }
 .andreani-shipments-wrap .column-andreani_id { width: 145px; }
-.andreani-shipments-wrap .column-tracking { width: 120px; }
+.andreani-shipments-wrap .column-tracking { width: 200px; }
 .andreani-shipments-wrap .column-date { width: 85px; }
+.andreani-shipments-wrap .column-date,
+.andreani-shipments-wrap .column-date span,
+.andreani-shipments-wrap .column-date abbr {
+	text-decoration: none;
+	border-bottom: none;
+}
+
 .andreani-shipments-wrap .column-actions { width: 140px; text-align: center; }
 
 .andreani-shipments-wrap .wp-list-table td.column-order_number a {
@@ -513,6 +529,30 @@
 	flex-direction: column;
 	align-items: flex-start;
 	line-height: 1.2;
+	position: relative;
+}
+
+.andreani-order-number__chevron {
+	position: absolute;
+	right: -18px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 12px;
+	height: 12px;
+	color: var(--andr-color-text-muted);
+	opacity: 0.45;
+	transition: transform var(--andr-transition-base), opacity var(--andr-transition-fast);
+	pointer-events: none;
+}
+
+.andreani-shipments-wrap tbody tr[data-order-id]:hover .andreani-order-number__chevron {
+	opacity: 0.8;
+}
+
+.andreani-shipments-wrap tbody tr[data-order-id].andreani-row--expanded .andreani-order-number__chevron {
+	transform: translateY(-50%) rotate(180deg);
+	opacity: 1;
+	color: var(--andr-color-brand);
 }
 
 .andreani-order-number__type {
@@ -653,7 +693,8 @@
 	letter-spacing: 0.05em;
 	color: var(--andr-color-text-disabled);
 	text-transform: uppercase;
-	width: 22px;
+	width: 48px;
+	white-space: nowrap;
 	font-family: var(--andr-font-body);
 }
 
@@ -732,6 +773,19 @@
 	width: 30px;
 	height: 30px;
 	padding: 0;
+	position: relative;
+}
+
+.andr-status__error-dot {
+	position: absolute;
+	top: -2px;
+	right: -2px;
+	width: 10px;
+	height: 10px;
+	background: var(--andr-color-error);
+	border-radius: 50%;
+	border: 2px solid var(--andr-color-surface);
+	pointer-events: none;
 }
 
 .andreani-shipments-wrap .wp-list-table .andr-badge--icon-only::after,
@@ -2201,6 +2255,10 @@
 	background: var(--andr-color-surface-subtle);
 }
 
+.andreani-shipments-wrap .andreani-detail-row.andreani-detail-row--visible {
+	background: color-mix(in srgb, var(--andreani-primary) 7%, transparent);
+}
+
 .andreani-shipments-wrap .andreani-detail-row__cell {
 	padding: 0 !important;
 	border-bottom: 0 !important;
@@ -2829,10 +2887,49 @@
  * ──────────────────────────────────────────────────────────────────────── */
 
 .andreani-shipments-wrap .tablenav.top,
-.andreani-shipments-wrap .tablenav.bottom .tablenav-pages,
-.andreani-shipments-wrap .tablenav .alignleft.actions,
+.andreani-shipments-wrap .tablenav.bottom .bulkactions,
 .andreani-shipments-wrap .tablenav br.clear {
 	display: none;
+}
+
+.andreani-shipments-wrap .andreani-per-page {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--andr-sp-2);
+	margin-top: var(--andr-sp-3);
+}
+
+.andreani-shipments-wrap .andreani-per-page__label {
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text-muted);
+	margin-right: var(--andr-sp-1);
+}
+
+.andreani-shipments-wrap .andreani-per-page__btn {
+	min-width: 36px;
+	padding: 6px 12px;
+	font-size: var(--andr-text-sm);
+	font-weight: 500;
+	color: var(--andr-color-text);
+	background: var(--andr-color-surface);
+	border: 1px solid var(--andr-color-border);
+	border-radius: var(--andr-radius-sm);
+	cursor: pointer;
+	transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.andreani-shipments-wrap .andreani-per-page__btn:hover {
+	background: color-mix(in srgb, var(--andreani-primary) 6%, transparent);
+	border-color: var(--andreani-primary);
+}
+
+.andreani-shipments-wrap .andreani-per-page__btn.is-active,
+.andreani-shipments-wrap .andreani-per-page__btn.is-active:hover,
+.andreani-shipments-wrap .andreani-per-page__btn.is-active:focus {
+	background: #e31e24 !important;
+	border-color: #e31e24 !important;
+	color: #fff !important;
 }
 
 .andreani-toolbar {
@@ -3094,6 +3191,91 @@
 	height: 11px;
 }
 
+/* Banner API caída: visualmente similar al fallback notice pero warning naranja
+ * para que el merchant entienda que es un problema TEMPORAL y NO algo que tiene
+ * que arreglar él. Mismo flujo de auto-dismiss + cierre manual. */
+.andreani-api-notice {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	padding: 4px var(--andr-sp-2) 4px var(--andr-sp-3);
+	margin-bottom: var(--andr-sp-2);
+	background: var(--andr-color-warning-subtle);
+	color: var(--andr-color-warning-strong);
+	border-radius: var(--andr-radius-pill);
+	font-size: var(--andr-text-xs);
+	line-height: 1.4;
+	transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.andreani-api-notice.is-dismissing {
+	opacity: 0;
+	transform: translateY(-4px);
+	pointer-events: none;
+}
+
+.andreani-api-notice__icon {
+	width: 13px;
+	height: 13px;
+	flex-shrink: 0;
+}
+
+.andreani-api-notice__text {
+	white-space: nowrap;
+}
+
+.andreani-api-notice__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: inherit;
+	opacity: 0.6;
+	cursor: pointer;
+	border-radius: 50%;
+	transition: opacity var(--andr-transition-fast), background var(--andr-transition-fast);
+}
+
+.andreani-api-notice__close:hover {
+	opacity: 1;
+	background: rgba(0, 0, 0, 0.08);
+}
+
+.andreani-api-notice__close svg {
+	width: 11px;
+	height: 11px;
+}
+
+.andreani-detail__order {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+}
+
+.andreani-detail__sync-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	cursor: help;
+}
+
+.andreani-detail__sync-dot--ok {
+	background: var(--andr-color-success);
+}
+
+.andreani-detail__sync-dot--pending {
+	background: var(--andr-color-warning);
+}
+
+.andreani-detail__sync-dot--legacy {
+	background: var(--andr-color-text-disabled);
+}
+
 .andreani-active-pills__list {
 	display: inline-flex;
 	flex-wrap: wrap;
@@ -3224,5 +3406,644 @@
 		transform: none;
 		width: auto;
 		justify-content: space-between;
+	}
+}
+
+/* ==========================================================================
+   Detail view v2 — Timeline hero + cards grid (v1.5.2)
+   ========================================================================== */
+
+/* ----- Sección título (reusable) ----- */
+.andreani-shipments-wrap .andreani-detail__section-title {
+	margin: 0 0 var(--andr-sp-3) 0;
+	font-size: var(--andr-text-xs);
+	font-weight: var(--andr-fw-semibold);
+	color: var(--andr-color-brand);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+/* ----- TIMELINE HERO (compact con iconos) ----- */
+.andreani-shipments-wrap .andreani-detail__timeline {
+	background: var(--andr-color-surface-subtle);
+	border: 1px solid var(--andr-color-border);
+	border-radius: var(--andr-radius-md);
+	padding: var(--andr-sp-3) var(--andr-sp-4);
+	margin-bottom: var(--andr-sp-3);
+}
+
+/* Título compuesto: label uppercase rojo + tracking number mono normal (legible). */
+.andreani-shipments-wrap .andreani-detail__timeline-title {
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--andr-sp-2);
+	flex-wrap: wrap;
+}
+
+.andreani-shipments-wrap .andreani-detail__timeline-title-label {
+	color: var(--andr-color-brand);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.andreani-shipments-wrap .andreani-detail__timeline-title-value {
+	color: var(--andr-color-text);
+	font-family: var(--andr-font-mono);
+	font-weight: var(--andr-fw-medium);
+	font-size: var(--andr-text-sm);
+	text-transform: none;
+	letter-spacing: 0;
+	cursor: pointer;
+	transition: color var(--andr-transition-fast);
+}
+
+.andreani-shipments-wrap .andreani-detail__timeline-title-value:hover {
+	color: var(--andr-color-brand);
+}
+
+.andreani-shipments-wrap .andreani-detail__steps {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	align-items: flex-start;
+	gap: 0;
+	position: relative;
+}
+
+.andreani-shipments-wrap .andreani-detail__step {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	position: relative;
+	min-width: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__step:not(:last-child)::after {
+	content: '';
+	position: absolute;
+	top: 13px;
+	left: calc(50% + 16px);
+	right: calc(-50% + 16px);
+	height: 2px;
+	background: var(--andr-color-border);
+	z-index: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__step--active:not(:last-child)::after,
+.andreani-shipments-wrap .andreani-detail__step--done:not(:last-child)::after {
+	background: var(--andr-color-brand);
+}
+
+.andreani-shipments-wrap .andreani-detail__step-marker {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: var(--andr-color-surface);
+	border: 2px solid var(--andr-color-border);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-bottom: var(--andr-sp-1);
+	position: relative;
+	z-index: 1;
+	color: var(--andr-color-text-disabled);
+	transition: background var(--andr-transition-fast), border-color var(--andr-transition-fast), color var(--andr-transition-fast);
+}
+
+.andreani-shipments-wrap .andreani-detail__step-marker svg {
+	width: 12px;
+	height: 12px;
+}
+
+.andreani-shipments-wrap .andreani-detail__step--active .andreani-detail__step-marker {
+	background: var(--andr-color-brand);
+	border-color: var(--andr-color-brand);
+	color: var(--andr-color-brand-on-brand);
+	box-shadow: 0 0 0 4px var(--andr-color-brand-subtle);
+}
+
+.andreani-shipments-wrap .andreani-detail__step--done .andreani-detail__step-marker {
+	background: var(--andr-color-brand);
+	border-color: var(--andr-color-brand);
+	color: var(--andr-color-brand-on-brand);
+}
+
+.andreani-shipments-wrap .andreani-detail__step-text {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	line-height: 1.25;
+	max-width: 100%;
+	min-width: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__step-label {
+	font-size: var(--andr-text-xs);
+	font-weight: var(--andr-fw-semibold);
+	color: var(--andr-color-text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.andreani-shipments-wrap .andreani-detail__step--active .andreani-detail__step-label {
+	color: var(--andr-color-text-strong);
+}
+
+.andreani-shipments-wrap .andreani-detail__step-date {
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-disabled);
+}
+
+.andreani-shipments-wrap .andreani-detail__step--active .andreani-detail__step-date {
+	color: var(--andr-color-text-subtle);
+}
+
+.andreani-shipments-wrap .andreani-detail__timeline-note {
+	margin: var(--andr-sp-2) 0 0 0;
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-muted);
+	font-style: italic;
+	text-align: center;
+}
+
+/* ----- CARDS GRID (auto-fit: 1-4 columnas según ancho) ----- */
+.andreani-shipments-wrap .andreani-detail__cards-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: var(--andr-sp-3);
+	margin-bottom: var(--andr-sp-3);
+	align-items: stretch;
+}
+
+.andreani-shipments-wrap .andreani-detail__card {
+	background: var(--andr-color-surface);
+	border: 1px solid var(--andr-color-border);
+	border-left: 3px solid var(--andr-color-brand);
+	border-radius: var(--andr-radius-md);
+	padding: var(--andr-sp-4);
+	min-width: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__card--full {
+	grid-column: 1 / -1;
+}
+
+.andreani-shipments-wrap .andreani-detail__card-title {
+	margin: 0 0 var(--andr-sp-3) 0;
+	font-size: var(--andr-text-xs);
+	font-weight: var(--andr-fw-semibold);
+	color: var(--andr-color-brand);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+/* ----- RUTA DEL ENVÍO ----- */
+.andreani-shipments-wrap .andreani-detail__route {
+	display: flex;
+	flex-direction: column;
+	gap: var(--andr-sp-2);
+}
+
+.andreani-shipments-wrap .andreani-detail__route-point {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--andr-sp-2);
+}
+
+.andreani-shipments-wrap .andreani-detail__route-marker {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	color: var(--andr-color-brand);
+	margin-top: 2px;
+}
+
+.andreani-shipments-wrap .andreani-detail__route-marker svg {
+	width: 14px;
+	height: 14px;
+}
+
+.andreani-shipments-wrap .andreani-detail__route-info {
+	flex: 1;
+	min-width: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__route-label {
+	font-size: var(--andr-text-xs);
+	font-weight: var(--andr-fw-semibold);
+	color: var(--andr-color-text-muted);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	margin-bottom: 2px;
+}
+
+.andreani-shipments-wrap .andreani-detail__route-address {
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text);
+	line-height: 1.4;
+	word-break: break-word;
+}
+
+.andreani-shipments-wrap .andreani-detail__route-extra {
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-subtle);
+	margin-top: 2px;
+	line-height: 1.4;
+}
+
+.andreani-shipments-wrap .andreani-detail__route-connector {
+	display: none;
+}
+
+/* ----- DESTINATARIO ----- */
+.andreani-shipments-wrap .andreani-detail__contact {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--andr-sp-1);
+}
+
+.andreani-shipments-wrap .andreani-detail__contact-row {
+	display: flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text);
+	word-break: break-word;
+}
+
+.andreani-shipments-wrap .andreani-detail__contact-row svg {
+	width: 14px;
+	height: 14px;
+	color: var(--andr-color-brand);
+	flex-shrink: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__contact-row a {
+	color: var(--andr-color-text-link);
+	text-decoration: none;
+}
+
+.andreani-shipments-wrap .andreani-detail__contact-row a:hover {
+	text-decoration: underline;
+}
+
+.andreani-shipments-wrap .andreani-detail__card--recipient-error .andreani-detail__card-title {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--andr-sp-2);
+}
+
+.andreani-shipments-wrap .andreani-detail__card-title-label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--andr-sp-1);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__edit-toggle {
+	background: transparent;
+	border: none;
+	padding: 4px;
+	margin: 0;
+	cursor: pointer;
+	color: var(--andr-color-text-subtle);
+	border-radius: var(--andr-radius-xs);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	transition: color var(--andr-transition-fast), background var(--andr-transition-fast);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__edit-toggle:hover {
+	color: var(--andr-color-brand);
+	background: var(--andr-color-surface-hover);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__edit-toggle svg {
+	width: 14px;
+	height: 14px;
+	pointer-events: none;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form--editing ~ .andreani-detail__card-title .andreani-recipient-form__edit-toggle,
+.andreani-shipments-wrap .andreani-detail__card:has(.andreani-recipient-form--editing) .andreani-recipient-form__edit-toggle {
+	color: var(--andr-color-brand);
+	background: var(--andr-color-brand-subtle);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__warning {
+	width: 14px;
+	height: 14px;
+	color: var(--andr-color-warning);
+	fill: var(--andr-color-warning-subtle);
+	flex-shrink: 0;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--andr-sp-2);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__row {
+	display: flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__row input {
+	flex: 1;
+	min-width: 0;
+	padding: 2px 0;
+	border: none;
+	background: transparent;
+	color: var(--andr-color-text);
+	font: inherit;
+	font-size: var(--andr-text-sm);
+	border-bottom: 1px solid transparent;
+	transition: border-color var(--andr-transition-fast);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__row input:disabled {
+	color: var(--andr-color-text-muted);
+	cursor: default;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__row input::placeholder {
+	color: var(--andr-color-text-muted);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form--editing .andreani-recipient-form__row input:hover {
+	border-bottom-color: var(--andr-color-border);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__row input:focus {
+	outline: none;
+	border-bottom-color: var(--andr-color-brand);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__row input[aria-invalid="true"] {
+	border-bottom-color: var(--andr-color-error);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__hint {
+	font-size: 11px;
+	color: var(--andr-color-text-muted);
+	font-style: italic;
+	flex-shrink: 0;
+	opacity: 0.85;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__hint--optional {
+	opacity: 0.6;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__row input:not([value=""]):not(:placeholder-shown) ~ .andreani-recipient-form__hint:not(.andreani-recipient-form__hint--optional) {
+	display: none;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__row input[aria-invalid="true"] ~ .andreani-recipient-form__hint {
+	color: var(--andr-color-error);
+	opacity: 1;
+	font-style: normal;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__actions {
+	display: none;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--andr-sp-2);
+	margin-top: var(--andr-sp-2);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form--editing .andreani-recipient-form__actions {
+	display: flex;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__submit {
+	background: transparent;
+	border: none;
+	padding: 0;
+	margin: 0;
+	color: var(--andr-color-brand);
+	font-size: var(--andr-text-xs);
+	font-weight: var(--andr-fw-normal);
+	cursor: pointer;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__submit:hover {
+	color: var(--andr-color-brand-hover);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__submit[disabled] {
+	opacity: 0.5;
+	cursor: progress;
+	text-decoration: none;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__feedback {
+	font-size: 11px;
+	color: var(--andr-color-text-muted);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__feedback:empty {
+	display: none;
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__feedback--success {
+	color: var(--andr-color-success-strong);
+}
+
+.andreani-shipments-wrap .andreani-recipient-form__feedback--error {
+	color: var(--andr-color-error-strong);
+}
+
+/* ----- INFO ANDREANI (key-value pairs) ----- */
+.andreani-shipments-wrap .andreani-detail__info {
+	margin: 0;
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: var(--andr-sp-2) var(--andr-sp-3);
+}
+
+.andreani-shipments-wrap .andreani-detail__info > div {
+	display: contents;
+}
+
+.andreani-shipments-wrap .andreani-detail__info dt {
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-muted);
+	font-weight: var(--andr-fw-medium);
+	margin: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__info dd {
+	margin: 0;
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text);
+}
+
+.andreani-shipments-wrap .andreani-detail__info-price {
+	color: var(--andr-color-brand);
+	font-weight: var(--andr-fw-semibold);
+}
+
+/* ----- CONTENIDO DEL ENVÍO ----- */
+.andreani-shipments-wrap .andreani-detail__shipment {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--andr-sp-1);
+}
+
+.andreani-shipments-wrap .andreani-detail__shipment-row {
+	display: flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text);
+}
+
+.andreani-shipments-wrap .andreani-detail__shipment-row svg {
+	width: 14px;
+	height: 14px;
+	color: var(--andr-color-brand);
+	flex-shrink: 0;
+}
+
+/* ----- IDENTIFICADORES (full-width card, auto-fit en multi-columna) ----- */
+.andreani-shipments-wrap .andreani-detail__ids {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+	gap: 0 var(--andr-sp-5);
+}
+
+.andreani-shipments-wrap .andreani-detail__id-row {
+	display: grid;
+	grid-template-columns: 18px 130px 1fr;
+	gap: var(--andr-sp-2);
+	align-items: center;
+	padding: var(--andr-sp-2) 0;
+	border-bottom: 1px solid var(--andr-color-border-subtle);
+	min-width: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__id-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.andreani-shipments-wrap .andreani-detail__id-icon svg {
+	width: 14px;
+	height: 14px;
+	color: var(--andr-color-brand);
+}
+
+.andreani-shipments-wrap .andreani-detail__id-label {
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-muted);
+	font-weight: var(--andr-fw-semibold);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.andreani-shipments-wrap .andreani-detail__id-value {
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text);
+	font-family: var(--andr-font-mono);
+	word-break: break-all;
+	min-width: 0;
+}
+
+.andreani-shipments-wrap .andreani-detail__id-value--text {
+	font-family: inherit;
+	word-break: normal;
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--andr-sp-1);
+}
+
+.andreani-shipments-wrap .andreani-detail__id-value.andreani-copy-click {
+	cursor: pointer;
+	transition: color var(--andr-transition-fast);
+}
+
+.andreani-shipments-wrap .andreani-detail__id-value.andreani-copy-click:hover {
+	color: var(--andr-color-brand);
+}
+
+.andreani-shipments-wrap .andreani-detail__id-separator {
+	color: var(--andr-color-text-disabled);
+}
+
+.andreani-shipments-wrap .andreani-detail__payment {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: var(--andr-text-xs);
+}
+
+.andreani-shipments-wrap .andreani-detail__payment svg {
+	width: 12px;
+	height: 12px;
+}
+
+/* ----- Responsive: 1 columna en pantallas chicas ----- */
+@media (max-width: 900px) {
+	.andreani-shipments-wrap .andreani-detail__cards-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.andreani-shipments-wrap .andreani-detail__steps {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--andr-sp-2);
+	}
+
+	.andreani-shipments-wrap .andreani-detail__step {
+		flex-direction: row;
+		align-items: center;
+		text-align: left;
+		gap: var(--andr-sp-3);
+		width: 100%;
+	}
+
+	.andreani-shipments-wrap .andreani-detail__step:not(:last-child)::after {
+		display: none;
+	}
+
+	.andreani-shipments-wrap .andreani-detail__step-marker {
+		margin-bottom: 0;
+		flex-shrink: 0;
+	}
+
+	.andreani-shipments-wrap .andreani-detail__id-row {
+		grid-template-columns: 18px 1fr;
+		gap: var(--andr-sp-2);
+	}
+
+	.andreani-shipments-wrap .andreani-detail__id-label {
+		grid-column: 2 / -1;
+	}
+
+	.andreani-shipments-wrap .andreani-detail__id-value {
+		grid-column: 2 / -1;
 	}
 }

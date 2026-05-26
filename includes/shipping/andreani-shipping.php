@@ -8,6 +8,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 	public $cp_origen;
 	public $mostrar_sin_decimales;
 	public $hash_andreani;
+	private $resolved_client_type = null;
 
 	public function __construct( $instance_id = 0 ) {
 		$this->id = ANDREANI_SHIPPING_METHOD_ID;
@@ -490,7 +491,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$habilitados     = $this->count_enabled_modos( $contratos, $config_por_modo );
 		$stats_state     = $habilitados === $total ? 'all' : ( $habilitados > 0 ? 'partial' : 'none' );
 		$panel_data_card = 'contratos-' . ( $type_info ? $type_info->id() : 'desconocido' );
-		$heading_title   = $type_info && $type_info->is( Andreani_Client_Type::CORPORATIVO )
+		$heading_title   = $type_info && $type_info->can( 'contract_details' )
 			? __( 'Contratos disponibles', 'andreani-shipping' )
 			: __( 'Modos de entrega', 'andreani-shipping' );
 		?>
@@ -781,7 +782,15 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		}
 
 		$hash_andreani = $this->get_post_field( $post_data, $prefix . 'hash_andreani' );
-		$tipo_cliente = Andreani_Utils::detect_client_type_from_hash( $hash_andreani );
+
+		if ( ! empty( $this->resolved_client_type ) ) {
+			$tipo_cliente = $this->resolved_client_type;
+		} else {
+			$tipo_cliente = $this->get_option( 'tipo_cliente', '' );
+			if ( empty( $tipo_cliente ) ) {
+				$tipo_cliente = Andreani_Utils::detect_client_type_from_hash( $hash_andreani );
+			}
+		}
 
 		if ( $tipo_cliente ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verificado por WooCommerce en el formulario de configuración
@@ -901,8 +910,13 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				$hash_guardado = $this->get_option( 'hash_andreani', '' );
 				$hash_cambio = $hash_andreani !== $hash_guardado;
 
-				if ( $hash_cambio && ! Andreani_Api_Manager::validate_hash( $hash_andreani, $tipo_cliente ) ) {
-					$errors[] = __( 'Error: la Credencial ID ingresada no es válida.', 'andreani-shipping' );
+				if ( $hash_cambio ) {
+					$resolved = Andreani_Api_Manager::validate_hash( $hash_andreani, $tipo_cliente );
+					if ( false === $resolved ) {
+						$errors[] = __( 'Error: la Credencial ID ingresada no es válida.', 'andreani-shipping' );
+					} else {
+						$this->resolved_client_type = $resolved;
+					}
 				}
 			}
 		}

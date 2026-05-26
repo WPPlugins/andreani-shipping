@@ -7,7 +7,16 @@ defined( 'ABSPATH' ) || exit;
 
 class Andreani_Shipment_Detail_View {
 
-	public static function render( $order_id ) {
+	/**
+	 * Render del detalle expandido de un envío.
+	 *
+	 * @param int        $order_id ID de la orden WC.
+	 * @param array|null $hydrated_item Item ya hidratado por Andreani_Shipments_Hydrator
+	 *                                  (incluye keys `source`, `api_status`, `last_error`,
+	 *                                  `api_updated_at`, etc.). Si es null, todo viene del WC
+	 *                                  order — comportamiento legacy preservado.
+	 */
+	public static function render( $order_id, $hydrated_item = null ) {
 		$order_id = absint( $order_id );
 		if ( ! $order_id ) {
 			return '';
@@ -18,9 +27,17 @@ class Andreani_Shipment_Detail_View {
 			return '';
 		}
 
+		$source        = is_array( $hydrated_item ) && isset( $hydrated_item['source'] )
+			? (string) $hydrated_item['source']
+			: 'wc';
+		$is_from_api   = 'api' === $source;
+		$api_updated   = is_array( $hydrated_item ) && ! empty( $hydrated_item['api_updated_at'] )
+			? (string) $hydrated_item['api_updated_at']
+			: '';
+
 		$data             = Andreani_Shipments_List::get_order_shipment_data( $order );
-		$is_pyme          = ! empty( $data['is_pyme'] );
 		$client_type      = $data['client_type'];
+		$type_info        = Andreani_Client_Type::from_id( $client_type );
 		$display_tracking = $data['display_tracking'];
 		$delivery_mode    = $data['delivery_mode'];
 		$status           = $data['andreani_status'];
@@ -121,9 +138,6 @@ class Andreani_Shipment_Detail_View {
 			}
 		}
 
-		// Peso: si la unidad de WC es kg lo pasamos a gramos; si es g ya viene listo.
-		// Caso "weight = 0" o productos sin peso → mostramos un "—" en lugar de "0g"
-		// para no inducir al operador a creer que el bulto pesa cero.
 		if ( $total_weight > 0 ) {
 			$weight_in_grams = ( 'kg' === strtolower( $weight_unit ) )
 				? $total_weight * 1000
@@ -156,22 +170,19 @@ class Andreani_Shipment_Detail_View {
 		}
 		$destino_full = ! empty( $addr_parts ) ? implode( ', ', $addr_parts ) : '—';
 
-		$sucursal_nombre    = (string) $order->get_meta( '_andreani_sucursal_nombre', true );
-		$sucursal_direccion = (string) $order->get_meta( '_andreani_sucursal_direccion', true );
+		$sucursal_nombre           = (string) $order->get_meta( '_andreani_sucursal_nombre', true );
+		$sucursal_direccion        = (string) $order->get_meta( '_andreani_sucursal_direccion', true );
+		$sucursal_origen_nombre    = (string) $order->get_meta( '_order_andreani_sucursal_origen_nombre', true );
+		$sucursal_origen_direccion = (string) $order->get_meta( '_order_andreani_sucursal_origen_direccion', true );
 
-		// Número interno persistido al crear el envío. Para órdenes viejas sin ese meta,
-		// fallback al formato "#{order_number}-{pedido_id}" cuando es Pyme.
-		$numero_interno_display = (string) $order->get_meta( '_order_andreani_numero_interno', true );
-		if ( '' === $numero_interno_display && $is_pyme && ! empty( $data['pedido_id'] ) ) {
+		$numero_interno_display = is_array( $hydrated_item ) && ! empty( $hydrated_item['internal_number'] )
+			? (string) $hydrated_item['internal_number']
+			: (string) $order->get_meta( '_order_andreani_numero_interno', true );
+		if ( '' === $numero_interno_display && $type_info && $type_info->can( 'id_orden_display' ) && ! empty( $data['pedido_id'] ) ) {
 			$numero_interno_display = '#' . $data['order_number'] . '-' . $data['pedido_id'];
 		}
 
-		// Número de contrato: leemos el meta persistido al momento de crear el envío
-		// (Pyme/Corpo `save_order_response` lo guarda). Para órdenes viejas que no tienen
-		// el meta, caemos a inferencia cruzando $delivery_mode con la option de contratos
-		// del cliente actual.
 		$contract_number = (string) $order->get_meta( '_order_andreani_contract_number', true );
-		$type_info       = Andreani_Client_Type::from_id( $client_type );
 		if ( '' === $contract_number && ! empty( $delivery_mode ) && $type_info ) {
 			$info_data = get_option( $type_info->info_option_name(), array() );
 			if ( ! empty( $info_data['contratos'] ) && is_array( $info_data['contratos'] ) ) {
@@ -186,10 +197,10 @@ class Andreani_Shipment_Detail_View {
 
 		$servicio_label = ! empty( $delivery_mode ) ? ucfirst( $delivery_mode ) : '—';
 		$tipo_label     = $type_info ? $type_info->label() : 'Pyme';
-		$tipo_class     = $type_info && $type_info->is( Andreani_Client_Type::CORPORATIVO ) ? 'corpo' : 'pyme';
+		$tipo_class     = $type_info ? $type_info->display( 'badge_css_suffix' ) : 'pyme';
 
 		$andreani_id_display = '';
-		if ( $is_pyme && ! empty( $data['pedido_id'] ) ) {
+		if ( $type_info && $type_info->can( 'id_orden_display' ) && ! empty( $data['pedido_id'] ) ) {
 			$andreani_id_display = $numero_interno_display;
 		} elseif ( ! empty( $display_tracking ) ) {
 			$andreani_id_display = (string) $display_tracking;
@@ -204,9 +215,14 @@ class Andreani_Shipment_Detail_View {
 		$date_created = $order->get_date_created();
 		$created_at   = $date_created ? $date_created->date_i18n( 'd/m/Y H:i' ) : '';
 
-		$has_shipping_error = Andreani_Shipments_List::SHIPPING_STATUS_ERROR === $shipping_status;
-		$last_error         = $has_shipping_error ? (string) $order->get_meta( '_andreani_last_error', true ) : '';
-		$last_error_body    = $has_shipping_error ? (string) $order->get_meta( '_andreani_last_error_body', true ) : '';
+		$cutoff_ts      = defined( 'ANDREANI_API_CUTOFF' ) ? strtotime( ANDREANI_API_CUTOFF ) : 0;
+		$order_ts       = $date_created ? $date_created->getTimestamp() : 0;
+		$is_post_cutoff = $cutoff_ts && $order_ts >= $cutoff_ts;
+
+		$last_error      = is_array( $hydrated_item ) && ! empty( $hydrated_item['last_error'] )
+			? (string) $hydrated_item['last_error']
+			: (string) $order->get_meta( '_andreani_last_error', true );
+		$last_error_body = (string) $order->get_meta( '_andreani_last_error_body', true );
 
 		$items       = $order->get_items();
 		$items_count = 0;
@@ -233,12 +249,24 @@ class Andreani_Shipment_Detail_View {
 
 		$html  = '<div class="andreani-detail" data-order-id="' . esc_attr( $order_id ) . '">';
 
+		if ( ! $is_post_cutoff ) {
+			$sync_state   = 'legacy';
+			$sync_tooltip = esc_attr__( 'Envío legacy (anterior a la integración en línea)', 'andreani-shipping' );
+		} elseif ( $is_from_api && ! empty( $data['created'] ) ) {
+			$sync_state   = 'ok';
+			$sync_tooltip = $api_updated !== ''
+				? esc_attr( sprintf( /* translators: %s: timestamp ISO */ __( 'Sincronizado · Última actualización: %s', 'andreani-shipping' ), $api_updated ) )
+				: esc_attr__( 'Sincronizado con Andreani', 'andreani-shipping' );
+		} else {
+			$sync_state   = 'pending';
+			$sync_tooltip = esc_attr__( 'Pendiente de sincronización', 'andreani-shipping' );
+		}
+
 		$html .= '<header class="andreani-detail__header">';
-		$html .=   '<h3 class="andreani-detail__order">' . sprintf(
-			/* translators: %s: número del pedido */
-			esc_html__( 'Pedido #%s', 'andreani-shipping' ),
-			esc_html( $data['order_number'] )
-		) . '</h3>';
+		$html .=   '<h3 class="andreani-detail__order">';
+		$html .=     '<span class="andreani-detail__sync-dot andreani-detail__sync-dot--' . esc_attr( $sync_state ) . '" title="' . $sync_tooltip . '" aria-label="' . $sync_tooltip . '"></span>';
+		$html .=     sprintf( /* translators: %s: número del pedido */ esc_html__( 'Pedido #%s', 'andreani-shipping' ), esc_html( $data['order_number'] ) );
+		$html .=   '</h3>';
 		$html .= '</header>';
 
 		$body_pretty = '';
@@ -251,54 +279,125 @@ class Andreani_Shipment_Detail_View {
 		$has_error = ! empty( $last_error );
 		$layout_class = $has_error ? ' andreani-detail__layout--has-error' : '';
 
+		$icon_card = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+
+		$pedido_id_display = is_array( $hydrated_item ) && ! empty( $hydrated_item['pedido_id'] )
+			? (string) $hydrated_item['pedido_id']
+			: (string) $data['pedido_id'];
+
+		$shipping_total_formatted = number_format( $shipping_total, wc_get_price_decimals(), wc_get_price_decimal_separator(), wc_get_price_thousand_separator() );
+		$valor_declarado_formatted = number_format( $valor_declarado_raw, wc_get_price_decimals(), wc_get_price_decimal_separator(), wc_get_price_thousand_separator() );
+		$created_short = $date_created ? $date_created->date_i18n( 'd/m/Y' ) : '—';
+
+		$has_events = is_array( $hydrated_item ) && ! empty( $hydrated_item['events'] );
+		if ( ! empty( $display_tracking ) && $has_events ) {
+			$icon_clock_big = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+			$icon_truck     = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>';
+			$icon_flag      = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><rect x="4" y="4" width="16" height="12"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="9.33" y1="4" x2="9.33" y2="16"/><line x1="14.66" y1="4" x2="14.66" y2="16"/></svg>';
+
+			$timeline_steps = array(
+				array( 'label' => __( 'Pendiente de ingreso', 'andreani-shipping' ), 'date' => $created_short, 'state' => 'active',  'icon' => $icon_clock_big ),
+				array( 'label' => __( 'En camino', 'andreani-shipping' ),            'date' => '—',           'state' => 'pending', 'icon' => $icon_truck ),
+				array( 'label' => __( 'Entregado', 'andreani-shipping' ),            'date' => '—',           'state' => 'pending', 'icon' => $icon_flag ),
+			);
+
+			$html .= '<section class="andreani-detail__timeline" aria-label="' . esc_attr__( 'Seguimiento del envío', 'andreani-shipping' ) . '">';
+			$html .=   '<h4 class="andreani-detail__section-title andreani-detail__timeline-title">';
+			$html .=     '<span class="andreani-detail__timeline-title-label">' . esc_html__( 'Seguimiento envío Nº:', 'andreani-shipping' ) . '</span>';
+			$html .=     '<span class="andreani-detail__timeline-title-value andreani-copy-click" data-copy-text="' . esc_attr( $display_tracking ) . '" title="' . esc_attr__( 'Click para copiar', 'andreani-shipping' ) . '" role="button" tabindex="0">' . esc_html( $display_tracking ) . '</span>';
+			$html .=   '</h4>';
+			$html .=   '<ol class="andreani-detail__steps">';
+			foreach ( $timeline_steps as $step ) {
+				$step_class = 'andreani-detail__step andreani-detail__step--' . $step['state'];
+				$html .= '<li class="' . esc_attr( $step_class ) . '">';
+				$html .=   '<span class="andreani-detail__step-marker" aria-hidden="true">' . $step['icon'] . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+				$html .=   '<span class="andreani-detail__step-text">';
+				$html .=     '<span class="andreani-detail__step-label">' . esc_html( $step['label'] ) . '</span>';
+				$html .=     '<span class="andreani-detail__step-date">' . esc_html( $step['date'] ) . '</span>';
+				$html .=   '</span>';
+				$html .= '</li>';
+			}
+			$html .=   '</ol>';
+			$html .=   '<p class="andreani-detail__timeline-note">'
+				. esc_html__( 'La traza detallada del envío estará disponible próximamente.', 'andreani-shipping' )
+				. '</p>';
+			$html .= '</section>';
+		}
+
 		$html .= '<div class="andreani-detail__layout' . $layout_class . '">';
 		$html .= '<div class="andreani-detail__main">';
 
-		$html .= '<dl class="andreani-detail__rows">';
+		$html .= '<div class="andreani-detail__cards-grid">';
 
-		$html .= '<div class="andreani-detail__row">'
-			. '<dt>' . esc_html__( 'Origen', 'andreani-shipping' ) . '</dt>'
-			. '<dd>' . $icon_pin . '<span>' . esc_html( $origen_text ) . '</span></dd>' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			. '</div>';
+		$html .= '<section class="andreani-detail__card">';
+		$html .=   '<h4 class="andreani-detail__card-title">' . esc_html__( 'Direcciones', 'andreani-shipping' ) . '</h4>';
+		$html .=   '<div class="andreani-detail__route">';
 
-		$html .= '<div class="andreani-detail__row">'
-			. '<dt>' . esc_html__( 'Destinatario', 'andreani-shipping' ) . '</dt>'
-			. '<dd>';
-		if ( ! empty( $phone ) ) {
-			$tel_href = 'tel:' . preg_replace( '/[^+\d]/', '', $phone );
-			$html .= $icon_phone . '<a href="' . esc_url( $tel_href ) . '">' . esc_html( $phone ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$html .=     '<div class="andreani-detail__route-point andreani-detail__route-point--origin">';
+		$html .=       '<span class="andreani-detail__route-marker" aria-hidden="true">' . $icon_pin . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		$html .=       '<div class="andreani-detail__route-info">';
+		$html .=         '<div class="andreani-detail__route-label">' . esc_html__( 'Origen', 'andreani-shipping' ) . '</div>';
+		$html .=         '<div class="andreani-detail__route-address">' . esc_html( $origen_text ) . '</div>';
+		if ( '' !== $sucursal_origen_nombre ) {
+			$sucursal_origen_text = $sucursal_origen_nombre;
+			if ( '' !== $sucursal_origen_direccion ) {
+				$sucursal_origen_text .= ' · ' . $sucursal_origen_direccion;
+			}
+			$html .=     '<div class="andreani-detail__route-extra">' . esc_html( $sucursal_origen_text ) . '</div>';
 		}
-		if ( ! empty( $email ) ) {
-			$html .= $icon_mail . '<a href="' . esc_url( 'mailto:' . $email ) . '">' . esc_html( $email ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
-		if ( ! empty( $dni ) ) {
-			$html .= $icon_idcard . '<span>' . esc_html( $dni ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
-		if ( empty( $phone ) && empty( $email ) && empty( $dni ) ) {
-			$html .= '<span>—</span>';
-		}
-		$html .= '</dd></div>';
+		$html .=       '</div>';
+		$html .=     '</div>';
 
-		$has_items = ! empty( $items );
+		$html .=     '<div class="andreani-detail__route-point andreani-detail__route-point--destination">';
+		$html .=       '<span class="andreani-detail__route-marker" aria-hidden="true">' . $icon_pin . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		$html .=       '<div class="andreani-detail__route-info">';
+		$html .=         '<div class="andreani-detail__route-label">' . esc_html__( 'Destino', 'andreani-shipping' ) . '</div>';
+		$html .=         '<div class="andreani-detail__route-address">' . esc_html( $destino_full ) . '</div>';
+		if ( ! empty( $sucursal_nombre ) ) {
+			$sucursal_text = $sucursal_nombre;
+			if ( ! empty( $sucursal_direccion ) ) {
+				$sucursal_text .= ' · ' . $sucursal_direccion;
+			}
+			$html .=       '<div class="andreani-detail__route-extra">' . esc_html( $sucursal_text ) . '</div>';
+		}
+		$html .=       '</div>';
+		$html .=     '</div>';
+
+		$html .=   '</div>';
+		$html .= '</section>';
+
+		$last_error = (string) $order->get_meta( '_andreani_last_error', true );
+		// Editable solo si faltan campos del destinatario; cubre legacy sin error_code.
+		$missing_recipient = '' === trim( (string) $phone ) || '' === trim( (string) $dni );
+		$is_editable       = empty( $data['created'] ) && '' !== $last_error && $missing_recipient;
+
+		$icons_for_form = array(
+			'user'   => $icon_user,
+			'phone'  => $icon_phone,
+			'mail'   => $icon_mail,
+			'idcard' => $icon_idcard,
+		);
+		$html .= self::render_recipient_card( $order, $is_editable, $customer_name, $phone, $email, $dni, $icons_for_form );
+
+		$has_items   = ! empty( $items );
 		$count_label = $has_items
 			? sprintf( /* translators: %d: cantidad de items */ _n( '%d item', '%d items', $items_count, 'andreani-shipping' ), $items_count )
 			: '';
 
-		$html .= '<div class="andreani-detail__row">';
-		$html .=   '<dt>' . esc_html__( 'Vas a enviar', 'andreani-shipping' ) . '</dt>';
-		$html .=   '<dd>';
+		$html .= '<section class="andreani-detail__card">';
+		$html .=   '<h4 class="andreani-detail__card-title">' . esc_html__( 'Contenido del envío', 'andreani-shipping' ) . '</h4>';
+		$html .=   '<ul class="andreani-detail__shipment">';
+		$html .=     '<li class="andreani-detail__shipment-row">' . $icon_package . '<span>' . esc_html( $dimensions_str ) . '</span></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		$html .=     '<li class="andreani-detail__shipment-row">' . $icon_scale . '<span>' . esc_html( $weight_str ) . '</span></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		$html .=     '<li class="andreani-detail__shipment-row">' . $icon_dollar . '<span>$ ' . esc_html( $valor_declarado_formatted ) . '</span></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		$html .=   '</ul>';
 		if ( $has_items ) {
-			$html .= '<details class="andreani-detail__shipment-toggle">';
-			$html .=   '<summary class="andreani-detail__shipment-summary">';
-			$html .=     $icon_package . '<span>' . esc_html( $dimensions_str ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			$html .=     ' <span class="andreani-detail__row-separator">·</span> ';
-			$html .=     '<span class="andreani-detail__shipment-weight">' . $icon_scale . '<span>' . esc_html( $weight_str ) . '</span></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			$html .=     ' <span class="andreani-detail__row-separator">·</span> ';
-			$html .=     '<span class="andreani-detail__shipment-value">' . $icon_dollar . '<span>' . esc_html( number_format( $valor_declarado_raw, wc_get_price_decimals(), wc_get_price_decimal_separator(), wc_get_price_thousand_separator() ) ) . '</span></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			$html .=     ' <span class="andreani-detail__row-separator">·</span> ';
-			$html .=     '<span class="andreani-detail__shipment-count">' . esc_html( $count_label ) . '<span class="andreani-detail__shipment-chevron">' . $icon_chevron . '</span></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			$html .=   '</summary>';
-			$html .=   '<ul class="andreani-detail__shipment-products">';
+			$html .=   '<details class="andreani-detail__shipment-toggle">';
+			$html .=     '<summary class="andreani-detail__shipment-summary">';
+			$html .=       '<span>' . esc_html( $count_label ) . '</span>';
+			$html .=       '<span class="andreani-detail__shipment-chevron">' . $icon_chevron . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			$html .=     '</summary>';
+			$html .=     '<ul class="andreani-detail__shipment-products">';
 			foreach ( $items_data as $row ) {
 				$dims_display = '' !== $row['dims'] ? $row['dims'] : '—';
 				$html .= '<li>';
@@ -308,120 +407,88 @@ class Andreani_Shipment_Detail_View {
 				$html .=   '<span class="andreani-detail__shipment-product-dims">' . esc_html( $dims_display ) . '</span>';
 				$html .= '</li>';
 			}
-			$html .=   '</ul>';
-			$html .= '</details>';
-		} else {
-			$html .= $icon_package // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				. '<span>' . esc_html( $dimensions_str ) . '</span>'
-				. ' <span class="andreani-detail__row-separator">·</span> '
-				. '<span class="andreani-detail__shipment-weight">' . $icon_scale . '<span>' . esc_html( $weight_str ) . '</span></span>' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				. ' <span class="andreani-detail__row-separator">·</span> '
-				. '<span class="andreani-detail__shipment-value">' . $icon_dollar . '<span>' . esc_html( number_format( $valor_declarado_raw, wc_get_price_decimals(), wc_get_price_decimal_separator(), wc_get_price_thousand_separator() ) ) . '</span></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			$html .=     '</ul>';
+			$html .=   '</details>';
 		}
-		$html .= '</dd></div>';
+		$html .= '</section>';
 
-		$html .= '<div class="andreani-detail__row">'
-			. '<dt>' . esc_html__( 'Destino', 'andreani-shipping' ) . '</dt>'
-			. '<dd>'
-			. $icon_pin // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			. '<span>' . esc_html( $destino_full ) . '</span>';
-		if ( ! empty( $sucursal_nombre ) ) {
-			$sucursal_text = $sucursal_nombre;
-			if ( ! empty( $sucursal_direccion ) ) {
-				$sucursal_text .= ' · ' . $sucursal_direccion;
-			}
-			$html .= ' <span class="andreani-detail__row-separator">·</span> '
-				. '<span>' . esc_html( $sucursal_text ) . '</span>';
-		}
-		$html .= '</dd></div>';
+		$html .= '<section class="andreani-detail__card">';
+		$html .=   '<h4 class="andreani-detail__card-title">' . esc_html__( 'Información Andreani', 'andreani-shipping' ) . '</h4>';
+		$html .=   '<dl class="andreani-detail__info">';
+		$html .=     '<div><dt>' . esc_html__( 'Contrato', 'andreani-shipping' ) . '</dt>';
+		$html .=     '<dd>' . esc_html( '' !== $contract_number ? $contract_number : '—' ) . '</dd></div>';
+		$html .=     '<div><dt>' . esc_html__( 'Servicio', 'andreani-shipping' ) . '</dt>';
+		$html .=     '<dd>' . esc_html( $servicio_label ) . '</dd></div>';
+		$html .=     '<div><dt>' . esc_html__( 'Tipo cliente', 'andreani-shipping' ) . '</dt>';
+		$html .=     '<dd>' . esc_html( $tipo_label ) . '</dd></div>';
+		$html .=     '<div><dt>' . esc_html__( 'Costo envío', 'andreani-shipping' ) . '</dt>';
+		$html .=     '<dd class="andreani-detail__info-price">$ ' . esc_html( $shipping_total_formatted ) . '</dd></div>';
+		$html .=   '</dl>';
+		$html .= '</section>';
 
-		$html .= '<div class="andreani-detail__row">'
-			. '<dt>' . esc_html__( 'Andreani', 'andreani-shipping' ) . '</dt>'
-			. '<dd>'
-			. $icon_file; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
-		if ( ! empty( $contract_number ) ) {
-			$html .= '<span>' . esc_html( $contract_number ) . '</span>';
-		} else {
-			$html .= '<span>—</span>';
-		}
-		$html .= ' <span class="andreani-detail__row-separator">·</span> '
-			. '<span>' . esc_html( $servicio_label ) . '</span>'
-			. ' <span class="andreani-detail__row-separator">·</span> '
-			. '<span>' . esc_html( $tipo_label ) . '</span>';
-		$html .= '</dd></div>';
+		$html .= '</div>';
 
-		$shipping_total_formatted = number_format( $shipping_total, wc_get_price_decimals(), wc_get_price_decimal_separator(), wc_get_price_thousand_separator() );
-		$html .= '<div class="andreani-detail__row">'
-			. '<dt>' . esc_html__( 'Costo envío', 'andreani-shipping' ) . '</dt>'
-			. '<dd>'
-			. $icon_dollar // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
-			. '<span>' . esc_html( $shipping_total_formatted ) . '</span>'
-			. '</dd></div>';
+		$html .= '<section class="andreani-detail__card andreani-detail__card--full">';
+		$html .=   '<h4 class="andreani-detail__card-title">' . esc_html__( 'Detalles', 'andreani-shipping' ) . '</h4>';
+		$html .=   '<ul class="andreani-detail__ids">';
 
-		// Mismo concepto pero distinto naming según portal: "ID Orden" en Pyme (es lo que
-		// ve el merchant) y "Número Interno" en Corpo.
 		if ( ! empty( $numero_interno_display ) ) {
-			$numero_interno_label = $is_pyme
+			$id_orden_label = ( $type_info && $type_info->can( 'id_orden_display' ) )
 				? __( 'ID Orden', 'andreani-shipping' )
 				: __( 'Número Interno', 'andreani-shipping' );
-			$html .= '<div class="andreani-detail__row">'
-				. '<dt>' . esc_html( $numero_interno_label ) . '</dt>'
-				. '<dd>'
-				. $icon_hash // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
-				. '<span class="andreani-detail__copyable andreani-copy-click" data-copy-text="' . esc_attr( $numero_interno_display ) . '" title="' . esc_attr__( 'Click para copiar', 'andreani-shipping' ) . '" role="button" tabindex="0">'
-				. esc_html( $numero_interno_display )
-				. '</span>'
-				. '</dd></div>';
+			$html .= '<li class="andreani-detail__id-row">';
+			$html .=   '<span class="andreani-detail__id-icon" aria-hidden="true">' . $icon_hash . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			$html .=   '<span class="andreani-detail__id-label">' . esc_html( $id_orden_label ) . '</span>';
+			$html .=   '<span class="andreani-detail__id-value andreani-copy-click" data-copy-text="' . esc_attr( $numero_interno_display ) . '" title="' . esc_attr__( 'Click para copiar', 'andreani-shipping' ) . '" role="button" tabindex="0">'
+				. esc_html( $numero_interno_display ) . '</span>';
+			$html .= '</li>';
 		}
 
 		if ( ! empty( $display_tracking ) ) {
-			$html .= '<div class="andreani-detail__row">'
-				. '<dt>' . esc_html__( 'Nro Seguimiento', 'andreani-shipping' ) . '</dt>'
-				. '<dd>'
-				. $icon_barcode // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
-				. '<span class="andreani-detail__copyable andreani-copy-click" data-copy-text="' . esc_attr( $display_tracking ) . '" title="' . esc_attr__( 'Click para copiar', 'andreani-shipping' ) . '" role="button" tabindex="0">'
-				. esc_html( $display_tracking )
-				. '</span>'
-				. '</dd></div>';
+			$html .= '<li class="andreani-detail__id-row">';
+			$html .=   '<span class="andreani-detail__id-icon" aria-hidden="true">' . $icon_barcode . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			$html .=   '<span class="andreani-detail__id-label">' . esc_html__( 'Nro Seguimiento', 'andreani-shipping' ) . '</span>';
+			$html .=   '<span class="andreani-detail__id-value andreani-copy-click" data-copy-text="' . esc_attr( $display_tracking ) . '" title="' . esc_attr__( 'Click para copiar', 'andreani-shipping' ) . '" role="button" tabindex="0">'
+				. esc_html( $display_tracking ) . '</span>';
+			$html .= '</li>';
 		}
 
-		// Pyme paga el envío aparte en el portal Andreani Pymes; por eso a su lado del
-		// estado se muestra el estado de pago como info paralela. Corpo no aplica.
-		$icon_card = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+		if ( $type_info && $type_info->can( 'pedido_id_row' ) && '' !== $pedido_id_display ) {
+			$html .= '<li class="andreani-detail__id-row">';
+			$html .=   '<span class="andreani-detail__id-icon" aria-hidden="true">' . $icon_hash . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			$html .=   '<span class="andreani-detail__id-label">' . esc_html__( 'Pedido ID', 'andreani-shipping' ) . '</span>';
+			$html .=   '<span class="andreani-detail__id-value andreani-copy-click" data-copy-text="' . esc_attr( $pedido_id_display ) . '" title="' . esc_attr__( 'Click para copiar', 'andreani-shipping' ) . '" role="button" tabindex="0">'
+				. esc_html( $pedido_id_display ) . '</span>';
+			$html .= '</li>';
+		}
 
-		$html .= '<div class="andreani-detail__row">'
-			. '<dt>' . esc_html__( 'Estado', 'andreani-shipping' ) . '</dt>'
-			. '<dd>';
+		$icon_activity = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>';
+		$html .= '<li class="andreani-detail__id-row">';
+		$html .=   '<span class="andreani-detail__id-icon" aria-hidden="true">' . $icon_activity . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		$html .=   '<span class="andreani-detail__id-label">' . esc_html__( 'Estado', 'andreani-shipping' ) . '</span>';
+		$html .=   '<span class="andreani-detail__id-value andreani-detail__id-value--text">' . esc_html( $status_label ) . '</span>';
+		$html .= '</li>';
 
-		$html .= '<div class="andreani-detail__status-line">'
-			. '<span class="andreani-detail__status-text">'
-			. $status_config['icon'] // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
-			. '<span>' . esc_html( $status_label ) . '</span>'
-			. '</span>';
-
-		if ( $is_pyme && ! empty( $data['payment_status'] ) ) {
+		if ( $type_info && $type_info->can( 'payment_step' ) && ! empty( $data['payment_status'] ) ) {
 			$payment_config = Andreani_Shipments_List::get_payment_status_config( $data['payment_status'] );
-			$html .= ' <span class="andreani-detail__row-separator">·</span> '
-				. '<span class="andreani-detail__status-text andreani-detail__status-text--payment andreani-detail__status-text--payment-' . esc_attr( $data['payment_status'] ) . '">'
-				. $icon_card // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
-				. '<span>' . esc_html( $payment_config['label'] ) . '</span>'
-				. '</span>';
+			$html .= '<li class="andreani-detail__id-row">';
+			$html .=   '<span class="andreani-detail__id-icon" aria-hidden="true">' . $icon_card . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			$html .=   '<span class="andreani-detail__id-label">' . esc_html__( 'Pago', 'andreani-shipping' ) . '</span>';
+			$html .=   '<span class="andreani-detail__id-value andreani-detail__id-value--text andreani-detail__payment--' . esc_attr( $data['payment_status'] ) . '">' . esc_html( $payment_config['label'] ) . '</span>';
+			$html .= '</li>';
 		}
-
-		$html .= '</div>'; // .andreani-detail__status-line
-		$html .= '</dd></div>';
 
 		if ( ! empty( $created_at ) ) {
-			$html .= '<div class="andreani-detail__row">'
-				. '<dt>' . esc_html__( 'Creado', 'andreani-shipping' ) . '</dt>'
-				. '<dd>'
-				. $icon_calendar // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
-				. '<span>' . esc_html( $created_at ) . '</span>'
-				. '</dd></div>';
+			$html .= '<li class="andreani-detail__id-row">';
+			$html .=   '<span class="andreani-detail__id-icon" aria-hidden="true">' . $icon_calendar . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			$html .=   '<span class="andreani-detail__id-label">' . esc_html__( 'Creado', 'andreani-shipping' ) . '</span>';
+			$html .=   '<span class="andreani-detail__id-value andreani-detail__id-value--text">' . esc_html( $created_at ) . '</span>';
+			$html .= '</li>';
 		}
 
-		$html .= '</dl>';
-		$html .= '</div>'; // .andreani-detail__main
+		$html .=   '</ul>';
+		$html .= '</section>';
+		$html .= '</div>';
 
 		if ( $has_error ) {
 			$icon_alert   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
@@ -487,6 +554,90 @@ class Andreani_Shipment_Detail_View {
 			return (string) (int) $value;
 		}
 		return rtrim( rtrim( number_format( $value, 2, '.', '' ), '0' ), '.' );
+	}
+
+	private static function render_recipient_card( $order, $is_editable, $customer_name, $phone, $email, $dni, $icons ) {
+		$icon_warning = '<svg class="andreani-recipient-form__warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+		$icon_pencil  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+
+		$html  = '<section class="andreani-detail__card' . ( $is_editable ? ' andreani-detail__card--recipient-error' : '' ) . '">';
+		$html .=   '<h4 class="andreani-detail__card-title">';
+		$html .=     '<span class="andreani-detail__card-title-label">';
+		$html .=       esc_html__( 'Destinatario', 'andreani-shipping' );
+		if ( $is_editable ) {
+			$html .= ' ' . $icon_warning; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		}
+		$html .=     '</span>';
+		if ( $is_editable ) {
+			$html .= '<button type="button" class="andreani-recipient-form__edit-toggle" title="' . esc_attr__( 'Editar datos', 'andreani-shipping' ) . '" aria-label="' . esc_attr__( 'Editar datos', 'andreani-shipping' ) . '">' . $icon_pencil . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		}
+		$html .=   '</h4>';
+
+		if ( ! $is_editable ) {
+			$html .= '<ul class="andreani-detail__contact">';
+			if ( ! empty( $customer_name ) ) {
+				$html .= '<li class="andreani-detail__contact-row">' . $icons['user'] . '<span>' . esc_html( $customer_name ) . '</span></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			}
+			if ( ! empty( $phone ) ) {
+				$tel_href = 'tel:' . preg_replace( '/[^+\d]/', '', $phone );
+				$html .= '<li class="andreani-detail__contact-row">' . $icons['phone'] . '<a href="' . esc_url( $tel_href ) . '">' . esc_html( $phone ) . '</a></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			}
+			if ( ! empty( $email ) ) {
+				$html .= '<li class="andreani-detail__contact-row">' . $icons['mail'] . '<a href="' . esc_url( 'mailto:' . $email ) . '">' . esc_html( $email ) . '</a></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			}
+			if ( ! empty( $dni ) ) {
+				$html .= '<li class="andreani-detail__contact-row">' . $icons['idcard'] . '<span>' . esc_html( $dni ) . '</span></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			}
+			if ( empty( $customer_name ) && empty( $phone ) && empty( $email ) && empty( $dni ) ) {
+				$html .= '<li class="andreani-detail__contact-row"><span>—</span></li>';
+			}
+			$html .= '</ul>';
+			$html .= '</section>';
+			return $html;
+		}
+
+		$nonce    = wp_create_nonce( 'andreani_update_recipient_and_retry' );
+		$ajax_url = admin_url( 'admin-ajax.php' );
+
+		$html .= '<div class="andreani-recipient-form"';
+		$html .=   ' data-order-id="' . esc_attr( $order->get_id() ) . '"';
+		$html .=   ' data-ajax-url="' . esc_url( $ajax_url ) . '"';
+		$html .=   ' data-nonce="' . esc_attr( $nonce ) . '">';
+
+		$html .= '<ul class="andreani-detail__contact">';
+
+		if ( ! empty( $customer_name ) ) {
+			$html .= '<li class="andreani-detail__contact-row">' . $icons['user'] . '<span>' . esc_html( $customer_name ) . '</span></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		}
+		if ( ! empty( $email ) ) {
+			$html .= '<li class="andreani-detail__contact-row">' . $icons['mail'] . '<a href="' . esc_url( 'mailto:' . $email ) . '">' . esc_html( $email ) . '</a></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		}
+
+		$html .= '<li class="andreani-detail__contact-row andreani-recipient-form__row">';
+		$html .=   $icons['phone']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		$html .=   '<input type="tel" name="phone" value="' . esc_attr( $phone ) . '" placeholder="' . esc_attr__( 'Teléfono', 'andreani-shipping' ) . '" required disabled>';
+		$html .=   '<span class="andreani-recipient-form__hint" data-hint-for="phone">' . esc_html__( 'necesario', 'andreani-shipping' ) . '</span>';
+		$html .= '</li>';
+
+		$html .= '<li class="andreani-detail__contact-row andreani-recipient-form__row">';
+		$html .=   $icons['idcard']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+		$html .=   '<input type="text" name="dni" value="' . esc_attr( $dni ) . '" placeholder="' . esc_attr__( 'DNI / CUIT', 'andreani-shipping' ) . '" inputmode="numeric" required disabled>';
+		$html .=   '<span class="andreani-recipient-form__hint" data-hint-for="dni">' . esc_html__( 'necesario', 'andreani-shipping' ) . '</span>';
+		$html .= '</li>';
+
+		$html .= '</ul>';
+
+		$html .= '<div class="andreani-recipient-form__actions">';
+		$html .=   '<span class="andreani-recipient-form__feedback" role="status" aria-live="polite"></span>';
+		$html .=   '<button type="button" class="andreani-recipient-form__submit">';
+		$html .=     esc_html__( 'Guardar y reintentar', 'andreani-shipping' );
+		$html .=   '</button>';
+		$html .= '</div>';
+
+		$html .= '</div>';
+		$html .= '</section>';
+
+		return $html;
 	}
 
 }

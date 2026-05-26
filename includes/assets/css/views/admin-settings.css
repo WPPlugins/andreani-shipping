@@ -785,6 +785,10 @@
 	color: var(--andr-color-brand);
 }
 
+.andreani-cliente-summary .andr-badge--mm {
+	color: var(--andr-color-mm-strong);
+}
+
 .andreani-cliente-email {
 	font-size: var(--andr-text-sm);
 	color: var(--andr-color-text-muted);
@@ -2890,7 +2894,7 @@
 	padding: 0 var(--andr-sp-5) !important;
 	background: linear-gradient(135deg, var(--andr-color-brand) 0%, var(--andr-color-brand-hover) 100%) !important;
 	border: 1px solid var(--andr-color-brand-hover) !important;
-	border-radius: var(--andr-radius-xs) !important;
+	border-radius: var(--andr-radius-md) !important;
 	font-size: var(--andr-text-md) !important;
 	font-weight: var(--andr-fw-semibold) !important;
 	color: var(--andr-color-text-inverse) !important;

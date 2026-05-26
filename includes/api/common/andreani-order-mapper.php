@@ -65,10 +65,18 @@ class Andreani_Order_Mapper {
 			$dni = $order->get_meta( '_billing_dni' );
 		}
 
+		$phone = '';
+		if ( $use_shipping && method_exists( $order, 'get_shipping_phone' ) ) {
+			$phone = (string) $order->get_shipping_phone();
+		}
+		if ( '' === $phone ) {
+			$phone = (string) $order->get_billing_phone();
+		}
+
 		return array(
 			'name'         => $recipient_name,
 			'last_name'    => $recipient_lastname,
-			'phone_number' => $order->get_billing_phone(),
+			'phone_number' => $phone,
 			'dni'          => $dni,
 			'email'        => $order->get_billing_email(),
 		);
