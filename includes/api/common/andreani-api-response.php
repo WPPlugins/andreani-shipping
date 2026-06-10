@@ -195,14 +195,18 @@ class Andreani_Api_Response {
 				continue;
 			}
 
-			$weight = floatval( $product_data->get_weight() );
-			$width  = (int) round( floatval( $product_data->get_width() ) );
-			$height = (int) round( floatval( $product_data->get_height() ) );
-			$depth  = (int) round( floatval( $product_data->get_length() ) );
+			$weight     = floatval( $product_data->get_weight() );
+			$raw_width  = floatval( $product_data->get_width() );
+			$raw_height = floatval( $product_data->get_height() );
+			$raw_depth  = floatval( $product_data->get_length() );
 
-			if ( ! $weight || ! ( $width && $height && $depth ) ) {
+			if ( $weight <= 0 || $raw_width <= 0 || $raw_height <= 0 || $raw_depth <= 0 ) {
 				return array();
 			}
+
+			$width  = max( 1, (int) round( $raw_width ) );
+			$height = max( 1, (int) round( $raw_height ) );
+			$depth  = max( 1, (int) round( $raw_depth ) );
 
 			$price = $mostrar_sin_decimales ? round( floatval( $product_data->get_price() ) ) : floatval( $product_data->get_price() );
 
@@ -228,14 +232,18 @@ class Andreani_Api_Response {
 			);
 
 			foreach ( $bultos_adicionales as $bulto ) {
-				$b_width  = (int) round( floatval( $bulto['width'] ) );
-				$b_height = (int) round( floatval( $bulto['height'] ) );
-				$b_depth  = (int) round( floatval( $bulto['length'] ) );
-				$b_weight = floatval( $bulto['weight'] );
+				$b_raw_width  = floatval( $bulto['width'] );
+				$b_raw_height = floatval( $bulto['height'] );
+				$b_raw_depth  = floatval( $bulto['length'] );
+				$b_weight     = floatval( $bulto['weight'] );
 
-				if ( ! ( $b_width && $b_height && $b_depth && $b_weight ) ) {
+				if ( $b_raw_width <= 0 || $b_raw_height <= 0 || $b_raw_depth <= 0 || $b_weight <= 0 ) {
 					continue;
 				}
+
+				$b_width  = max( 1, (int) round( $b_raw_width ) );
+				$b_height = max( 1, (int) round( $b_raw_height ) );
+				$b_depth  = max( 1, (int) round( $b_raw_depth ) );
 
 				$products[] = array(
 					'quantity'   => (int) $values['quantity'],

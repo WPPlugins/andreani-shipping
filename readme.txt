@@ -4,7 +4,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.5.2
+Stable tag: 1.5.3
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, logistica
@@ -187,6 +187,10 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * El checkbox *Forzar carga de assets*: **sigue funcionando** pero casi nunca es necesario. Úsalo solo como último recurso.
 
 == Changelog ==
+
+= 1.5.3 =
+* Fix: Productos con alguna dimensión menor a 1 cm (ej. sobres o bolsas planas) ahora cotizan correctamente en lugar de ocultar Andreani en el checkout
+* Fix: Al vincular la credencial por primera vez, el Código Postal de origen se valida correctamente sin necesidad de guardar dos veces
 
 = 1.5.2 =
 * Nuevo: Soporte para clientes Middle Market

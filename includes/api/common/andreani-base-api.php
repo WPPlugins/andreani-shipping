@@ -72,6 +72,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		}
 
 		$this->save_client_info( $response['response'] );
+		$this->info_cliente = $response['response'];
 		return true;
 	}
 
