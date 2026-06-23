@@ -25,30 +25,6 @@ class Andreani_Shipments_Api {
 	private function __construct() {}
 
 	/**
-	 * GET /health — pre-flight liviano (sin auth) con cache 10s.
-	 *
-	 * @return bool true si el back responde 200.
-	 */
-	public function health_check() {
-		$cached = get_transient( 'andreani_health_check' );
-		if ( false !== $cached ) {
-			return '1' === $cached;
-		}
-
-		$url      = Andreani_Api_Config::get_api_base_url() . '/health';
-		$response = Andreani_Utils::make_request( 'GET', $url, null, array(), 0, 3 );
-
-		$ok = ! is_wp_error( $response );
-
-		if ( ! $ok ) {
-			Andreani_Utils::andreani_log( '[SHIPMENTS_HEALTH] Down: ' . $response->get_error_message(), 'warning' );
-		}
-
-		set_transient( 'andreani_health_check', $ok ? '1' : '0', 10 );
-		return $ok;
-	}
-
-	/**
 	 * POST /api/v1/Shipments/ByOrderNumbers
 	 *
 	 * @param array $sales_order_numbers Lista de IDs de orden WC. Máx 100 (capeado).

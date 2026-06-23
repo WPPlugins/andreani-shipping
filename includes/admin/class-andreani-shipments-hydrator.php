@@ -79,6 +79,7 @@ class Andreani_Shipments_Hydrator {
 			if ( isset( $by_so[ $so_number ] ) ) {
 				$items[ $i ]           = $this->merge_with_api( $items[ $i ], $by_so[ $so_number ] );
 				$items[ $i ]['source'] = 'api';
+				$this->persist_meta_if_changed( $so_number, $by_so[ $so_number ] );
 				$hit++;
 			} else {
 				$items[ $i ]['source']           = 'wc';
@@ -167,9 +168,23 @@ class Andreani_Shipments_Hydrator {
 			$item['pedido_id']          = $api['pedidoId'];
 			$item['andreani_pedido_id'] = $api['pedidoId'];
 		}
+		// Pyme/MM no persisten el tracking ni el estado en el meta local (vive en la API):
+		// recalculamos los estados derivados con el dato fresco para que la grilla no muestre
+		// "Pendiente"/"Empaquetado" cuando el envío ya tiene seguimiento.
+		if ( isset( $api['trackingStatus'] ) && '' !== $api['trackingStatus'] ) {
+			$item['tracking_status'] = $api['trackingStatus'];
+			$item['shipping_status'] = Andreani_Shipments_List::map_tracking_status( $api['trackingStatus'] );
+		}
+		if ( isset( $api['trackingUpdatedAt'] ) && '' !== $api['trackingUpdatedAt'] ) {
+			$item['tracking_updated_at'] = $api['trackingUpdatedAt'];
+		}
 		if ( isset( $api['trackingNumber'] ) && '' !== $api['trackingNumber'] ) {
 			$item['tracking_number']  = $api['trackingNumber'];
 			$item['display_tracking'] = $api['trackingNumber'];
+			$item['payment_status']   = Andreani_Shipments_List::compute_payment_status(
+				isset( $item['client_type'] ) ? $item['client_type'] : '',
+				$api['trackingNumber']
+			);
 		}
 		if ( isset( $api['internalNumber'] ) && '' !== $api['internalNumber'] ) {
 			$item['internal_number'] = $api['internalNumber'];
@@ -187,5 +202,34 @@ class Andreani_Shipments_Hydrator {
 			$item['api_created_at'] = $api['createdAt'];
 		}
 		return $item;
+	}
+
+	/**
+	 * Persiste en el meta local el tracking/estado fresco de la API cuando difiere del guardado.
+	 * Aprovecha que el admin ya consultó la API para mantener el meta al día sin esperar al sync
+	 * de fondo — así el front del cliente y la próxima carga ven el estado nuevo de inmediato.
+	 *
+	 * @param string|int $order_id
+	 * @param array      $api ShipmentDto de la API.
+	 */
+	private function persist_meta_if_changed( $order_id, array $api ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return;
+		}
+
+		$changed = false;
+		if ( ! empty( $api['trackingNumber'] ) && (string) $order->get_meta( '_order_andreani_tracking_number', true ) !== (string) $api['trackingNumber'] ) {
+			$order->update_meta_data( '_order_andreani_tracking_number', (string) $api['trackingNumber'] );
+			$changed = true;
+		}
+		if ( ! empty( $api['trackingStatus'] ) && (string) $order->get_meta( '_order_andreani_tracking_status', true ) !== (string) $api['trackingStatus'] ) {
+			$order->update_meta_data( '_order_andreani_tracking_status', (string) $api['trackingStatus'] );
+			$changed = true;
+		}
+
+		if ( $changed ) {
+			$order->save();
+		}
 	}
 }

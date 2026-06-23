@@ -3531,6 +3531,17 @@
 	color: var(--andr-color-brand-on-brand);
 }
 
+.andreani-shipments-wrap .andreani-detail__step--failed .andreani-detail__step-marker {
+	background: var(--andr-color-error);
+	border-color: var(--andr-color-error);
+	color: var(--andr-color-text-inverse);
+	box-shadow: 0 0 0 4px var(--andr-color-error-subtle);
+}
+
+.andreani-shipments-wrap .andreani-detail__step--failed .andreani-detail__step-label {
+	color: var(--andr-color-error-strong);
+}
+
 .andreani-shipments-wrap .andreani-detail__step-text {
 	display: flex;
 	flex-direction: column;

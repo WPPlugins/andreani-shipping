@@ -10,17 +10,19 @@ class Andreani_Shipments_List extends WP_List_Table {
 	const PER_PAGE_DEFAULT = 10;
 	const PER_PAGE_OPTIONS = array( 5, 10, 25 );
 
-	// Estados visuales del envío. La fuente de verdad es el meta
-	// `_order_andreani_shipping_status` cuando existe; si no, se deriva
-	// de los flags `_order_andreani_created` + `_andreani_*_shipped` en
-	// `compute_shipping_status()`. Los estados in_transit/delivered están
-	// reservados para una integración futura.
-	const SHIPPING_STATUS_NOT_PACKAGED = 'not_packaged';
-	const SHIPPING_STATUS_PACKAGED     = 'packaged';
-	const SHIPPING_STATUS_READY        = 'ready';
-	const SHIPPING_STATUS_IN_TRANSIT   = 'in_transit';
-	const SHIPPING_STATUS_DELIVERED    = 'delivered';
-	const SHIPPING_STATUS_ERROR        = 'error';
+	// Estados visuales del envío. Fuente de verdad: el TrackingStatus logístico real
+	// (`_order_andreani_tracking_status`, lo asocia el pipeline de eventos); si no
+	// existe, cae al meta `_order_andreani_shipping_status` y, por último, a los flags
+	// `_order_andreani_created` + `_andreani_*_shipped` (ver `compute_shipping_status()`).
+	const SHIPPING_STATUS_NOT_PACKAGED  = 'not_packaged';
+	const SHIPPING_STATUS_PACKAGED      = 'packaged';
+	const SHIPPING_STATUS_PENDING_ENTRY = 'pending_entry';
+	const SHIPPING_STATUS_READY         = 'ready';
+	const SHIPPING_STATUS_IN_TRANSIT    = 'in_transit';
+	const SHIPPING_STATUS_READY_PICKUP  = 'ready_pickup';
+	const SHIPPING_STATUS_DELIVERED     = 'delivered';
+	const SHIPPING_STATUS_NOT_DELIVERED = 'not_delivered';
+	const SHIPPING_STATUS_ERROR         = 'error';
 
 	// Estado de pago — solo aplica a Pyme. Pasa de pending a paid cuando el
 	// merchant carga el `_andreani_pyme_manual_tracking` (señal de que pagó
@@ -29,6 +31,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 	const PAYMENT_STATUS_PAID    = 'paid';
 
 	const META_SHIPPING_STATUS = '_order_andreani_shipping_status';
+	const META_TRACKING_STATUS = '_order_andreani_tracking_status';
 
 	/**
 	 * Cuando la primera carga (sin filtros del user) trae 0 envíos hoy y
@@ -403,51 +406,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 			);
 		}
 
-		if ( ! empty( $item['can_mark_shipped'] ) ) {
-			$actions[] = sprintf(
-				'<button type="button" class="andr-btn andr-btn--icon andr-btn--ghost andr-btn--sm andreani-mark-shipped"
-					data-order-id="%s"
-					data-order-number="%s"
-					data-client-type="%s"
-					data-andreani-id="%s"
-					title="%s">
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-				</button>',
-				esc_attr( $item['order_id'] ),
-				esc_attr( $item['order_number'] ),
-				esc_attr( $item['client_type'] ),
-				esc_attr( $item['andreani_pedido_id'] ),
-				esc_attr__( 'Marcar como enviado', 'andreani-shipping' )
-			);
-		}
-
-		if ( ! empty( $item['can_edit_tracking'] ) ) {
-			$title = $item['is_pyme']
-				? __( 'Editar seguimiento', 'andreani-shipping' )
-				: __( 'Estado del envío', 'andreani-shipping' );
-			$actions[] = sprintf(
-				'<button type="button" class="andr-btn andr-btn--icon andr-btn--ghost andr-btn--sm andreani-edit-tracking"
-					data-order-id="%s"
-					data-order-number="%s"
-					data-andreani-id="%s"
-					data-tracking="%s"
-					data-corpo-tracking="%s"
-					data-delivery-mode="%s"
-					data-is-pyme="%s"
-					title="%s">
-					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-				</button>',
-				esc_attr( $item['order_id'] ),
-				esc_attr( $item['order_number'] ),
-				esc_attr( $item['andreani_pedido_id'] ),
-				esc_attr( $item['manual_tracking'] ),
-				esc_attr( $item['display_tracking'] ),
-				esc_attr( $item['delivery_mode'] ),
-				esc_attr( $item['is_pyme'] ? 'true' : 'false' ),
-				esc_attr( $title )
-			);
-		}
-
 		if ( 'error' === $item['andreani_status'] && $item['can_retry'] ) {
 			$actions[] = sprintf(
 				'<button type="button" class="andr-btn andr-btn--icon andr-btn--ghost andr-btn--sm andreani-retry"
@@ -483,11 +441,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 		$client_type      = isset( $_REQUEST['client_type'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['client_type'] ) ) : '';
 		$status           = isset( $_REQUEST['andreani_status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['andreani_status'] ) ) : '';
-		$active_type_info = Andreani_Client_Type::from_id( Andreani_Api_Manager::get_client_type() );
-
-		$success_label = $active_type_info && $active_type_info->has_payment_step()
-			? __( 'Por pagar', 'andreani-shipping' )
-			: __( 'Listo', 'andreani-shipping' );
 		?>
 		<div class="alignleft actions">
 			<select name="client_type">
@@ -499,9 +452,12 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 			<select name="andreani_status">
 				<option value=""><?php esc_html_e( 'Todos los estados', 'andreani-shipping' ); ?></option>
-				<option value="pending" <?php selected( $status, 'pending' ); ?>><?php esc_html_e( 'Pendiente', 'andreani-shipping' ); ?></option>
-				<option value="success" <?php selected( $status, 'success' ); ?>><?php echo esc_html( $success_label ); ?></option>
-				<option value="shipped" <?php selected( $status, 'shipped' ); ?>><?php esc_html_e( 'Enviado', 'andreani-shipping' ); ?></option>
+				<option value="not_packaged" <?php selected( $status, 'not_packaged' ); ?>><?php esc_html_e( 'Por empaquetar', 'andreani-shipping' ); ?></option>
+				<option value="pending_entry" <?php selected( $status, 'pending_entry' ); ?>><?php esc_html_e( 'Pendiente de ingreso', 'andreani-shipping' ); ?></option>
+				<option value="in_transit" <?php selected( $status, 'in_transit' ); ?>><?php esc_html_e( 'En camino', 'andreani-shipping' ); ?></option>
+				<option value="ready_pickup" <?php selected( $status, 'ready_pickup' ); ?>><?php esc_html_e( 'Listo para retirar', 'andreani-shipping' ); ?></option>
+				<option value="delivered" <?php selected( $status, 'delivered' ); ?>><?php esc_html_e( 'Entregado', 'andreani-shipping' ); ?></option>
+				<option value="not_delivered" <?php selected( $status, 'not_delivered' ); ?>><?php esc_html_e( 'No entregado', 'andreani-shipping' ); ?></option>
 				<option value="error" <?php selected( $status, 'error' ); ?>><?php esc_html_e( 'Error', 'andreani-shipping' ); ?></option>
 			</select>
 
@@ -511,9 +467,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 	}
 
 	public function get_bulk_actions() {
-		return array(
-			'bulk_mark_shipped' => __( 'Marcar como enviados', 'andreani-shipping' ),
-		);
+		return array();
 	}
 
 	/**
@@ -822,24 +776,30 @@ class Andreani_Shipments_List extends WP_List_Table {
 			);
 		}
 
-		if ( 'error' === $andreani_status ) {
+		$tracking_map = array(
+			'pending_entry' => 'Listo para enviar',
+			'in_transit'    => 'En camino',
+			'ready_pickup'  => 'Listo para retirar',
+			'delivered'     => 'Entregado',
+			'not_delivered' => 'No entregado',
+		);
+
+		if ( 'not_packaged' === $andreani_status || 'error' === $andreani_status ) {
+			// Sin generar en Andreani (incluye los que fallaron).
 			$conditions[] = array(
 				'relation' => 'OR',
 				array( 'key' => '_order_andreani_created', 'compare' => 'NOT EXISTS' ),
-				array( 'key' => '_order_andreani_created', 'value' => '' ),
+				array( 'key' => '_order_andreani_created', 'value' => '1', 'compare' => '!=' ),
 			);
-		} elseif ( 'shipped' === $andreani_status ) {
-			$conditions[] = array( 'key' => '_order_andreani_created', 'value' => '1' );
-			$shipped_or = array( 'relation' => 'OR' );
-			foreach ( Andreani_Client_Type::all_shipped_meta_keys() as $shipped_key ) {
-				$shipped_or[] = array( 'key' => $shipped_key, 'value' => '1' );
+			if ( 'error' === $andreani_status ) {
+				$conditions[] = array( 'key' => '_andreani_last_error', 'compare' => 'EXISTS' );
+				$conditions[] = array( 'key' => '_andreani_last_error', 'value' => '', 'compare' => '!=' );
 			}
-			$conditions[] = $shipped_or;
-		} elseif ( 'success' === $andreani_status ) {
-			$conditions[] = array( 'key' => '_order_andreani_created', 'value' => '1' );
-			foreach ( Andreani_Client_Type::all_shipped_meta_keys() as $shipped_key ) {
-				$conditions[] = array( 'key' => $shipped_key, 'compare' => 'NOT EXISTS' );
-			}
+		} elseif ( isset( $tracking_map[ $andreani_status ] ) ) {
+			$conditions[] = array(
+				'key'   => self::META_TRACKING_STATUS,
+				'value' => $tracking_map[ $andreani_status ],
+			);
 		}
 
 		return $conditions;
@@ -1097,7 +1057,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 		}
 
 		$shipped          = $type_info ? (bool) $order->get_meta( $type_info->shipped_meta_key(), true ) : false;
-		$display_tracking = $type_info && $type_info->can( 'manual_tracking' ) ? $manual_tracking : $tracking;
+		$display_tracking = $tracking;
 
 		if ( $created && $shipped ) {
 			$status = 'shipped';
@@ -1108,7 +1068,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 		}
 
 		$shipping_status = self::compute_shipping_status( $order, $created, $shipped );
-		$payment_status  = self::compute_payment_status( $client_type, $manual_tracking );
+		$payment_status  = self::compute_payment_status( $client_type, $tracking );
 
 		return array(
 			'order_id'         => $order_id,
@@ -1125,6 +1085,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 			'shipped'          => $shipped,
 			'andreani_status'  => $status,
 			'shipping_status'  => $shipping_status,
+			'tracking_status'  => (string) $order->get_meta( self::META_TRACKING_STATUS, true ),
 			'payment_status'   => $payment_status,
 			'display_tracking' => $display_tracking,
 			'last_error'       => ! $created ? (string) $order->get_meta( '_andreani_last_error', true ) : '',
@@ -1151,6 +1112,11 @@ class Andreani_Shipments_List extends WP_List_Table {
 			return $explicit;
 		}
 
+		$tracking_status = (string) $order->get_meta( self::META_TRACKING_STATUS, true );
+		if ( '' !== $tracking_status ) {
+			return self::map_tracking_status( $tracking_status );
+		}
+
 		if ( $shipped ) {
 			return self::SHIPPING_STATUS_READY;
 		}
@@ -1166,16 +1132,30 @@ class Andreani_Shipments_List extends WP_List_Table {
 	}
 
 	/**
-	 * Estado de pago — solo aplica a Pyme. Pasa a 'paid' cuando el merchant
-	 * cargó manualmente el número de seguimiento (señal de que el cliente pagó
-	 * el envío en el portal de Pymes Andreani). Devuelve '' para Corpo.
+	 * Mapea el TrackingStatus logístico de Andreani (forward-only) al estado visual.
+	 * "Listo para enviar" se muestra como "Pendiente de ingreso" (terminología Pyme).
 	 */
-	public static function compute_payment_status( $client_type, $manual_tracking ) {
+	public static function map_tracking_status( $tracking_status ) {
+		switch ( strtolower( trim( (string) $tracking_status ) ) ) {
+			case 'listo para enviar':  return self::SHIPPING_STATUS_PENDING_ENTRY;
+			case 'en camino':          return self::SHIPPING_STATUS_IN_TRANSIT;
+			case 'listo para retirar': return self::SHIPPING_STATUS_READY_PICKUP;
+			case 'entregado':          return self::SHIPPING_STATUS_DELIVERED;
+			case 'no entregado':       return self::SHIPPING_STATUS_NOT_DELIVERED;
+			default:                   return self::SHIPPING_STATUS_PENDING_ENTRY;
+		}
+	}
+
+	/**
+	 * Estado de pago — solo aplica a Pyme. Pasa a 'paid' cuando el envío tiene número
+	 * de seguimiento real (el alta vía el pipeline ya implica pago/ingreso). Devuelve '' para Corpo.
+	 */
+	public static function compute_payment_status( $client_type, $tracking_number = '' ) {
 		$type_info = Andreani_Client_Type::from_id( $client_type );
 		if ( ! $type_info || ! $type_info->has_payment_step() ) {
 			return '';
 		}
-		return ! empty( $manual_tracking )
+		return ! empty( $tracking_number )
 			? self::PAYMENT_STATUS_PAID
 			: self::PAYMENT_STATUS_PENDING;
 	}
@@ -1192,6 +1172,9 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$icon_check         = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 		$icon_check_circle  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
 		$icon_alert         = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+		$icon_clock         = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+		$icon_store         = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 2-4h16l2 4"/><path d="M4 7v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7"/><path d="M2 7h20"/><path d="M9 21V12h6v9"/></svg>';
+		$icon_x_circle      = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
 
 		$configs = array(
 			self::SHIPPING_STATUS_NOT_PACKAGED => array(
@@ -1208,6 +1191,12 @@ class Andreani_Shipments_List extends WP_List_Table {
 				'class' => 'andr-status--packaged',
 				'icon'  => $icon_package,
 			),
+			self::SHIPPING_STATUS_PENDING_ENTRY => array(
+				'label' => __( 'Pendiente de ingreso', 'andreani-shipping' ),
+				'hint'  => __( 'El envío se generó y está pendiente de ingreso a la red de Andreani.', 'andreani-shipping' ),
+				'class' => 'andr-status--pending-entry',
+				'icon'  => $icon_clock,
+			),
 			self::SHIPPING_STATUS_READY => array(
 				'label' => __( 'Listo', 'andreani-shipping' ),
 				'hint'  => $has_payment_step
@@ -1222,11 +1211,23 @@ class Andreani_Shipments_List extends WP_List_Table {
 				'class' => 'andr-status--in-transit',
 				'icon'  => $icon_truck,
 			),
+			self::SHIPPING_STATUS_READY_PICKUP => array(
+				'label' => __( 'Listo para retirar', 'andreani-shipping' ),
+				'hint'  => __( 'Disponible para retirar en la sucursal de destino.', 'andreani-shipping' ),
+				'class' => 'andr-status--ready-pickup',
+				'icon'  => $icon_store,
+			),
 			self::SHIPPING_STATUS_DELIVERED => array(
 				'label' => __( 'Entregado', 'andreani-shipping' ),
 				'hint'  => __( 'Entregado al destinatario.', 'andreani-shipping' ),
 				'class' => 'andr-status--delivered',
 				'icon'  => $icon_check_circle,
+			),
+			self::SHIPPING_STATUS_NOT_DELIVERED => array(
+				'label' => __( 'No entregado', 'andreani-shipping' ),
+				'hint'  => __( 'No se pudo entregar. Andreani puede reintentar la visita.', 'andreani-shipping' ),
+				'class' => 'andr-status--not-delivered',
+				'icon'  => $icon_x_circle,
 			),
 			self::SHIPPING_STATUS_ERROR => array(
 				'label' => __( 'Error', 'andreani-shipping' ),
@@ -1284,8 +1285,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 			'products'            => $products,
 			'andreani_pedido_id'  => $data['is_pyme'] ? $data['pedido_id'] : '',
 			'can_retry'           => ! $data['created'],
-			'can_mark_shipped'    => $data['created'] && ! $data['shipped'],
-			'can_edit_tracking'   => $data['created'] && $data['shipped'],
 			'last_error'          => $order->get_meta( '_andreani_last_error', true ),
 			'last_error_body'     => $order->get_meta( '_andreani_last_error_body', true ),
 		) );

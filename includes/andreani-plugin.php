@@ -36,6 +36,8 @@ class Andreani_Plugin {
             'includes/checkout/andreani-checkout.php',
             'includes/checkout/class-andreani-sucursales-ajax.php',
             'includes/order/andreani-order.php',
+            'includes/order/class-andreani-tracking-poll.php',
+            'includes/order/class-andreani-tracking-sync.php',
             'includes/cotizador/class-andreani-cotizador-widget.php',
             'includes/admin/class-andreani-product-bultos.php',
         );
@@ -54,6 +56,7 @@ class Andreani_Plugin {
                 'includes/admin/class-andreani-admin-menu.php',
                 'includes/admin/class-andreani-shipment-detail-view.php',
                 'includes/admin/class-andreani-shipments-list.php',
+                'includes/admin/class-andreani-products-list.php',
                 'includes/admin/class-andreani-shipments-hydrator.php',
                 'includes/admin/class-andreani-order-metabox.php',
                 'includes/admin/class-andreani-ajax-handler.php',
@@ -122,6 +125,12 @@ class Andreani_Plugin {
 
         $this->init_frontend_classes();
         $this->init_admin_classes();
+
+        // Sincronizacion de tracking en segundo plano (Action Scheduler). Incondicional:
+        // su handler debe estar enganchado en cualquier contexto donde corra la accion.
+        if ( class_exists( 'Andreani_Tracking_Sync' ) ) {
+            Andreani_Tracking_Sync::get_instance();
+        }
     }
 
     private function init_frontend_classes() {
@@ -134,6 +143,9 @@ class Andreani_Plugin {
             }
             if ( class_exists( 'Andreani_Sucursales_Ajax' ) ) {
                 Andreani_Sucursales_Ajax::get_instance();
+            }
+            if ( class_exists( 'Andreani_Tracking_Poll' ) ) {
+                Andreani_Tracking_Poll::get_instance();
             }
         }
 

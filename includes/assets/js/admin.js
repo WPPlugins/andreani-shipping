@@ -2500,13 +2500,17 @@
    *
    * Para registrar una acción nueva, sumar una entrada al array `ACTIONS`
    * con un `predicate(selection)` que retorne true si la acción aplica.
-   * La 1.6.0 va a sumar: descargar etiqueta (con tracking), empaquetar
-   * (todos not_packaged), re-empaquetar (todos con error).
+   * El `handler(ids, selection, $btn)` recibe los ids, la selección completa
+   * (para inspeccionar `hasTracking` y demás) y el botón disparador.
    */
   const AndreaniBulkBar = {
     SELECTOR_ROW_CHECKBOX: 'input[name="order_ids[]"]',
 
+    config: window.andreani_admin || {},
+
     ACTIONS: [],
+
+    busy: false,
 
     init() {
       const $bar = $('#andreani-bulk-bar');
@@ -2517,12 +2521,17 @@
       this.bindClose();
     },
 
+    t(key) {
+      return this.config.i18n?.[key] || key;
+    },
+
     /**
      * Tabla de acciones disponibles. Cada predicate recibe `selection`:
      * un array de objetos { id, status, hasTracking, shipped, hasError, clientType }.
-     * El handler recibe el array de ids.
+     * El handler recibe (ids, selection, $btn).
      */
     registerActions() {
+      const self = this;
       this.ACTIONS = [
         {
           key: 'mark-shipped',
@@ -2534,21 +2543,76 @@
               AndreaniShipments.openModal('bulk', { orderIds: ids });
             }
           }
+        },
+        {
+          // Mejora sobre la competencia: se habilita con cualquier selección y el
+          // handler reporta los parciales (incluidas vs. omitidas sin tracking) en
+          // vez de descartar en silencio las que aún no tienen seguimiento.
+          key: 'download-labels',
+          label: self.t('bulk_labels_label'),
+          variant: 'ghost',
+          predicate: (sel) => sel.length > 0,
+          handler: (ids, selection, $btn) => self.downloadLabels(selection, $btn)
         }
-        // v1.6.0:
-        // {
-        //   key: 'download-labels',
-        //   label: 'Descargar etiquetas',
-        //   predicate: (sel) => sel.every(r => r.hasTracking),
-        //   handler: (ids) => { /* generar zip de PDFs */ }
-        // },
-        // {
-        //   key: 'repackage',
-        //   label: 'Re-empaquetar',
-        //   predicate: (sel) => sel.every(r => r.status === 'not_packaged' && r.hasError),
-        //   handler: (ids) => { /* reintentar creación masiva */ }
-        // }
+        // v1.6.0 podrá sumar: re-empaquetar (todos not_packaged + error).
       ];
+    },
+
+    /**
+     * Descarga masiva de etiquetas. Separa las órdenes con tracking (incluidas) de
+     * las que todavía no lo tienen (omitidas), respeta el tope del server y muestra
+     * un notice con el resumen de parciales.
+     */
+    downloadLabels(selection, $btn) {
+      if (this.busy) return;
+
+      const withTracking = selection.filter(r => r.hasTracking).map(r => r.id);
+      const skipped      = selection.filter(r => !r.hasTracking).length;
+
+      if (!withTracking.length) {
+        AndreaniShipments.showNotice($btn, this.t('bulk_labels_none'), 'warning');
+        return;
+      }
+
+      const self = this;
+      const originalText = $btn.text();
+      this.busy = true;
+      $btn.prop('disabled', true).text(this.t('bulk_labels_loading'));
+
+      $.post(this.config.ajax_url || ajaxurl, {
+        action: 'andreani_bulk_etiquetas',
+        nonce: this.config.nonce_bulk_etiquetas,
+        order_ids: withTracking
+      })
+        .done((res) => {
+          if (res.success && res.data?.pdf) {
+            AndreaniShipments.downloadFile(res.data.pdf, res.data.filename, 'pdf');
+            self.notifySummary($btn, res.data.included, res.data.skipped + skipped);
+          } else {
+            AndreaniShipments.showNotice($btn, res.data?.message || self.t('bulk_labels_error'), 'error');
+          }
+        })
+        .fail(() => {
+          AndreaniShipments.showNotice($btn, self.t('network_error'), 'error');
+        })
+        .always(() => {
+          self.busy = false;
+          $btn.prop('disabled', false).text(originalText);
+        });
+    },
+
+    notifySummary($btn, included, skipped) {
+      let message = (included === 1)
+        ? '1 etiqueta descargada.'
+        : included + ' etiquetas descargadas.';
+
+      if (skipped > 0) {
+        message += (skipped === 1)
+          ? ' 1 orden sin seguimiento todavía, no se incluyó.'
+          : ' ' + skipped + ' órdenes sin seguimiento todavía, no se incluyeron.';
+      }
+
+      AndreaniShipments.showNotice($btn, message, skipped > 0 ? 'warning' : 'success');
     },
 
     bindCheckboxes() {
@@ -2613,7 +2677,7 @@
           .addClass('andr-btn--' + (action.variant || 'primary'))
           .attr('data-bulk-action', action.key)
           .text(action.label)
-          .on('click', () => action.handler(ids));
+          .on('click', () => action.handler(ids, selection, $btn));
 
         $actions.append($btn);
       });
@@ -2639,11 +2703,501 @@
   });
 
   /* ========================================
+   * PRINT SETTINGS (AndreaniPrintSettings)
+   * ======================================== */
+  const AndreaniPrintSettings = {
+    config: window.andreani_admin || {},
+    loaded: false,
+
+    init() {
+      const $modal = $('#andreani-print-settings-modal');
+      if (!$modal.length) return;
+
+      const self = this;
+
+      $(document).on('click', '#andreani-print-settings-trigger', (e) => {
+        e.preventDefault();
+        self.open();
+      });
+
+      $modal.on('click', '.andr-modal__backdrop, .andreani-modal__backdrop, .andr-modal__close, .andreani-modal__close', () => self.close());
+      $modal.on('change', '.andreani-print-option__radio', function() {
+        $('#andreani-print-settings-save').prop('disabled', !$(this).is(':checked'));
+      });
+      $modal.on('click', '#andreani-print-settings-save', () => self.save());
+
+      $(document).on('keydown', (e) => {
+        if (e.key === 'Escape' && $modal.is(':visible')) self.close();
+      });
+    },
+
+    open() {
+      const $modal = $('#andreani-print-settings-modal');
+      $modal.show();
+      if (AndreaniShipments.centerModal) AndreaniShipments.centerModal($modal);
+      this.load();
+    },
+
+    close() {
+      const $modal = $('#andreani-print-settings-modal');
+      $modal.hide();
+      $modal.find('.andr-modal__container').css({ left: '', top: '', transform: '', position: '' });
+    },
+
+    showLoader(isLoading) {
+      $('#andreani-print-settings-modal [data-print-loader]').toggle(isLoading);
+      $('#andreani-print-settings-modal [data-print-options]').prop('hidden', isLoading);
+    },
+
+    load() {
+      const self = this;
+      const $modal = $('#andreani-print-settings-modal');
+
+      this.showLoader(true);
+      $('#andreani-print-settings-save').prop('disabled', true);
+      $modal.find('.andreani-temp-notice').remove();
+
+      $.post(this.config.ajax_url || ajaxurl, {
+        action: 'andreani_get_print_settings',
+        nonce: this.config.nonce_print_get
+      })
+        .done((res) => {
+          if (res.success) {
+            const key = parseInt(res.data?.key, 10) || 1;
+            $modal.find('.andreani-print-option__radio').prop('checked', false);
+            $modal.find(`.andreani-print-option__radio[value="${key}"]`).prop('checked', true);
+            $('#andreani-print-settings-save').prop('disabled', false);
+            self.showLoader(false);
+            self.loaded = true;
+          } else {
+            self.showLoadError(res.data?.message || self.t('print_load_error'));
+          }
+        })
+        .fail(() => self.showLoadError(self.t('network_error')));
+    },
+
+    showLoadError(message) {
+      this.showLoader(false);
+      $('#andreani-print-settings-modal [data-print-options]').prop('hidden', true);
+      AndreaniShipments.showNotice($('#andreani-print-settings-modal .andr-modal__body'), message, 'error');
+    },
+
+    save() {
+      const self = this;
+      const $modal = $('#andreani-print-settings-modal');
+      const key = $modal.find('.andreani-print-option__radio:checked').val();
+      if (!key) return;
+
+      const $btn = $('#andreani-print-settings-save');
+      const originalText = $btn.text();
+      $btn.prop('disabled', true).text(this.t('print_save_loading'));
+
+      $.post(this.config.ajax_url || ajaxurl, {
+        action: 'andreani_save_print_settings',
+        nonce: this.config.nonce_print_save,
+        key: key
+      })
+        .done((res) => {
+          if (res.success) {
+            self.close();
+            AndreaniShipments.showNotice($('.andreani-shipments-wrap, .andreani-settings-wrapper').first(), res.data?.message || self.t('print_save_success'), 'success');
+          } else {
+            AndreaniShipments.showNotice($('#andreani-print-settings-modal .andr-modal__body'), res.data?.message || self.t('print_save_error'), 'error');
+          }
+        })
+        .fail(() => {
+          AndreaniShipments.showNotice($('#andreani-print-settings-modal .andr-modal__body'), self.t('network_error'), 'error');
+        })
+        .always(() => {
+          $btn.prop('disabled', false).text(originalText);
+        });
+    },
+
+    t(key) {
+      return this.config.i18n?.[key] || key;
+    }
+  };
+
+  /* ========================================
+   * PRODUCTS GRID (AndreaniProductsGrid)
+   * ======================================== */
+  const AndreaniProductsGrid = {
+    config: window.andreani_admin || {},
+    $container: null,
+    isLoading: false,
+    currentParams: { paged: 1, per_page: 10, s: '', missing_dims: 0 },
+
+    init() {
+      this.$container = $('#andreani-products-table-container');
+      if (!this.$container.length || !$('.andreani-products-wrap').data('async-load')) return;
+      this.config = window.andreani_admin || {};
+      this.loadTable();
+      this.bindEvents();
+    },
+
+    bindEvents() {
+      const self = this;
+
+      $('#andreani-products-refresh').on('click', (e) => {
+        e.preventDefault();
+        if (!self.isLoading) self.loadTable();
+      });
+
+      $(document).on('submit', '#andreani-products-form', (e) => {
+        e.preventDefault();
+        if (!self.isLoading) self.loadTable({ paged: 1 });
+      });
+
+      $('#andreani-products-missing-filter').on('click', function() {
+        const $btn = $(this);
+        const isActive = $btn.attr('aria-pressed') === 'true';
+        $btn.attr('aria-pressed', isActive ? 'false' : 'true').toggleClass('is-active', !isActive);
+        self.currentParams.missing_dims = isActive ? 0 : 1;
+        self.loadTable({ paged: 1 });
+      });
+
+      $(document).on('click', '.andreani-per-page__btn', function() {
+        if (!$('.andreani-products-wrap').length) return;
+        const val = parseInt($(this).data('per-page'), 10);
+        $('.andreani-per-page__btn').removeClass('is-active').attr('aria-pressed', 'false');
+        $(this).addClass('is-active').attr('aria-pressed', 'true');
+        self.currentParams.per_page = val;
+        self.loadTable({ paged: 1 });
+      });
+
+      $(document).on('click', '.andreani-products-page-btn', function() {
+        const p = parseInt($(this).data('paged'), 10);
+        if (p > 0) self.loadTable({ paged: p });
+      });
+    },
+
+    loadTable(extra) {
+      const self = this;
+      if (self.isLoading) return;
+      self.isLoading = true;
+
+      const s = $('#andreani-products-search').val() || '';
+      const $activePerPage = $('.andreani-per-page__btn.is-active');
+      const perPage = $activePerPage.length
+        ? parseInt($activePerPage.data('per-page'), 10)
+        : (self.currentParams.per_page || 10);
+
+      self.currentParams = Object.assign({}, self.currentParams, { s, per_page: perPage }, extra || {});
+
+      self.showLoader();
+
+      const params = Object.assign({}, self.currentParams, {
+        action: 'andreani_products_table',
+        nonce:  self.config.nonce_products_table,
+      });
+
+      $.post(self.config.ajax_url || ajaxurl, params)
+        .done((res) => {
+          if (res.success) {
+            self.$container.html(res.data.html);
+          } else {
+            self.$container.html('<p class="andreani-products-empty">' + escapeHtml((self.config.i18n || {}).products_error || 'Error al cargar.') + '</p>');
+          }
+        })
+        .fail(() => {
+          self.$container.html('<p class="andreani-products-empty">' + escapeHtml((self.config.i18n || {}).products_error || 'Error al cargar.') + '</p>');
+        })
+        .always(() => { self.isLoading = false; });
+    },
+
+    showLoader() {
+      const logoPath = (this.config || {}).logo_path || '';
+      this.$container.html(
+        '<div class="andreani-table-loader"><div class="andreani-table-loader__spinner">'
+        + '<svg class="andreani-table-loader__logo andreani-table-loader__logo--fill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 341" style="color:var(--andr-color-brand);"><g transform="translate(0,341) scale(0.1,-0.1)" fill="currentColor"><path d="' + logoPath + '"/></g></svg>'
+        + '</div></div>'
+      );
+    },
+  };
+
+  /* ========================================
+   * PRODUCT EDIT MODAL (AndreaniProductEdit)
+   * ======================================== */
+  const AndreaniProductEdit = {
+    config: window.andreani_admin || {},
+    $modal: null,
+    thresholds: { weight: 50, sum_sides: 300, max_side: 165 },
+
+    init() {
+      this.$modal = $('#andreani-product-edit-modal');
+      if (!this.$modal.length) return;
+      this.config = window.andreani_admin || {};
+      this.thresholds = this.config.bigger_thresholds || this.thresholds;
+      this.bindEvents();
+    },
+
+    bindEvents() {
+      const self = this;
+
+      $(document).on('click', '.andreani-product-edit-btn', function() {
+        const $btn = $(this);
+        $('#andreani-edit-product-id').val($btn.data('product-id'));
+        $('#andreani-edit-product-name').text($btn.data('product-name'));
+        const thumb = $btn.attr('data-thumb-url') || '';
+        const $thumb = $('#andreani-edit-product-thumb');
+        if (thumb) { $thumb.attr('src', thumb).show(); } else { $thumb.removeAttr('src').hide(); }
+        $('#andreani-edit-weight').val($btn.data('weight') || '');
+        $('#andreani-edit-length').val($btn.data('length') || '');
+        $('#andreani-edit-width').val($btn.data('width') || '');
+        $('#andreani-edit-height').val($btn.data('height') || '');
+        $('#andreani-edit-message').hide().text('').removeClass('andreani-products-inline-msg--success andreani-products-inline-msg--error');
+
+        let bultos = $btn.attr('data-bultos-json');
+        try { bultos = bultos ? JSON.parse(bultos) : []; } catch (e) { bultos = []; }
+        if (!Array.isArray(bultos)) bultos = [];
+        self.renderCards(bultos);
+
+        self.$modal.show();
+      });
+
+      this.$modal.on('click', '.andreani-modal__close, .andr-modal__backdrop', () => this.$modal.hide());
+
+      // Stepper: subir/bajar la cantidad de bultos con un click.
+      $('#andreani-bultos-plus').on('click', () => { self.addCard(); self.afterChange(); });
+      $('#andreani-bultos-minus').on('click', () => {
+        self.$modal.find('.andreani-bulto-card').last().remove();
+        self.afterChange();
+      });
+      this.$modal.on('click', '.andreani-bulto-card__remove', function() {
+        $(this).closest('.andreani-bulto-card').remove();
+        self.afterChange();
+      });
+
+      // Recalcular categoría (Bigger / Paquete común) al tipear en principal o bultos.
+      this.$modal.on('input',
+        '#andreani-edit-weight, #andreani-edit-length, #andreani-edit-width, #andreani-edit-height, .andreani-bulto-card input',
+        () => self.recalcBadge());
+
+      $('#andreani-product-edit-save').on('click', () => this.save());
+    },
+
+    cardHtml(index, b) {
+      b = b || {};
+      const v = (x) => (x === undefined || x === null) ? '' : x;
+      return ''
+        + '<div class="andreani-bulto-card">'
+        +   '<div class="andreani-bulto-card__head">'
+        +     '<span class="andreani-bulto-card__title">Bulto ' + (index + 1) + '</span>'
+        +     '<button type="button" class="andreani-bulto-card__remove" aria-label="Eliminar bulto">&times;</button>'
+        +   '</div>'
+        +   '<div class="andreani-bulto-card__grid">'
+        +     '<label class="andreani-bulto-card__field"><span>Peso (kg)</span><input type="number" class="b-weight" min="0" step="0.001" value="' + v(b.weight) + '"></label>'
+        +     '<label class="andreani-bulto-card__field"><span>Largo (cm)</span><input type="number" class="b-length" min="0" step="0.01" value="' + v(b.length) + '"></label>'
+        +     '<label class="andreani-bulto-card__field"><span>Ancho (cm)</span><input type="number" class="b-width" min="0" step="0.01" value="' + v(b.width) + '"></label>'
+        +     '<label class="andreani-bulto-card__field"><span>Alto (cm)</span><input type="number" class="b-height" min="0" step="0.01" value="' + v(b.height) + '"></label>'
+        +   '</div>'
+        + '</div>';
+    },
+
+    renderCards(bultos) {
+      const $cards = $('#andreani-bultos-cards');
+      $cards.empty();
+      (bultos || []).forEach((b, i) => $cards.append(this.cardHtml(i, b)));
+      this.afterChange();
+    },
+
+    addCard(b) {
+      const $cards = $('#andreani-bultos-cards');
+      const i = $cards.find('.andreani-bulto-card').length;
+      $cards.append(this.cardHtml(i, b));
+    },
+
+    afterChange() {
+      $('#andreani-bultos-cards .andreani-bulto-card').each(function(i) {
+        $(this).find('.andreani-bulto-card__title').text('Bulto ' + (i + 1));
+      });
+      const n = $('#andreani-bultos-cards .andreani-bulto-card').length;
+      $('#andreani-bultos-count').text(n);
+      $('#andreani-bultos-minus').prop('disabled', n === 0);
+      this.recalcBadge();
+    },
+
+    collectBultos() {
+      const bultos = [];
+      $('#andreani-bultos-cards .andreani-bulto-card').each(function() {
+        const $c = $(this);
+        bultos.push({
+          length: parseFloat($c.find('.b-length').val()) || 0,
+          width:  parseFloat($c.find('.b-width').val())  || 0,
+          height: parseFloat($c.find('.b-height').val()) || 0,
+          weight: parseFloat($c.find('.b-weight').val()) || 0,
+        });
+      });
+      return bultos;
+    },
+
+    recalcBadge() {
+      const t = this.thresholds || { weight: 50, sum_sides: 300, max_side: 165 };
+      let totalWeight = parseFloat($('#andreani-edit-weight').val()) || 0;
+      let maxSumSides = (parseFloat($('#andreani-edit-length').val()) || 0)
+                      + (parseFloat($('#andreani-edit-width').val())  || 0)
+                      + (parseFloat($('#andreani-edit-height').val()) || 0);
+      let maxSide = Math.max(
+        parseFloat($('#andreani-edit-length').val()) || 0,
+        parseFloat($('#andreani-edit-width').val())  || 0,
+        parseFloat($('#andreani-edit-height').val()) || 0
+      );
+      this.collectBultos().forEach((b) => {
+        totalWeight += b.weight;
+        const sum = b.length + b.width + b.height;
+        if (sum > maxSumSides) maxSumSides = sum;
+        const ms = Math.max(b.length, b.width, b.height);
+        if (ms > maxSide) maxSide = ms;
+      });
+      const isBigger = totalWeight > t.weight || maxSumSides > t.sum_sides || maxSide > t.max_side;
+      $('#andreani-edit-bigger-badge')
+        .text(isBigger ? 'Bigger' : 'Paquete común')
+        .toggleClass('andr-badge--info', isBigger)
+        .toggleClass('andr-badge--neutral', !isBigger);
+    },
+
+    save() {
+      const self = this;
+      const $btn = $('#andreani-product-edit-save');
+      const $msg = $('#andreani-edit-message');
+      const i18n = (this.config.i18n || {});
+
+      $btn.prop('disabled', true).text(i18n.save_dims_loading || 'Guardando...');
+      $msg.hide().text('').removeClass('andreani-products-inline-msg--success andreani-products-inline-msg--error');
+
+      $.post(this.config.ajax_url || ajaxurl, {
+        action:      'andreani_save_product_dims',
+        nonce:       this.config.nonce_save_dims,
+        product_id:  $('#andreani-edit-product-id').val(),
+        weight:      $('#andreani-edit-weight').val(),
+        length:      $('#andreani-edit-length').val(),
+        width:       $('#andreani-edit-width').val(),
+        height:      $('#andreani-edit-height').val(),
+        bultos_json: JSON.stringify(this.collectBultos()),
+      })
+        .done((res) => {
+          if (res.success) {
+            $msg.text(i18n.save_dims_success || 'Guardado.').addClass('andreani-products-inline-msg--success').show();
+            setTimeout(() => {
+              self.$modal.hide();
+              if (window.AndreaniProductsGrid) AndreaniProductsGrid.loadTable();
+            }, 800);
+          } else {
+            $msg.text((res.data && res.data.message) || i18n.save_dims_error || 'Error.')
+              .addClass('andreani-products-inline-msg--error').show();
+          }
+        })
+        .fail(() => {
+          $msg.text(i18n.save_dims_error || 'Error de red.').addClass('andreani-products-inline-msg--error').show();
+        })
+        .always(() => { $btn.prop('disabled', false).text('Guardar'); });
+    },
+  };
+
+  /* ========================================
+   * QUOTE TESTER (AndreaniQuoteTester)
+   * ======================================== */
+  const AndreaniQuoteTester = {
+    config: window.andreani_admin || {},
+    $modal: null,
+
+    init() {
+      this.$modal = $('#andreani-product-quote-modal');
+      if (!this.$modal.length) return;
+      this.config = window.andreani_admin || {};
+      this.bindEvents();
+    },
+
+    bindEvents() {
+      const self = this;
+
+      $(document).on('click', '.andreani-product-quote-btn', function() {
+        const $btn = $(this);
+        $('#andreani-quote-product-id').val($btn.data('product-id'));
+        $('#andreani-quote-product-name').text($btn.data('product-name'));
+        const thumb = $btn.attr('data-thumb-url') || '';
+        const $thumb = $('#andreani-quote-product-thumb');
+        if (thumb) { $thumb.attr('src', thumb).show(); } else { $thumb.removeAttr('src').hide(); }
+        $('#andreani-quote-cp').val('');
+        $('#andreani-quote-results').hide().empty();
+        $('#andreani-quote-message').hide().text('').removeClass('andreani-products-inline-msg--success andreani-products-inline-msg--error');
+        $('#andreani-quote-empty').show();
+        $('#andreani-quote-loader').prop('hidden', true);
+        self.$modal.show();
+        $('#andreani-quote-cp').focus();
+      });
+
+      this.$modal.on('click', '.andreani-modal__close, .andr-modal__backdrop', () => this.$modal.hide());
+
+      $('#andreani-quote-submit').on('click', () => this.quote());
+
+      this.$modal.on('keydown', '#andreani-quote-cp', (e) => {
+        if (e.key === 'Enter') this.quote();
+      });
+    },
+
+    quote() {
+      const self = this;
+      const $btn = $('#andreani-quote-submit');
+      const $results = $('#andreani-quote-results');
+      const $msg = $('#andreani-quote-message');
+      const $loader = $('#andreani-quote-loader');
+      const i18n = (this.config.i18n || {});
+      const MIN_LOADER_MS = 700;
+
+      $msg.hide().text('').removeClass('andreani-products-inline-msg--success andreani-products-inline-msg--error');
+      $results.hide().empty();
+      $('#andreani-quote-empty').hide();
+      $loader.prop('hidden', false);
+      $btn.prop('disabled', true).text(i18n.quote_loading || 'Cotizando...');
+      const started = Date.now();
+
+      // Dejamos que la animación de la cajita complete al menos un ciclo aunque
+      // la respuesta llegue antes, para que no parpadee.
+      const finish = (cb) => {
+        const wait = Math.max(0, MIN_LOADER_MS - (Date.now() - started));
+        setTimeout(() => { $loader.prop('hidden', true); cb(); }, wait);
+      };
+
+      $.post(this.config.ajax_url || ajaxurl, {
+        action:     'andreani_test_quote',
+        nonce:      this.config.nonce_test_quote,
+        product_id: $('#andreani-quote-product-id').val(),
+        cp_destino: $('#andreani-quote-cp').val().trim(),
+      })
+        .done((res) => {
+          finish(() => {
+            if (res.success && res.data.rates && res.data.rates.length) {
+              let html = '';
+              res.data.rates.forEach((r) => {
+                html += '<div class="andreani-quote-rate">'
+                  + '<span class="andreani-quote-rate__name">' + escapeHtml(String(r.label)) + '</span>'
+                  + '<span class="andreani-quote-rate__price">$' + escapeHtml(parseFloat(r.cost).toFixed(2)) + '</span>'
+                  + '</div>';
+              });
+              $results.html(html).show();
+            } else {
+              const msg = (res.data && res.data.message) || i18n.quote_error || 'Error al cotizar.';
+              $msg.text(msg).addClass('andreani-products-inline-msg--error').show();
+            }
+          });
+        })
+        .fail(() => {
+          finish(() => {
+            $msg.text(i18n.quote_error || 'Error de red.').addClass('andreani-products-inline-msg--error').show();
+          });
+        })
+        .always(() => { $btn.prop('disabled', false).text('Cotizar'); });
+    },
+  };
+
+  /* ========================================
    * INITIALIZATION
    * ======================================== */
   $(function() {
     AndreaniAdmin.init();
     AndreaniShipments.init();
+    AndreaniPrintSettings.init();
     AndreaniTableLoader.init();
     AndreaniInfoBox.init();
     AndreaniTabs.init();
@@ -2651,10 +3205,14 @@
     AndreaniFilters.init();
     AndreaniBulkBar.init();
     AndreaniRowExpander.init();
+    AndreaniProductsGrid.init();
+    AndreaniProductEdit.init();
+    AndreaniQuoteTester.init();
   });
 
   window.AndreaniAdmin = AndreaniAdmin;
   window.AndreaniShipments = AndreaniShipments;
+  window.AndreaniPrintSettings = AndreaniPrintSettings;
   window.AndreaniTableLoader = AndreaniTableLoader;
   window.AndreaniInfoBox = AndreaniInfoBox;
   window.AndreaniTabs = AndreaniTabs;
@@ -2662,4 +3220,7 @@
   window.AndreaniFilters = AndreaniFilters;
   window.AndreaniBulkBar = AndreaniBulkBar;
   window.AndreaniRowExpander = AndreaniRowExpander;
+  window.AndreaniProductsGrid = AndreaniProductsGrid;
+  window.AndreaniProductEdit = AndreaniProductEdit;
+  window.AndreaniQuoteTester = AndreaniQuoteTester;
 })(jQuery);

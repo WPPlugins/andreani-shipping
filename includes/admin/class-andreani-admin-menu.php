@@ -56,6 +56,15 @@ class Andreani_Admin_Menu {
 
 		add_submenu_page(
 			self::MENU_SLUG,
+			__( 'Ver mis productos', 'andreani-shipping' ),
+			__( 'Ver mis productos', 'andreani-shipping' ),
+			self::CAPABILITY,
+			'andreani-products',
+			array( $this, 'render_products_page' )
+		);
+
+		add_submenu_page(
+			self::MENU_SLUG,
 			__( 'Configuración', 'andreani-shipping' ),
 			__( 'Configuración', 'andreani-shipping' ),
 			self::CAPABILITY,
@@ -125,5 +134,13 @@ class Andreani_Admin_Menu {
 		$list_table->prepare_items();
 
 		include ANDREANI_PLUGIN_DIR . 'includes/admin/views/shipments-page.php';
+	}
+
+	public function render_products_page() {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			wp_die( esc_html__( 'No tenes permisos para acceder a esta pagina.', 'andreani-shipping' ) );
+		}
+
+		include ANDREANI_PLUGIN_DIR . 'includes/admin/views/products-page.php';
 	}
 }

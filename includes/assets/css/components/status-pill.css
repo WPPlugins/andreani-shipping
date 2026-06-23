@@ -58,15 +58,20 @@
 	color: var(--andr-color-error-strong);
 }
 
-/* Estados de envío Andreani — alineados al flujo:
- *   not-packaged → packaged → ready → in-transit → delivered.
- * "in-transit" y "delivered" están reservados para una integración futura. */
+/* Estados de envío Andreani — alineados al flujo logístico real (TrackingStatus):
+ *   not-packaged → packaged → pending-entry → in-transit → ready-pickup (solo sucursal)
+ *   → delivered / not-delivered. */
 .andr-status--not-packaged {
 	background: var(--andr-color-warning-subtle);
 	color: var(--andr-color-warning-strong);
 }
 
 .andr-status--packaged {
+	background: var(--andr-color-info-subtle);
+	color: var(--andr-color-info-strong);
+}
+
+.andr-status--pending-entry {
 	background: var(--andr-color-info-subtle);
 	color: var(--andr-color-info-strong);
 }
@@ -79,6 +84,16 @@
 .andr-status--in-transit {
 	background: var(--andr-color-warning-subtle);
 	color: var(--andr-color-warning-strong);
+}
+
+.andr-status--ready-pickup {
+	background: var(--andr-color-info-subtle);
+	color: var(--andr-color-info-strong);
+}
+
+.andr-status--not-delivered {
+	background: var(--andr-color-error-subtle);
+	color: var(--andr-color-error-strong);
 }
 
 .andr-status--sm {

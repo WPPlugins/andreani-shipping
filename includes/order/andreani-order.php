@@ -91,7 +91,7 @@ class Andreani_Order {
         $uses_label_pdf       = $type_info->can( 'label_pdf' );
 
         $shows_orden_id_block = $uses_manual_tracking && $order_created;
-        $shows_tracking_block = $uses_label_pdf && ! empty( $tracking_number );
+        $shows_tracking_block = ! empty( $tracking_number );
 
         $final_tracking     = '';
         $final_tracking_url = '';
@@ -99,9 +99,6 @@ class Andreani_Order {
         if ( $shows_tracking_block ) {
             $final_tracking     = $tracking_number;
             $final_tracking_url = 'https://www.andreani.com/envio/' . $tracking_number;
-        } elseif ( $uses_manual_tracking && ! empty( $manual_tracking ) ) {
-            $final_tracking     = $manual_tracking;
-            $final_tracking_url = 'https://www.andreani.com/envio/' . $manual_tracking;
         }
 
         $orden_id = '';
@@ -142,17 +139,27 @@ class Andreani_Order {
     }
 
     public function display_sucursal_info( $order ) {
-        $data = $this->get_shipping_data( $order );
-        if ( ! $data ) {
+        $data             = $this->get_shipping_data( $order );
+        $display_tracking = $data ? (string) $data['tracking_number'] : '';
+        $display_url      = $data ? (string) $data['tracking_url'] : '';
+        $awaiting         = '' === $display_tracking && (bool) $order->get_meta( '_order_andreani_created', true );
+
+        if ( ! $data && ! $awaiting ) {
             return;
         }
 
+        if ( $awaiting ) {
+            $this->enqueue_live_tracking( $order );
+        }
+
+        $title = $data ? $data['title'] : __( 'Envío Andreani', 'andreani-shipping' );
+
         echo '<section class="woocommerce-shipping-details andreani-shipping-details">';
-        echo '<h2 class="woocommerce-column__title">' . esc_html( $data['title'] ) . '</h2>';
+        echo '<h2 class="woocommerce-column__title">' . esc_html( $title ) . '</h2>';
 
         echo '<dl class="andreani-details-list">';
 
-        if ( $data['has_sucursal'] ) {
+        if ( $data && $data['has_sucursal'] ) {
             echo '<div class="andreani-details-row">';
             echo '<dt>' . esc_html__( 'Punto de retiro', 'andreani-shipping' ) . '</dt>';
             echo '<dd>';
@@ -164,27 +171,61 @@ class Andreani_Order {
             echo '</div>';
         }
 
-        if ( ! empty( $data['orden_id'] ) ) {
+        if ( $data && ! empty( $data['orden_id'] ) ) {
             echo '<div class="andreani-details-row">';
             echo '<dt>' . esc_html__( 'Orden', 'andreani-shipping' ) . '</dt>';
             echo '<dd><code>' . esc_html( $data['orden_id'] ) . '</code></dd>';
             echo '</div>';
         }
 
-        if ( ! empty( $data['tracking_number'] ) ) {
-            echo '<div class="andreani-details-row">';
+        if ( '' !== $display_tracking ) {
+            echo '<div class="andreani-details-row andreani-live-tracking is-ready">';
+            $this->render_tracking_row( $display_tracking, $display_url );
+            echo '</div>';
+        } elseif ( $awaiting ) {
+            echo '<div class="andreani-details-row andreani-live-tracking is-pending">';
             echo '<dt>' . esc_html__( 'N° de seguimiento', 'andreani-shipping' ) . '</dt>';
-            echo '<dd>';
-            echo '<code>' . esc_html( $data['tracking_number'] ) . '</code>';
-            echo '<a href="' . esc_url( $data['tracking_url'] ) . '" target="_blank" rel="noopener" class="andreani-track-link" title="' . esc_attr__( 'Seguir envío', 'andreani-shipping' ) . '">';
-            echo '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 1.892.402 3.13 1.5 4.5L12 22l6.5-7.5c1.098-1.37 1.5-2.608 1.5-4.5a8 8 0 0 0-8-8z"/></svg>';
-            echo '</a>';
-            echo '</dd>';
+            echo '<dd><span class="andreani-pending">' . esc_html__( 'Generando tu número de seguimiento…', 'andreani-shipping' ) . '</span></dd>';
             echo '</div>';
         }
 
         echo '</dl>';
         echo '</section>';
+    }
+
+    private function render_tracking_row( $tracking, $url = '' ) {
+        if ( '' === $url ) {
+            $url = 'https://www.andreani.com/envio/' . rawurlencode( $tracking );
+        }
+        echo '<dt>' . esc_html__( 'N° de seguimiento', 'andreani-shipping' ) . '</dt>';
+        echo '<dd>';
+        echo '<code>' . esc_html( $tracking ) . '</code>';
+        echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener" class="andreani-track-link" title="' . esc_attr__( 'Seguir envío', 'andreani-shipping' ) . '">';
+        echo '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 1.892.402 3.13 1.5 4.5L12 22l6.5-7.5c1.098-1.37 1.5-2.608 1.5-4.5a8 8 0 0 0-8-8z"/></svg>';
+        echo '</a>';
+        echo '</dd>';
+    }
+
+    private function enqueue_live_tracking( $order ) {
+        $handle = 'andreani-tracking-live';
+        if ( wp_script_is( $handle, 'enqueued' ) ) {
+            return;
+        }
+
+        wp_enqueue_script( 'heartbeat' );
+        wp_enqueue_script(
+            $handle,
+            ANDREANI_PLUGIN_URL . 'includes/assets/js/tracking-live.js',
+            array( 'jquery', 'heartbeat' ),
+            ANDREANI_PLUGIN_VERSION,
+            true
+        );
+        wp_localize_script( $handle, 'andreaniTracking', array(
+            'orderId'    => $order->get_id(),
+            'orderKey'   => $order->get_order_key(),
+            'labelReady' => __( 'N° de seguimiento', 'andreani-shipping' ),
+            'trackText'  => __( 'Seguir envío', 'andreani-shipping' ),
+        ) );
     }
 
     public function display_sucursal_in_email( $order, $sent_to_admin, $plain_text ) {

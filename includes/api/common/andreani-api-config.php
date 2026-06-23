@@ -18,12 +18,14 @@ class Andreani_Api_Config {
         $common_endpoints = array(
             'sucursales' => $base_url . '/api/v1/Branch',
             'login'      => $base_url . '/api/v1/Login',
+            'settings'   => $base_url . '/api/v1/Settings',
         );
 
         if ( $client_type === 'pyme' || $client_type === 'middle_market' ) {
             return array_merge( $common_endpoints, array(
                 'cotizacion' => $base_url . '/api/v1/Pyme/rates',
                 'orden'      => $base_url . '/api/v1/Pyme/ShippingRegistration',
+                'etiqueta'   => $base_url . '/api/v1/Pyme/ticket',
             ));
         } else {
             return array_merge( $common_endpoints, array(

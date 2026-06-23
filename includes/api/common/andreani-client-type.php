@@ -78,7 +78,7 @@ class Andreani_Client_Type {
 				'contract_filter_types'    => array(),
 				'contract_display_order'   => array( 'llega hoy', 'estándar', 'sucursal', 'bigger' ),
 				'capabilities' => array(
-					'label_pdf'         => false,
+					'label_pdf'         => true,
 					'manual_tracking'   => true,
 					'payment_step'      => true,
 					'contract_refresh'  => false,
@@ -144,7 +144,7 @@ class Andreani_Client_Type {
 				'contract_filter_types'    => array(),
 				'contract_display_order'   => array( 'llega hoy', 'estándar', 'sucursal', 'bigger' ),
 				'capabilities' => array(
-					'label_pdf'         => false,
+					'label_pdf'         => true,
 					'manual_tracking'   => true,
 					'payment_step'      => true,
 					'contract_refresh'  => false,

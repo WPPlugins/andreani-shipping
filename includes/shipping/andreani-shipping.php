@@ -578,8 +578,25 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					<?php $this->generate_settings_html( $cotizador_fields ); ?>
 				</table>
 			</div>
+
+			<div class="andreani-section">
+				<h3 class="andreani-section-heading andreani-section-heading--with-icon">
+					<span class="andreani-section-heading__icon" aria-hidden="true">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+					</span>
+					<span class="andreani-section-heading__title"><?php esc_html_e( 'Impresión de etiquetas', 'andreani-shipping' ); ?></span>
+				</h3>
+				<p class="andreani-section-description"><?php esc_html_e( 'Elegí el formato en el que se imprimen las etiquetas de tus envíos. Por defecto es A4 con 1 etiqueta por hoja.', 'andreani-shipping' ); ?></p>
+				<p>
+					<button type="button" class="andr-btn andr-btn--secondary andr-btn--sm" id="andreani-print-settings-trigger">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+						<?php esc_html_e( 'Configuración de impresión', 'andreani-shipping' ); ?>
+					</button>
+				</p>
+			</div>
 		</div>
 		<?php
+		require ANDREANI_PLUGIN_DIR . 'includes/admin/views/print-settings-modal.php';
 	}
 
 	private function render_panel_avanzado( $avanzado_fields ) {

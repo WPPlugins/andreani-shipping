@@ -206,7 +206,9 @@ class Andreani_Shipment_Detail_View {
 			$andreani_id_display = (string) $display_tracking;
 		}
 
-		$shipping_status  = Andreani_Shipments_List::compute_shipping_status( $order, (bool) $data['created'], (bool) $data['shipped'] );
+		$shipping_status  = ( is_array( $hydrated_item ) && ! empty( $hydrated_item['shipping_status'] ) )
+			? (string) $hydrated_item['shipping_status']
+			: Andreani_Shipments_List::compute_shipping_status( $order, (bool) $data['created'], (bool) $data['shipped'] );
 		$has_payment_step = $type_info ? $type_info->has_payment_step() : false;
 		$status_config    = Andreani_Shipments_List::get_shipping_status_config( $shipping_status, $has_payment_step );
 		$status_label    = $status_config['label'];
@@ -289,17 +291,64 @@ class Andreani_Shipment_Detail_View {
 		$valor_declarado_formatted = number_format( $valor_declarado_raw, wc_get_price_decimals(), wc_get_price_decimal_separator(), wc_get_price_thousand_separator() );
 		$created_short = $date_created ? $date_created->date_i18n( 'd/m/Y' ) : '—';
 
-		$has_events = is_array( $hydrated_item ) && ! empty( $hydrated_item['events'] );
-		if ( ! empty( $display_tracking ) && $has_events ) {
+		$tracking_updated_iso   = ( is_array( $hydrated_item ) && ! empty( $hydrated_item['tracking_updated_at'] ) ) ? (string) $hydrated_item['tracking_updated_at'] : '';
+		$tracking_updated_short = '' !== $tracking_updated_iso ? date_i18n( 'd/m/Y', strtotime( $tracking_updated_iso ) ) : '';
+
+		$tracking_status = ( is_array( $hydrated_item ) && ! empty( $hydrated_item['tracking_status'] ) )
+			? (string) $hydrated_item['tracking_status']
+			: (string) $order->get_meta( '_order_andreani_tracking_status', true );
+		if ( ! empty( $display_tracking ) && '' !== $tracking_status ) {
 			$icon_clock_big = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
 			$icon_truck     = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>';
+			$icon_store     = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 2-4h16l2 4"/><path d="M4 7v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7"/><path d="M2 7h20"/><path d="M9 21V12h6v9"/></svg>';
 			$icon_flag      = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><rect x="4" y="4" width="16" height="12"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="9.33" y1="4" x2="9.33" y2="16"/><line x1="14.66" y1="4" x2="14.66" y2="16"/></svg>';
+			$icon_x         = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
 
-			$timeline_steps = array(
-				array( 'label' => __( 'Pendiente de ingreso', 'andreani-shipping' ), 'date' => $created_short, 'state' => 'active',  'icon' => $icon_clock_big ),
-				array( 'label' => __( 'En camino', 'andreani-shipping' ),            'date' => '—',           'state' => 'pending', 'icon' => $icon_truck ),
-				array( 'label' => __( 'Entregado', 'andreani-shipping' ),            'date' => '—',           'state' => 'pending', 'icon' => $icon_flag ),
+			// "Listo para retirar" solo existe para sucursal; a domicilio el paso intermedio no aplica.
+			$rank_map     = array( 'pending_entry' => 1, 'in_transit' => 2, 'ready_pickup' => 3, 'delivered' => 4, 'not_delivered' => 4 );
+			$current_rank = isset( $rank_map[ $shipping_status ] ) ? $rank_map[ $shipping_status ] : 1;
+			$is_failed    = ( 'not_delivered' === $shipping_status );
+			$is_sucursal  = false !== strpos( strtolower( (string) $delivery_mode ), 'sucursal' );
+
+			$step_defs = array(
+				array( 'rank' => 1, 'label' => __( 'Pendiente de ingreso', 'andreani-shipping' ), 'icon' => $icon_clock_big ),
+				array( 'rank' => 2, 'label' => __( 'En camino', 'andreani-shipping' ),            'icon' => $icon_truck ),
 			);
+			if ( $is_sucursal ) {
+				$step_defs[] = array( 'rank' => 3, 'label' => __( 'Listo para retirar', 'andreani-shipping' ), 'icon' => $icon_store );
+			}
+			$step_defs[] = $is_failed
+				? array( 'rank' => 4, 'label' => __( 'No entregado', 'andreani-shipping' ), 'icon' => $icon_x )
+				: array( 'rank' => 4, 'label' => __( 'Entregado', 'andreani-shipping' ), 'icon' => $icon_flag );
+
+			$timeline_steps = array();
+			foreach ( $step_defs as $def ) {
+				if ( $def['rank'] < $current_rank ) {
+					$state = 'done';
+				} elseif ( $def['rank'] === $current_rank ) {
+					$state = $is_failed ? 'failed' : 'active';
+				} else {
+					$state = 'pending';
+				}
+
+				// El paso 1 lleva la fecha de creación; el paso ACTIVO, la del último cambio de
+				// estado (trackingUpdatedAt). Los intermedios ya superados quedan sin fecha porque
+				// el back todavía no expone el historial por evento.
+				if ( 1 === $def['rank'] ) {
+					$step_date = $created_short;
+				} elseif ( $def['rank'] === $current_rank && '' !== $tracking_updated_short ) {
+					$step_date = $tracking_updated_short;
+				} else {
+					$step_date = '—';
+				}
+
+				$timeline_steps[] = array(
+					'label' => $def['label'],
+					'date'  => $step_date,
+					'state' => $state,
+					'icon'  => $def['icon'],
+				);
+			}
 
 			$html .= '<section class="andreani-detail__timeline" aria-label="' . esc_attr__( 'Seguimiento del envío', 'andreani-shipping' ) . '">';
 			$html .=   '<h4 class="andreani-detail__section-title andreani-detail__timeline-title">';
@@ -319,7 +368,7 @@ class Andreani_Shipment_Detail_View {
 			}
 			$html .=   '</ol>';
 			$html .=   '<p class="andreani-detail__timeline-note">'
-				. esc_html__( 'La traza detallada del envío estará disponible próximamente.', 'andreani-shipping' )
+				. esc_html__( 'El detalle de fechas por evento estará disponible próximamente.', 'andreani-shipping' )
 				. '</p>';
 			$html .= '</section>';
 		}

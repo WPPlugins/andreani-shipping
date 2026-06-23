@@ -301,6 +301,246 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		return $decoded_response;
 	}
 
+	/**
+	 * Descarga la etiqueta (PDF) de un envío ya creado en Andreani. Genérico para
+	 * todos los segmentos: usa el endpoint 'etiqueta' resuelto por tipo de cliente.
+	 *
+	 * @param int $order_id ID de la orden WooCommerce
+	 * @return array|WP_Error Array con el PDF en base64, o WP_Error
+	 */
+	public function get_etiqueta( $order_id ) {
+		if ( ! $this->validate_order( $order_id ) ) {
+			return new WP_Error(
+				'andreani_order_validation_error',
+				sprintf( 'Orden %d no es válida para envío Andreani', $order_id )
+			);
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return new WP_Error(
+				'andreani_order_not_found',
+				sprintf( 'Orden %d no encontrada', $order_id )
+			);
+		}
+
+		$tracking_number = $this->resolve_tracking_number( $order );
+		if ( empty( $tracking_number ) ) {
+			return new WP_Error(
+				'andreani_order_not_created',
+				sprintf( 'La orden %d no ha sido creada en Andreani', $order_id )
+			);
+		}
+
+		$body = array(
+			'trackingNumbers' => array( $tracking_number ),
+		);
+
+		$headers = array(
+			'Content-Type'  => 'application/json',
+			'X-Auth-Token'  => $this->info_cliente['accessToken'],
+		);
+
+		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['etiqueta'], $body, $headers );
+
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error(
+				'andreani_etiqueta_error',
+				sprintf( 'Error al obtener etiqueta para orden %d: %s', $order_id, $response->get_error_message() )
+			);
+		}
+
+		return array(
+			'success'  => true,
+			'response' => array(
+				'trackingNumber' => $tracking_number,
+				'pdf'            => base64_encode( $response ),
+			),
+		);
+	}
+
+	/**
+	 * Descarga en una sola operación las etiquetas (PDF combinado) de varias órdenes.
+	 * Genérico para todos los segmentos: junta los tracking numbers de las órdenes que
+	 * ya tienen envío creado y hace UNA request al endpoint 'etiqueta'. Las órdenes sin
+	 * tracking se omiten y se reportan al caller para feedback de parciales.
+	 *
+	 * @param int[] $order_ids IDs de órdenes WooCommerce.
+	 * @return array|WP_Error Array con el PDF combinado en base64 + contadores, o WP_Error.
+	 */
+	public function get_etiquetas_bulk( array $order_ids ) {
+		$tracking_numbers = array();
+		$skipped_orders   = array();
+
+		$orders = array();
+		foreach ( $order_ids as $order_id ) {
+			$order = wc_get_order( $order_id );
+			if ( ! $order ) {
+				$skipped_orders[] = $order_id;
+				continue;
+			}
+			$orders[] = $order;
+		}
+
+		$tracking_map = $this->lookup_tracking_numbers( $orders );
+
+		foreach ( $orders as $order ) {
+			$tracking_number = isset( $tracking_map[ (string) $order->get_id() ] ) ? $tracking_map[ (string) $order->get_id() ] : '';
+			if ( '' === $tracking_number ) {
+				$skipped_orders[] = $order->get_id();
+				continue;
+			}
+
+			$tracking_numbers[] = $tracking_number;
+		}
+
+		if ( empty( $tracking_numbers ) ) {
+			return new WP_Error(
+				'andreani_etiquetas_bulk_no_tracking',
+				__( 'Ninguna de las órdenes seleccionadas tiene número de seguimiento todavía.', 'andreani-shipping' )
+			);
+		}
+
+		$body = array(
+			'trackingNumbers' => array_values( $tracking_numbers ),
+		);
+
+		$headers = array(
+			'Content-Type' => 'application/json',
+			'X-Auth-Token' => $this->info_cliente['accessToken'],
+		);
+
+		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['etiqueta'], $body, $headers );
+
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error(
+				'andreani_etiquetas_bulk_error',
+				sprintf(
+					/* translators: %s: error message */
+					__( 'Error al obtener las etiquetas: %s', 'andreani-shipping' ),
+					$response->get_error_message()
+				)
+			);
+		}
+
+		return array(
+			'success'  => true,
+			'response' => array(
+				'pdf'            => base64_encode( $response ),
+				'included'       => count( $tracking_numbers ),
+				'skipped'        => count( $skipped_orders ),
+				'skipped_orders' => $skipped_orders,
+			),
+		);
+	}
+
+	/**
+	 * Resuelve el número de seguimiento de una orden. Corpo lo persiste en el meta
+	 * al alta; pyme/MM lo asocian después y vive en la API — por eso, si el meta
+	 * está vacío, se busca en el back por número de orden.
+	 *
+	 * @param WC_Order $order
+	 * @return string Tracking number, o '' si todavía no está disponible.
+	 */
+	protected function resolve_tracking_number( $order ) {
+		$map = $this->lookup_tracking_numbers( array( $order ) );
+		return isset( $map[ (string) $order->get_id() ] ) ? $map[ (string) $order->get_id() ] : '';
+	}
+
+	/**
+	 * Construye un mapa orderId => trackingNumber para un set de órdenes: toma el meta
+	 * cuando está (corpo) y resuelve el resto (pyme/MM) con UNA sola consulta bulk al back.
+	 *
+	 * @param WC_Order[] $orders
+	 * @return array<string,string>
+	 */
+	protected function lookup_tracking_numbers( array $orders ) {
+		$map      = array();
+		$need_api = array();
+
+		foreach ( $orders as $order ) {
+			$meta = (string) $order->get_meta( '_order_andreani_tracking_number', true );
+			if ( '' !== $meta ) {
+				$map[ (string) $order->get_id() ] = $meta;
+			} else {
+				$need_api[] = (string) $order->get_id();
+			}
+		}
+
+		if ( ! empty( $need_api ) ) {
+			$shipments = Andreani_Shipments_Api::get_instance()->lookup_shipments( $need_api );
+			if ( ! is_wp_error( $shipments ) && is_array( $shipments ) ) {
+				foreach ( $shipments as $shipment ) {
+					if ( ! empty( $shipment['salesOrderNumber'] ) && ! empty( $shipment['trackingNumber'] ) ) {
+						$map[ (string) $shipment['salesOrderNumber'] ] = (string) $shipment['trackingNumber'];
+					}
+				}
+			}
+		}
+
+		return $map;
+	}
+
+	/**
+	 * Obtiene la configuración de impresión de etiquetas de la cuenta. Si el
+	 * merchant nunca guardó una, la API devuelve el default (A4, 1 etiqueta/hoja).
+	 *
+	 * @return array|WP_Error Array con { key, formatoZebra, enviosPerPage }, o WP_Error
+	 */
+	public function get_print_settings() {
+		$headers = array(
+			'Content-Type' => 'application/json',
+			'X-Auth-Token' => $this->info_cliente['accessToken'],
+		);
+
+		$response = Andreani_Utils::make_request( 'GET', $this->api_endpoints['settings'], null, $headers, 0, 15 );
+		$response = Andreani_Api_Response::decode( $response );
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		if ( ! is_array( $response ) || ! isset( $response['response'] ) ) {
+			return new WP_Error( 'andreani_settings_invalid_response', 'Respuesta de configuración no válida.' );
+		}
+
+		return $response['response'];
+	}
+
+	/**
+	 * Persiste la configuración de impresión de etiquetas de la cuenta.
+	 *
+	 * @param int  $key      Formato seleccionado (1=A4 1/hoja, 2=A4 4/hoja, 3=Zebra 10x15)
+	 * @param bool $zebra    true para formato Zebra
+	 * @param int  $per_page Etiquetas por hoja
+	 * @return array|WP_Error Array con la config persistida, o WP_Error
+	 */
+	public function save_print_settings( $key, $zebra, $per_page ) {
+		$headers = array(
+			'Content-Type' => 'application/json',
+			'X-Auth-Token' => $this->info_cliente['accessToken'],
+		);
+
+		$body = array(
+			'key'           => (int) $key,
+			'formatoZebra'  => (bool) $zebra,
+			'enviosPerPage' => (int) $per_page,
+		);
+
+		$response = Andreani_Utils::make_request( 'PATCH', $this->api_endpoints['settings'], $body, $headers );
+		$response = Andreani_Api_Response::decode( $response );
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		if ( ! is_array( $response ) || ! isset( $response['response'] ) ) {
+			return new WP_Error( 'andreani_settings_invalid_response', 'Respuesta de configuración no válida.' );
+		}
+
+		return $response['response'];
+	}
+
 	protected function get_client_info() {
 		return get_option( static::CLIENT_INFO_OPTION, null );
 	}

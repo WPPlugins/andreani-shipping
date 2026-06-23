@@ -78,8 +78,4 @@ class Andreani_Pyme_Api extends Andreani_Base_Api {
 	protected function save_client_info( $data ) {
 		update_option( self::CLIENT_INFO_OPTION, $data );
 	}
-
-	public function get_etiqueta( $order_id ) {
-		return '';
-	}
 }

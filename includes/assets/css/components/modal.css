@@ -157,3 +157,73 @@
 .andr-modal-open {
 	overflow: hidden;
 }
+
+/* --- Configuración de impresión: radios de formato (reusado grilla + settings) --- */
+.andreani-print-settings__intro {
+	margin: 0 0 var(--andr-sp-4);
+}
+
+.andreani-print-settings__loader {
+	display: flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	padding: var(--andr-sp-4) 0;
+	color: var(--andr-color-text-subtle);
+	font-size: var(--andr-text-sm);
+}
+
+.andreani-print-settings__loader .spinner {
+	float: none;
+	margin: 0;
+}
+
+.andreani-print-settings__options {
+	display: flex;
+	flex-direction: column;
+	gap: var(--andr-sp-2);
+	border: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.andreani-print-option {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--andr-sp-3);
+	padding: var(--andr-sp-3) var(--andr-sp-4);
+	border: 1px solid var(--andr-color-border);
+	border-radius: var(--andr-radius-sm);
+	cursor: pointer;
+	transition: border-color var(--andr-transition-fast), background var(--andr-transition-fast);
+}
+
+.andreani-print-option:hover {
+	border-color: var(--andr-color-border-strong);
+	background: var(--andr-color-surface-subtle);
+}
+
+.andreani-print-option__radio {
+	margin: 2px 0 0;
+	flex-shrink: 0;
+}
+
+.andreani-print-option:has(.andreani-print-option__radio:checked) {
+	border-color: var(--andr-color-brand);
+	background: var(--andr-color-brand-subtle);
+}
+
+.andreani-print-option__content {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.andreani-print-option__label {
+	font-weight: var(--andr-fw-medium);
+	color: var(--andr-color-text-strong);
+}
+
+.andreani-print-option__desc {
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-subtle);
+}

@@ -85,19 +85,76 @@ class Andreani_Order_Metabox {
 			return;
 		}
 
-		$data = $this->get_order_shipping_data( $order );
+		$data             = $this->get_order_shipping_data( $order );
+		$data['timeline'] = $this->build_timeline_steps( $data );
 
 		include ANDREANI_PLUGIN_DIR . 'includes/admin/views/metabox-tracking.php';
 	}
 
+	/**
+	 * Mini-timeline logístico para el sidebar. Replica la lógica del detail-view
+	 * (rank_map + map_tracking_status) en versión compacta: 4 pasos
+	 * (Pendiente de ingreso → En camino → [Listo para retirar si sucursal] → Entregado),
+	 * resaltando el paso activo según el tracking_status real. Devuelve [] si todavía
+	 * no hay tracking_status (el template oculta el bloque).
+	 */
+	private function build_timeline_steps( array $data ) {
+		$tracking_status = isset( $data['tracking_status'] ) ? (string) $data['tracking_status'] : '';
+
+		if ( '' === $tracking_status || ! class_exists( 'Andreani_Shipments_List' ) ) {
+			return array();
+		}
+
+		$mapped       = Andreani_Shipments_List::map_tracking_status( $tracking_status );
+		$rank_map     = array( 'pending_entry' => 1, 'in_transit' => 2, 'ready_pickup' => 3, 'delivered' => 4, 'not_delivered' => 4 );
+		$current_rank = isset( $rank_map[ $mapped ] ) ? $rank_map[ $mapped ] : 1;
+		$is_failed    = ( 'not_delivered' === $mapped );
+		$is_sucursal  = ! empty( $data['is_sucursal'] );
+
+		$step_defs = array(
+			array( 'rank' => 1, 'label' => __( 'Ingr.', 'andreani-shipping' ) ),
+			array( 'rank' => 2, 'label' => __( 'Camino', 'andreani-shipping' ) ),
+		);
+		if ( $is_sucursal ) {
+			$step_defs[] = array( 'rank' => 3, 'label' => __( 'Retiro', 'andreani-shipping' ) );
+		}
+		$step_defs[] = array(
+			'rank'  => 4,
+			'label' => $is_failed ? __( 'No entr.', 'andreani-shipping' ) : __( 'Entreg.', 'andreani-shipping' ),
+		);
+
+		$steps = array();
+		foreach ( $step_defs as $def ) {
+			if ( $def['rank'] < $current_rank ) {
+				$state = 'done';
+			} elseif ( $def['rank'] === $current_rank ) {
+				$state = $is_failed ? 'failed' : 'active';
+			} else {
+				$state = 'pending';
+			}
+
+			$steps[] = array(
+				'label' => $def['label'],
+				'state' => $state,
+			);
+		}
+
+		return $steps;
+	}
+
 	private function get_order_shipping_data( $order ) {
-		$order_id     = $order->get_id();
-		$created      = (bool) $order->get_meta( '_order_andreani_created', true );
-		$client_type  = $order->get_meta( '_order_andreani_client_type', true );
-		$tracking     = $order->get_meta( '_order_andreani_tracking_number', true );
-		$pedido_id    = $order->get_meta( '_order_andreani_pedido_id', true );
-		$sucursal     = $order->get_meta( 'sucursal_andreani', true );
-		$retry_count  = (int) $order->get_meta( '_andreani_retry_count', true );
+		$order_id      = $order->get_id();
+		$created       = (bool) $order->get_meta( '_order_andreani_created', true );
+		$client_type   = $order->get_meta( '_order_andreani_client_type', true );
+		$tracking      = $order->get_meta( '_order_andreani_tracking_number', true );
+		$pedido_id     = $order->get_meta( '_order_andreani_pedido_id', true );
+		$sucursal      = $order->get_meta( '_andreani_sucursal_nombre', true );
+		$delivery_mode = (string) $order->get_meta( '_order_andreani_delivery_mode', true );
+		$retry_count   = (int) $order->get_meta( '_andreani_retry_count', true );
+
+		if ( empty( $sucursal ) ) {
+			$sucursal = $order->get_meta( 'sucursal_andreani', true );
+		}
 
 		if ( empty( $client_type ) ) {
 			$client_type = Andreani_Api_Manager::get_client_type();
@@ -110,6 +167,17 @@ class Andreani_Order_Metabox {
 		if ( $created ) {
 			$status       = 'success';
 			$status_label = __( 'Generado', 'andreani-shipping' );
+		}
+
+		$tracking_status       = (string) $order->get_meta( '_order_andreani_tracking_status', true );
+		$tracking_status_label = '';
+		$tracking_status_class = '';
+		if ( '' !== $tracking_status && class_exists( 'Andreani_Shipments_List' ) ) {
+			$has_payment_step      = $type_info ? $type_info->has_payment_step() : false;
+			$mapped                = Andreani_Shipments_List::map_tracking_status( $tracking_status );
+			$status_config         = Andreani_Shipments_List::get_shipping_status_config( $mapped, $has_payment_step );
+			$tracking_status_label = $status_config['label'];
+			$tracking_status_class = $status_config['class'];
 		}
 
 		$identifier       = $tracking;
@@ -137,16 +205,30 @@ class Andreani_Order_Metabox {
 			$recipient_phone = (string) $order->get_billing_phone();
 		}
 
+		$destination_city = (string) $order->get_shipping_city();
+		if ( '' === $destination_city ) {
+			$destination_city = (string) $order->get_billing_city();
+		}
+
+		$is_sucursal = false !== strpos( strtolower( $delivery_mode ), 'sucursal' );
+
 		$data = array(
 			'order_id'         => $order_id,
 			'status'           => $status,
 			'status_label'     => $status_label,
+			'tracking_status'       => $tracking_status,
+			'tracking_status_label' => $tracking_status_label,
+			'tracking_status_class' => $tracking_status_class,
 			'client_type'      => $client_type,
 			'tracking_number'  => $tracking,
+			'display_tracking' => $tracking,
 			'pedido_id'        => $pedido_id,
 			'identifier'       => $identifier,
 			'identifier_label' => $identifier_label,
 			'sucursal'         => $sucursal,
+			'delivery_mode'    => $delivery_mode,
+			'is_sucursal'      => $is_sucursal,
+			'destination_city' => $destination_city,
 			'can_retry'        => ! $created,
 			'can_download'     => $type_info && $type_info->supports_label_pdf() && ! empty( $tracking ),
 			'created'          => $created,
@@ -179,16 +261,27 @@ class Andreani_Order_Metabox {
 			$cache[ $key ] = $this->fetch_api_data( (string) $key );
 		}
 
-		return array_merge( $data, $cache[ $key ] );
+		$merged = array_merge( $data, $cache[ $key ] );
+
+		// Pyme/MM no persisten el tracking_status en el meta (vive en la API): si la
+		// hidratación lo trajo, recalculamos el label/clase del estado logístico.
+		if ( ! empty( $merged['tracking_status'] ) && class_exists( 'Andreani_Shipments_List' ) ) {
+			$type_info        = Andreani_Client_Type::from_id( isset( $merged['client_type'] ) ? $merged['client_type'] : '' );
+			$has_payment_step = $type_info ? $type_info->has_payment_step() : false;
+			$mapped           = Andreani_Shipments_List::map_tracking_status( $merged['tracking_status'] );
+			$config           = Andreani_Shipments_List::get_shipping_status_config( $mapped, $has_payment_step );
+			$merged['tracking_status_label'] = $config['label'];
+			$merged['tracking_status_class'] = $config['class'];
+		}
+
+		return $merged;
 	}
 
 	private function fetch_api_data( $order_id ) {
 		$api = Andreani_Shipments_Api::get_instance();
 
-		if ( ! $api->health_check() ) {
-			return array( 'api_failure' => true );
-		}
-
+		// Sin pre-flight a /health (no existe en el back): el propio get_shipment ya
+		// marca api_failure si el back no responde, igual que la grilla y el detalle.
 		$shipment = $api->get_shipment( $order_id );
 
 		if ( is_wp_error( $shipment ) ) {
@@ -211,6 +304,9 @@ class Andreani_Order_Metabox {
 		}
 		if ( ! empty( $shipment['status'] ) ) {
 			$hydrated['api_status'] = $shipment['status'];
+		}
+		if ( ! empty( $shipment['trackingStatus'] ) ) {
+			$hydrated['tracking_status'] = $shipment['trackingStatus'];
 		}
 
 		return $hydrated;
