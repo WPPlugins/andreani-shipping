@@ -34,6 +34,7 @@ class Andreani_Ajax_Handler {
 		add_action( 'wp_ajax_andreani_products_table', array( $this, 'handle_products_table' ) );
 		add_action( 'wp_ajax_andreani_save_product_dims', array( $this, 'handle_save_product_dims' ) );
 		add_action( 'wp_ajax_andreani_test_quote', array( $this, 'handle_test_quote' ) );
+		add_action( 'wp_ajax_andreani_toggle_tracking_sync', array( $this, 'handle_toggle_tracking_sync' ) );
 
 		Andreani_Shipment_Exporter::get_instance();
 	}
@@ -265,6 +266,30 @@ class Andreani_Ajax_Handler {
 		wp_send_json_success( array(
 			'message' => __( 'Configuración de impresión guardada.', 'andreani-shipping' ),
 			'key'     => $key,
+		) );
+	}
+
+	/**
+	 * Kill-switch del sync de seguimiento en segundo plano desde la grilla. Prende/apaga el
+	 * proceso y (des)agenda el tick, para que el merchant pueda frenarlo sin entrar por FTP.
+	 */
+	public function handle_toggle_tracking_sync() {
+		check_ajax_referer( 'andreani_toggle_tracking_sync', 'nonce' );
+
+		if ( ! $this->user_can_manage_orders() ) {
+			wp_send_json_error( array(
+				'message' => __( 'No tenes permisos para cambiar la sincronización de seguimiento.', 'andreani-shipping' ),
+			), 403 );
+		}
+
+		$enabled = isset( $_POST['enabled'] ) && '1' === (string) $_POST['enabled'];
+		Andreani_Tracking_Sync::set_enabled( $enabled );
+
+		wp_send_json_success( array(
+			'enabled' => Andreani_Tracking_Sync::is_enabled(),
+			'message' => $enabled
+				? __( 'Seguimiento automático activado.', 'andreani-shipping' )
+				: __( 'Seguimiento automático desactivado.', 'andreani-shipping' ),
 		) );
 	}
 

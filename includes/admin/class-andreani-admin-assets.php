@@ -208,6 +208,8 @@ class Andreani_Admin_Assets {
 			'nonce_products_table' => wp_create_nonce( 'andreani_products_table' ),
 			'nonce_save_dims'      => wp_create_nonce( 'andreani_save_product_dims' ),
 			'nonce_test_quote'     => wp_create_nonce( 'andreani_test_quote' ),
+			'nonce_toggle_sync'    => wp_create_nonce( 'andreani_toggle_tracking_sync' ),
+			'tracking_sync_enabled' => class_exists( 'Andreani_Tracking_Sync' ) ? Andreani_Tracking_Sync::is_enabled() : true,
 			'bigger_thresholds'    => class_exists( 'Andreani_Product_Bultos' )
 				? Andreani_Product_Bultos::get_bigger_thresholds()
 				: array( 'weight' => 50, 'sum_sides' => 300, 'max_side' => 165 ),
@@ -261,6 +263,9 @@ class Andreani_Admin_Assets {
 				'save_dims_error'          => __( 'Error al guardar las dimensiones.', 'andreani-shipping' ),
 				'quote_loading'            => __( 'Cotizando...', 'andreani-shipping' ),
 				'quote_error'              => __( 'Error al cotizar.', 'andreani-shipping' ),
+				'sync_on'                  => __( 'Seguimiento automático activado.', 'andreani-shipping' ),
+				'sync_off'                 => __( 'Seguimiento automático desactivado.', 'andreani-shipping' ),
+				'sync_toggle_error'        => __( 'No se pudo cambiar la sincronización. Intentá de nuevo.', 'andreani-shipping' ),
 			),
 		) ) );
 	}

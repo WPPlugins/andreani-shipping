@@ -19,6 +19,8 @@ class Andreani_Tracking_Sync {
 	const BASE_INTERVAL = 600;       // intervalo de arranque del backoff.
 	const MAX_INTERVAL   = 7200;     // tope del backoff (1 chequeo cada 2h) para detectar cambios mas rapido.
 	const ABANDON_AFTER  = 2592000;  // sin cambios en 30 dias -> se cierra.
+	const CHAIN_DELAY    = 60;       // pacing entre lotes encadenados: con cola grande drena mas lento en vez de saturar la DB.
+	const LOCK_TTL       = 300;      // el lock de ejecucion se auto-libera si un run() muere sin limpiarlo.
 
 	const NEXT_META     = '_andreani_poll_next';
 	const INTERVAL_META = '_andreani_poll_interval';
@@ -26,6 +28,9 @@ class Andreani_Tracking_Sync {
 	const DONE_META     = '_andreani_poll_done';
 	const TRACKING_META = '_order_andreani_tracking_number';
 	const STATUS_META   = '_order_andreani_tracking_status';
+
+	const ENABLED_OPTION = 'andreani_tracking_sync_enabled';
+	const LOCK_TRANSIENT = 'andreani_tracking_sync_lock';
 
 	// "No entregado" NO es terminal: la API puede revisitarlo a "Entregado"; lo cierra
 	// el abandono por inactividad, no este array.
@@ -66,6 +71,9 @@ class Andreani_Tracking_Sync {
 		if ( ! function_exists( 'as_has_scheduled_action' ) || ! function_exists( 'as_schedule_recurring_action' ) ) {
 			return;
 		}
+		if ( ! self::is_enabled() ) {
+			return;
+		}
 		if ( as_has_scheduled_action( self::HOOK, array(), self::GROUP ) ) {
 			return;
 		}
@@ -73,10 +81,53 @@ class Andreani_Tracking_Sync {
 	}
 
 	/**
-	 * Procesa UN lote de hasta BATCH ordenes vencidas. Si el lote vino lleno (puede haber
-	 * mas pendientes), se auto-encadena una accion async para drenar sin esperar al proximo tick.
+	 * El sync corre salvo que se lo apague explicitamente (toggle de la grilla). Default ON
+	 * para no cambiar el comportamiento de las tiendas que ya lo tienen andando.
+	 */
+	public static function is_enabled() {
+		return '0' !== get_option( self::ENABLED_OPTION, '1' );
+	}
+
+	/**
+	 * Prende/apaga el sync y sincroniza el estado del scheduler (agenda o limpia el tick).
+	 */
+	public static function set_enabled( $enabled ) {
+		update_option( self::ENABLED_OPTION, $enabled ? '1' : '0' );
+		if ( $enabled ) {
+			self::get_instance()->maybe_schedule();
+		} else {
+			self::unschedule();
+		}
+	}
+
+	/**
+	 * Punto de entrada del hook. Corta si el sync esta apagado y toma un lock para que dos
+	 * ejecuciones no se solapen; el trabajo real esta en run_batch().
 	 */
 	public function run() {
+		if ( ! self::is_enabled() ) {
+			return;
+		}
+
+		// Un solo run() a la vez: evita que el tick recurrente y un lote encadenado se solapen
+		// y vuelvan a presionar la DB en paralelo. El TTL lo auto-libera si un run() muere.
+		if ( get_transient( self::LOCK_TRANSIENT ) ) {
+			return;
+		}
+		set_transient( self::LOCK_TRANSIENT, 1, self::LOCK_TTL );
+
+		try {
+			$this->run_batch();
+		} finally {
+			delete_transient( self::LOCK_TRANSIENT );
+		}
+	}
+
+	/**
+	 * Procesa UN lote de hasta BATCH ordenes vencidas. Si el lote vino lleno (puede haber mas
+	 * pendientes), encadena el proximo con un delay para drenar sin esperar al proximo tick.
+	 */
+	private function run_batch() {
 		$order_ids = $this->due_order_ids();
 		if ( empty( $order_ids ) ) {
 			return;
@@ -105,39 +156,62 @@ class Andreani_Tracking_Sync {
 			$this->apply( $order, isset( $by_order[ (string) $order_id ] ) ? $by_order[ (string) $order_id ] : null );
 		}
 
-		// Lote lleno => probablemente queda mas cola: drenar ya con un loopback en vez de
-		// esperar al proximo tick.
-		if ( count( $order_ids ) >= self::BATCH && function_exists( 'as_enqueue_async_action' ) ) {
-			as_enqueue_async_action( self::HOOK, array(), self::GROUP );
+		// Lote lleno => probablemente queda mas cola. El proximo lote se encadena con un delay
+		// (no async inmediato): con cola grande el sync avanza mas lento pero no satura la DB.
+		if ( count( $order_ids ) >= self::BATCH && function_exists( 'as_schedule_single_action' ) ) {
+			as_schedule_single_action( time() + self::CHAIN_DELAY, self::HOOK, array(), self::GROUP );
 		}
 	}
 
 	/**
 	 * Ordenes a chequear: envio creado, no cerradas, y con el proximo chequeo vencido
 	 * (o sin agendar todavia). Se ordena por fecha y NO por _andreani_poll_next: ordenar
-	 * por esa meta forzaria un INNER JOIN que excluiria justo a las ordenes que aun no la
-	 * tienen (las nuevas). El loopback drena la cola entera, asi que ningun envio queda sin chequear.
+	 * por esa meta excluiria justo a las ordenes que aun no la tienen (las nuevas). El
+	 * loopback drena la cola entera, asi que ningun envio queda sin chequear.
+	 *
+	 * Consulta directa a la tabla de meta segun el store (HPOS o posts). NO usa el argumento
+	 * `meta_query` de wc_get_orders: bajo el store CPT (posts) dispara wc_doing_it_wrong desde
+	 * WC 9.2, y en el sync de fondo eso derivaba en un bucle que saturaba la DB.
 	 *
 	 * @return int[]
 	 */
 	private function due_order_ids() {
-		return wc_get_orders( array(
-			'type'            => 'shop_order',
-			'limit'           => self::BATCH,
-			'return'          => 'ids',
-			'orderby'         => 'date',
-			'order'           => 'ASC',
-			'meta_query'      => array(
-				'relation' => 'AND',
-				array( 'key' => '_order_andreani_created', 'value' => '1' ),
-				array( 'key' => self::DONE_META, 'compare' => 'NOT EXISTS' ),
-				array(
-					'relation' => 'OR',
-					array( 'key' => self::NEXT_META, 'compare' => 'NOT EXISTS' ),
-					array( 'key' => self::NEXT_META, 'value' => time(), 'compare' => '<=', 'type' => 'NUMERIC' ),
-				),
-			),
-		) );
+		global $wpdb;
+
+		// Identificadores de tabla/columna de este whitelist, nunca de input => interpolarlos es seguro.
+		if ( Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) {
+			$orders   = "{$wpdb->prefix}wc_orders";
+			$meta     = "{$wpdb->prefix}wc_orders_meta";
+			$id_col   = 'id';
+			$fk_col   = 'order_id';
+			$type_col = 'type';
+			$date_col = 'date_created_gmt';
+		} else {
+			$orders   = $wpdb->posts;
+			$meta     = $wpdb->postmeta;
+			$id_col   = 'ID';
+			$fk_col   = 'post_id';
+			$type_col = 'post_type';
+			$date_col = 'post_date_gmt';
+		}
+
+		$sql = $wpdb->prepare(
+			"SELECT o.{$id_col} FROM {$orders} o
+			 WHERE o.{$type_col} = 'shop_order'
+			   AND EXISTS     (SELECT 1 FROM {$meta} mc  WHERE mc.{$fk_col}  = o.{$id_col} AND mc.meta_key  = '_order_andreani_created' AND mc.meta_value = '1')
+			   AND NOT EXISTS (SELECT 1 FROM {$meta} md  WHERE md.{$fk_col}  = o.{$id_col} AND md.meta_key  = %s)
+			   AND ( NOT EXISTS (SELECT 1 FROM {$meta} mn  WHERE mn.{$fk_col}  = o.{$id_col} AND mn.meta_key  = %s)
+			         OR EXISTS  (SELECT 1 FROM {$meta} mn2 WHERE mn2.{$fk_col} = o.{$id_col} AND mn2.meta_key = %s AND CAST(mn2.meta_value AS UNSIGNED) <= %d) )
+			 ORDER BY o.{$date_col} ASC
+			 LIMIT %d",
+			self::DONE_META,
+			self::NEXT_META,
+			self::NEXT_META,
+			time(),
+			self::BATCH
+		);
+
+		return array_map( 'intval', $wpdb->get_col( $sql ) );
 	}
 
 	/**

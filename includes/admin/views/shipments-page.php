@@ -16,6 +16,7 @@ $andreani_awaiting_label = $andreani_has_payment
 	? __( 'Por pagar', 'andreani-shipping' )
 	: __( 'Listos', 'andreani-shipping' );
 $andreani_awaiting_count = $andreani_has_payment ? $andreani_stats['awaiting'] : $andreani_stats['ready'];
+$andreani_sync_enabled   = ! class_exists( 'Andreani_Tracking_Sync' ) || Andreani_Tracking_Sync::is_enabled();
 ?>
 <div class="wrap andreani-shipments-wrap" data-async-load="true">
 
@@ -95,6 +96,18 @@ $andreani_awaiting_count = $andreani_has_payment ? $andreani_stats['awaiting'] :
 			</div>
 
 			<div class="andreani-toolbar__utils">
+				<span class="andreani-sync-pill" title="<?php esc_attr_e( 'Actualiza el estado de los envíos automáticamente en segundo plano', 'andreani-shipping' ); ?>">
+					<span class="andreani-sync-pill__label"><?php esc_html_e( 'Seguimiento automático', 'andreani-shipping' ); ?></span>
+					<label class="andreani-sync-switch">
+						<input type="checkbox" role="switch"
+							id="andreani-tracking-sync-toggle"
+							class="andreani-sync-switch__input"
+							<?php checked( $andreani_sync_enabled ); ?>
+							aria-checked="<?php echo $andreani_sync_enabled ? 'true' : 'false'; ?>"
+							aria-label="<?php esc_attr_e( 'Seguimiento automático de envíos', 'andreani-shipping' ); ?>" />
+						<span class="andreani-sync-switch__slider"></span>
+					</label>
+				</span>
 				<button type="button"
 					class="andreani-icon-btn andreani-icon-btn--bordered"
 					id="andreani-print-settings-trigger"

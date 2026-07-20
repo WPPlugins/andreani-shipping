@@ -5,7 +5,7 @@ Copyright: 2025 Andreani.com
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, etiquetas
@@ -304,6 +304,11 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * El checkbox *Forzar carga de assets*: **sigue funcionando** pero casi nunca es necesario. Úsalo solo como último recurso.
 
 == Changelog ==
+
+= 1.6.1 =
+* Fix: La sincronización automática de seguimiento ya no genera advertencias ni sobrecarga la base de datos en tiendas con el almacenamiento de pedidos clásico al usar WooCommerce 9.2 o superior. La consulta de pedidos ahora funciona con ambos modos de almacenamiento (clásico y HPOS)
+* Mejora: Cuando hay muchos envíos por sincronizar, el proceso avanza de forma escalonada para no sobrecargar la tienda
+* Nuevo: Interruptor para activar o desactivar la sincronización automática de seguimiento desde la grilla de envíos
 
 = 1.6.0 =
 * Nuevo: Descarga de etiquetas en PDF para clientes PyME y Middle Market (antes disponible solo para Corporativos)

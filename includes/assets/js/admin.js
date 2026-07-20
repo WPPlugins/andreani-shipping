@@ -2819,6 +2819,56 @@
   };
 
   /* ========================================
+   * TRACKING SYNC TOGGLE (AndreaniTrackingSync)
+   * ======================================== */
+  const AndreaniTrackingSync = {
+    config: window.andreani_admin || {},
+
+    init() {
+      const $input = $('#andreani-tracking-sync-toggle');
+      if (!$input.length) return;
+      const self = this;
+      $input.on('change', function() {
+        self.toggle($(this));
+      });
+    },
+
+    toggle($input) {
+      const self = this;
+      const next = $input.is(':checked');
+      $input.prop('disabled', true);
+
+      $.post(this.config.ajax_url || ajaxurl, {
+        action: 'andreani_toggle_tracking_sync',
+        nonce: this.config.nonce_toggle_sync,
+        enabled: next ? '1' : '0'
+      })
+        .done((res) => {
+          const $wrap = $('.andreani-shipments-wrap').first();
+          if (res && res.success) {
+            const on = !!res.data.enabled;
+            $input.prop('checked', on).attr('aria-checked', on ? 'true' : 'false');
+            AndreaniShipments.showNotice($wrap, res.data.message || (on ? self.t('sync_on') : self.t('sync_off')), 'success');
+          } else {
+            $input.prop('checked', !next).attr('aria-checked', (!next) ? 'true' : 'false');
+            AndreaniShipments.showNotice($wrap, (res && res.data && res.data.message) || self.t('sync_toggle_error'), 'error');
+          }
+        })
+        .fail(() => {
+          $input.prop('checked', !next).attr('aria-checked', (!next) ? 'true' : 'false');
+          AndreaniShipments.showNotice($('.andreani-shipments-wrap').first(), self.t('network_error'), 'error');
+        })
+        .always(() => {
+          $input.prop('disabled', false);
+        });
+    },
+
+    t(key) {
+      return this.config.i18n?.[key] || key;
+    }
+  };
+
+  /* ========================================
    * PRODUCTS GRID (AndreaniProductsGrid)
    * ======================================== */
   const AndreaniProductsGrid = {
@@ -3198,6 +3248,7 @@
     AndreaniAdmin.init();
     AndreaniShipments.init();
     AndreaniPrintSettings.init();
+    AndreaniTrackingSync.init();
     AndreaniTableLoader.init();
     AndreaniInfoBox.init();
     AndreaniTabs.init();
