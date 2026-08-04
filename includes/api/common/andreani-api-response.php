@@ -196,9 +196,9 @@ class Andreani_Api_Response {
 			}
 
 			$weight     = floatval( $product_data->get_weight() );
-			$raw_width  = floatval( $product_data->get_width() );
-			$raw_height = floatval( $product_data->get_height() );
-			$raw_depth  = floatval( $product_data->get_length() );
+			$raw_width  = Andreani_Order_Mapper::convert_dimension_to_cm( $product_data->get_width() );
+			$raw_height = Andreani_Order_Mapper::convert_dimension_to_cm( $product_data->get_height() );
+			$raw_depth  = Andreani_Order_Mapper::convert_dimension_to_cm( $product_data->get_length() );
 
 			if ( $weight <= 0 || $raw_width <= 0 || $raw_height <= 0 || $raw_depth <= 0 ) {
 				return array();
@@ -232,9 +232,9 @@ class Andreani_Api_Response {
 			);
 
 			foreach ( $bultos_adicionales as $bulto ) {
-				$b_raw_width  = floatval( $bulto['width'] );
-				$b_raw_height = floatval( $bulto['height'] );
-				$b_raw_depth  = floatval( $bulto['length'] );
+				$b_raw_width  = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['width'] );
+				$b_raw_height = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['height'] );
+				$b_raw_depth  = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['length'] );
 				$b_weight     = floatval( $bulto['weight'] );
 
 				if ( $b_raw_width <= 0 || $b_raw_height <= 0 || $b_raw_depth <= 0 || $b_weight <= 0 ) {

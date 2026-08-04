@@ -119,9 +119,9 @@ class Andreani_Order_Mapper {
 			}
 
 			$quantity = $item->get_quantity();
-			$width    = $product->get_width() ?: 1;
-			$height   = $product->get_height() ?: 1;
-			$depth    = $product->get_length() ?: 1;
+			$width    = self::convert_dimension_to_cm( $product->get_width() ) ?: 1;
+			$height   = self::convert_dimension_to_cm( $product->get_height() ) ?: 1;
+			$depth    = self::convert_dimension_to_cm( $product->get_length() ) ?: 1;
 			$weight   = $product->get_weight() ?: 1;
 			$price    = $mostrar_sin_decimales ? round( floatval( $product->get_price() ) ) : floatval( $product->get_price() );
 
@@ -161,9 +161,9 @@ class Andreani_Order_Mapper {
 			);
 
 			foreach ( $bultos_adicionales as $bulto ) {
-				$b_width  = floatval( $bulto['width'] ) ?: 1;
-				$b_height = floatval( $bulto['height'] ) ?: 1;
-				$b_depth  = floatval( $bulto['length'] ) ?: 1;
+				$b_width  = self::convert_dimension_to_cm( $bulto['width'] ) ?: 1;
+				$b_height = self::convert_dimension_to_cm( $bulto['height'] ) ?: 1;
+				$b_depth  = self::convert_dimension_to_cm( $bulto['length'] ) ?: 1;
 				$b_weight = floatval( $bulto['weight'] ) ?: 1;
 
 				$products[] = array(
@@ -270,5 +270,60 @@ class Andreani_Order_Mapper {
 		}
 
 		return $weight_in_kg;
+	}
+
+	public static function convert_dimension_to_cm( $dimension ) {
+		$dimension = floatval( $dimension );
+		$wc_unit   = get_option( 'woocommerce_dimension_unit', 'cm' );
+
+		switch ( $wc_unit ) {
+			case 'm':
+				return $dimension * 100;
+			case 'mm':
+				return $dimension / 10;
+			case 'in':
+				return $dimension * 2.54;
+			case 'yd':
+				return $dimension * 91.44;
+			case 'cm':
+			default:
+				return $dimension;
+		}
+	}
+
+	public static function convert_cm_to_dimension_unit( $cm ) {
+		$cm      = floatval( $cm );
+		$wc_unit = get_option( 'woocommerce_dimension_unit', 'cm' );
+
+		switch ( $wc_unit ) {
+			case 'm':
+				return $cm / 100;
+			case 'mm':
+				return $cm * 10;
+			case 'in':
+				return $cm / 2.54;
+			case 'yd':
+				return $cm / 91.44;
+			case 'cm':
+			default:
+				return $cm;
+		}
+	}
+
+	public static function convert_kg_to_weight_unit( $kg ) {
+		$kg      = floatval( $kg );
+		$wc_unit = get_option( 'woocommerce_weight_unit', 'kg' );
+
+		switch ( $wc_unit ) {
+			case 'g':
+				return $kg * 1000;
+			case 'lbs':
+				return $kg / 0.453592;
+			case 'oz':
+				return $kg / 0.0283495;
+			case 'kg':
+			default:
+				return $kg;
+		}
 	}
 }

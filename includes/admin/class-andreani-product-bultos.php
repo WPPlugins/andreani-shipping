@@ -79,16 +79,21 @@ class Andreani_Product_Bultos {
 			}
 		}
 
+		$weight = (float) Andreani_Order_Mapper::convert_weight_to_unit( $weight, 'kg' );
+		$width  = Andreani_Order_Mapper::convert_dimension_to_cm( $width );
+		$height = Andreani_Order_Mapper::convert_dimension_to_cm( $height );
+		$length = Andreani_Order_Mapper::convert_dimension_to_cm( $length );
+
 		$total_weight  = $weight;
 		$max_sum_sides = $width + $height + $length;
 		$max_side      = max( $width, $height, $length );
 
 		$bultos = self::get_bultos( $product_id );
 		foreach ( $bultos as $bulto ) {
-			$bw = (float) $bulto['weight'];
-			$bx = (float) $bulto['width'];
-			$by = (float) $bulto['height'];
-			$bz = (float) $bulto['length'];
+			$bw = (float) Andreani_Order_Mapper::convert_weight_to_unit( $bulto['weight'], 'kg' );
+			$bx = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['width'] );
+			$by = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['height'] );
+			$bz = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['length'] );
 
 			$total_weight += $bw;
 
@@ -109,15 +114,17 @@ class Andreani_Product_Bultos {
 	}
 
 	/**
-	 * Umbrales Bigger expuestos para el JS.
+	 * Umbrales Bigger expuestos para el JS, convertidos a la unidad de la tienda:
+	 * el JS los compara contra lo que el merchant tipea en el formulario, que está
+	 * en esa unidad. Los umbrales canónicos siguen siendo kg/cm.
 	 *
 	 * @return array{weight:float,sum_sides:float,max_side:float}
 	 */
 	public static function get_bigger_thresholds() {
 		return array(
-			'weight'    => (float) Andreani_Api_Config::BIGGER_WEIGHT_KG,
-			'sum_sides' => (float) Andreani_Api_Config::BIGGER_SUM_SIDES_CM,
-			'max_side'  => (float) Andreani_Api_Config::BIGGER_MAX_SIDE_CM,
+			'weight'    => (float) Andreani_Order_Mapper::convert_kg_to_weight_unit( Andreani_Api_Config::BIGGER_WEIGHT_KG ),
+			'sum_sides' => (float) Andreani_Order_Mapper::convert_cm_to_dimension_unit( Andreani_Api_Config::BIGGER_SUM_SIDES_CM ),
+			'max_side'  => (float) Andreani_Order_Mapper::convert_cm_to_dimension_unit( Andreani_Api_Config::BIGGER_MAX_SIDE_CM ),
 		);
 	}
 
