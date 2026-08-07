@@ -930,7 +930,10 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				if ( $hash_cambio ) {
 					$resolved = Andreani_Api_Manager::validate_hash( $hash_andreani, $tipo_cliente );
 					if ( false === $resolved ) {
-						$errors[] = __( 'Error: la Credencial ID ingresada no es válida.', 'andreani-shipping' );
+						$motivo = Andreani_Api_Manager::get_last_validation_error();
+						$errors[] = 'Error: ' . ( is_wp_error( $motivo )
+							? $motivo->get_error_message()
+							: __( 'la Credencial ID ingresada no es válida.', 'andreani-shipping' ) );
 					} else {
 						$this->resolved_client_type = $resolved;
 					}

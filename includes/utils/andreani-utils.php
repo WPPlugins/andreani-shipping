@@ -33,8 +33,10 @@ class Andreani_Utils {
         $endpoint_path = wp_parse_url( $endpoint, PHP_URL_PATH );
         $endpoint_path = $endpoint_path ? basename( $endpoint_path ) : 'unknown';
 
+        // Los errores se registran aunque el modo debug este apagado, pero el body lleva
+        // datos personales del comprador (DNI, email, telefono): solo se adjunta con debug.
         $body_log = '';
-        if ( ! empty( $body ) && 'GET' !== $method ) {
+        if ( ! empty( $body ) && 'GET' !== $method && self::is_debug_mode_enabled() ) {
             $body_log = ' | Body: ' . wp_json_encode( $body );
         }
 
@@ -60,7 +62,7 @@ class Andreani_Utils {
                 $response_body = wp_remote_retrieve_body( $response );
                 $error_detail = self::extract_api_error_message( $response_body );
                 self::andreani_log( "[HTTP] {$method} /{$endpoint_path} - Error {$response_code}: {$error_detail} (intento " . ( $attempt + 1 ) . ", {$elapsed_ms}ms){$body_log}", 'error' );
-                if ( ++$attempt > $retries ) return new WP_Error( 'http_error', "Error HTTP {$response_code}: {$error_detail}" );
+                if ( ++$attempt > $retries ) return new WP_Error( 'http_error', "Error HTTP {$response_code}: {$error_detail}", array( 'status' => $response_code ) );
                 self::sleep_retry($attempt);
                 $start_time = microtime( true );
                 continue;
@@ -167,7 +169,9 @@ class Andreani_Utils {
      * @param string $type Nivel del log (info, error, debug, warning)
      */
     public static function andreani_log( $message, $type = 'debug' ) {
-        if ( ! self::is_debug_mode_enabled() ) {
+        // No condicionar 'error' al Modo Debug: no se puede guardar mientras la credencial
+        // no valide (validate_settings aborta el guardado) y el comercio queda sin registros.
+        if ( 'error' !== $type && ! self::is_debug_mode_enabled() ) {
             return;
         }
 

@@ -16,6 +16,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 	protected $mostrar_sin_decimales;
 	protected $hash_andreani;
 	protected $info_cliente;
+	protected $last_validation_error = null;
 
 	public static function get_instance() {
 		if ( null === static::$instance ) {
@@ -56,7 +57,14 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		return Andreani_Client_Type::from_id( static::$client_type );
 	}
 
+	/**
+	 * Devuelve bool a proposito: los callers usan `if ( ! $api->validate_hash(...) )` y un
+	 * WP_Error es truthy en PHP, asi que devolverlo aca leeria un fallo como exito.
+	 * El motivo viaja aparte, por get_last_validation_error().
+	 */
 	public function validate_hash( $hash ) {
+		$this->last_validation_error = null;
+
 		$headers = array(
 			'Authorization' => $hash,
 			'Content-Type'  => 'application/json',
@@ -67,13 +75,68 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 
 		if ( is_wp_error( $response ) || ! isset( $response['response'] ) ) {
 			$tipo = ucfirst( static::$client_type );
-			Andreani_Utils::andreani_log( "[AUTH] Credencial ID {$tipo} inválida o error de conexión", 'error' );
+			$this->last_validation_error = self::classify_validation_error( $response );
+			Andreani_Utils::andreani_log(
+				"[AUTH] Credencial ID {$tipo} no validada [{$this->last_validation_error->get_error_code()}]: " . $this->last_validation_error->get_error_message(),
+				'error'
+			);
 			return false;
 		}
 
 		$this->save_client_info( $response['response'] );
 		$this->info_cliente = $response['response'];
 		return true;
+	}
+
+	/**
+	 * @return WP_Error|null Motivo del ultimo validate_hash fallido.
+	 */
+	public function get_last_validation_error() {
+		return $this->last_validation_error;
+	}
+
+	/**
+	 * @return WP_Error Motivo del fallo, con el mensaje que se le muestra al comercio.
+	 */
+	protected static function classify_validation_error( $response ) {
+		if ( ! is_wp_error( $response ) ) {
+			return new WP_Error(
+				'andreani_service_error',
+				__( 'Andreani respondió de forma inesperada. Esperá unos minutos y volvé a intentar.', 'andreani-shipping' )
+			);
+		}
+
+		$code = $response->get_error_code();
+
+		// invalid_json = Andreani contesto 2xx con algo que no es JSON: llegamos, responde mal.
+		if ( 'invalid_json' === $code ) {
+			return new WP_Error(
+				'andreani_service_error',
+				__( 'Andreani respondió de forma inesperada. Esperá unos minutos y volvé a intentar.', 'andreani-shipping' )
+			);
+		}
+
+		if ( 'http_error' !== $code ) {
+			return new WP_Error(
+				'andreani_connection_error',
+				__( 'No pudimos conectar con los servidores de Andreani. Verificá que tu servidor permita conexiones salientes hacia woocommerce-api-acom.andreani.com y volvé a intentar. Si el problema persiste, contactate con Andreani: la credencial puede estar bien.', 'andreani-shipping' )
+			);
+		}
+
+		$data   = $response->get_error_data();
+		$status = ( is_array( $data ) && isset( $data['status'] ) ) ? (int) $data['status'] : 0;
+
+		if ( 401 === $status || 403 === $status ) {
+			return new WP_Error(
+				'andreani_invalid_credential',
+				__( 'La Credencial ID no es válida. Generá una nueva desde el portal de Andreani y volvé a pegarla acá.', 'andreani-shipping' )
+			);
+		}
+
+		return new WP_Error(
+			'andreani_service_error',
+			__( 'Los servidores de Andreani no están respondiendo en este momento. Esperá unos minutos y volvé a intentar.', 'andreani-shipping' )
+		);
 	}
 
 	public function get_sucursales( $codigo_postal = '' ) {

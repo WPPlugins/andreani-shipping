@@ -18,6 +18,7 @@ require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-api-utils.php';
 
 class Andreani_Api_Manager {
     private static $api_instance = null;
+    private static $last_validation_error = null;
 
     public static function get_api() {
         if ( null === self::$api_instance ) {
@@ -122,6 +123,8 @@ class Andreani_Api_Manager {
      * @return string|false Tipo resuelto ('pyme'|'middle_market'|'corporativo') o false.
      */
     public static function validate_hash( $hash, $tipo_cliente = null ) {
+        self::$last_validation_error = null;
+
         if ( empty( $tipo_cliente ) ) {
             $tipo_cliente = Andreani_Utils::detect_client_type_from_hash( $hash );
         }
@@ -143,6 +146,7 @@ class Andreani_Api_Manager {
 
         $valid = $temp_api->validate_hash( $hash );
         if ( ! $valid ) {
+            self::$last_validation_error = $temp_api->get_last_validation_error();
             return false;
         }
 
@@ -161,6 +165,13 @@ class Andreani_Api_Manager {
         }
 
         return $tipo_cliente;
+    }
+
+    /**
+     * @return WP_Error|null Motivo del ultimo validate_hash fallido.
+     */
+    public static function get_last_validation_error() {
+        return self::$last_validation_error;
     }
 
     public static function clear_settings_cache() {

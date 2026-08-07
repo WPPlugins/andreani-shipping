@@ -5,7 +5,7 @@ Copyright: 2025 Andreani.com
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.6.2
+Stable tag: 1.6.3
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, etiquetas
@@ -304,6 +304,10 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * El checkbox *Forzar carga de assets*: **sigue funcionando** pero casi nunca es necesario. Úsalo solo como último recurso.
 
 == Changelog ==
+
+= 1.6.3 =
+* Fix: Cuando tu servidor no logra conectarse con Andreani, el plugin ahora te lo dice con claridad en vez de avisarte que la Credencial ID no es válida. Antes las dos situaciones mostraban el mismo mensaje y te mandaban a regenerar una credencial que estaba bien
+* Mejora: Los errores quedan registrados en WooCommerce > Estado > Registros aunque el Modo Debug esté apagado, así podés ver qué falló al configurar la credencial. Los datos de tus compradores se siguen registrando solo con el Modo Debug activo
 
 = 1.6.2 =
 * Fix: El costo del envío ahora respeta la unidad de medida configurada en tu tienda. Si tenías las dimensiones de tus productos cargadas en milímetros, metros o pulgadas, la cotización y el alta del envío se calculaban con un tamaño equivocado y el precio podía salir muy por encima del real. Ahora se convierten solas y no tenés que cambiar nada
