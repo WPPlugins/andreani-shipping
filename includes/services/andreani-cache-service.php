@@ -11,8 +11,12 @@ defined( 'ABSPATH' ) || exit;
 class Andreani_Cache_Service {
 	const TTL_SUCURSALES = 2 * HOUR_IN_SECONDS;
 	const TTL_COTIZACION = 15 * MINUTE_IN_SECONDS;
+	const TTL_SUCURSALES_ORIGEN = 6 * HOUR_IN_SECONDS;
+	const TTL_ORIGEN_DEFAULT    = 6 * HOUR_IN_SECONDS;
 	const PREFIX_SUCURSALES = 'andreani_sucursales_';
 	const PREFIX_COTIZACION = 'andreani_cotizacion_';
+	const PREFIX_SUCURSALES_ORIGEN = 'andreani_suc_origen_';
+	const PREFIX_ORIGEN_DEFAULT    = 'andreani_origen_def_';
 
 	/**
 	 * Obtener resultado cacheado para un método
@@ -137,7 +141,55 @@ class Andreani_Cache_Service {
 	public static function clear_sucursales( $postal_code = '' ) {
 		if ( ! empty( $postal_code ) ) {
 			delete_transient( self::PREFIX_SUCURSALES . $postal_code );
+			return;
 		}
+
+		self::delete_transients_by_prefix( self::PREFIX_SUCURSALES );
+	}
+
+	/**
+	 * Limpiar cache del origen (listado de sucursales de origen + predeterminada).
+	 */
+	public static function clear_origen() {
+		self::delete_transients_by_prefix( self::PREFIX_SUCURSALES_ORIGEN );
+		self::delete_transients_by_prefix( self::PREFIX_ORIGEN_DEFAULT );
+	}
+
+	/**
+	 * Limpiar todas las cotizaciones cacheadas.
+	 */
+	public static function clear_cotizaciones() {
+		self::delete_transients_by_prefix( self::PREFIX_COTIZACION );
+	}
+
+	/**
+	 * @param string $prefix Prefijo de los transients a eliminar.
+	 * @return int Cantidad de transients eliminados.
+	 */
+	private static function delete_transients_by_prefix( $prefix ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No hay API de WP para enumerar transients por prefijo.
+		$names = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+				$wpdb->esc_like( '_transient_' . $prefix ) . '%'
+			)
+		);
+
+		if ( empty( $names ) ) {
+			return 0;
+		}
+
+		$deleted = 0;
+		foreach ( $names as $option_name ) {
+			$transient = substr( $option_name, strlen( '_transient_' ) );
+			if ( delete_transient( $transient ) ) {
+				$deleted++;
+			}
+		}
+
+		return $deleted;
 	}
 
 	/**
@@ -160,6 +212,18 @@ class Andreani_Cache_Service {
 					return self::PREFIX_COTIZACION . self::hash_package( $args[0] );
 				}
 				break;
+
+			case 'get_sucursales_origen':
+				if ( ! empty( $args[0] ) ) {
+					return self::PREFIX_SUCURSALES_ORIGEN . md5( wp_json_encode( array( Andreani_Settings_Service::get( 'hash_andreani', '' ), $args ) ) );
+				}
+				break;
+
+			case 'get_origen_predeterminado':
+				if ( ! empty( $args[0] ) ) {
+					return self::PREFIX_ORIGEN_DEFAULT . md5( wp_json_encode( array( Andreani_Settings_Service::get( 'hash_andreani', '' ), $args ) ) );
+				}
+				break;
 		}
 
 		return null;
@@ -180,6 +244,12 @@ class Andreani_Cache_Service {
 			case 'get_cotizacion':
 				return self::TTL_COTIZACION;
 
+			case 'get_sucursales_origen':
+				return self::TTL_SUCURSALES_ORIGEN;
+
+			case 'get_origen_predeterminado':
+				return self::TTL_ORIGEN_DEFAULT;
+
 			default:
 				return 0;
 		}
@@ -193,6 +263,8 @@ class Andreani_Cache_Service {
 		$key_data = array();
 
 		$key_data['client_type'] = Andreani_Settings_Service::get( 'hash_andreani', '' );
+		$key_data['cp_origen']   = Andreani_Settings_Service::get( 'cp_origen', '' );
+		$key_data['pin_origen']  = class_exists( 'Andreani_Origen' ) ? Andreani_Origen::get_pin() : '';
 
 		if ( isset( $package['destination']['postcode'] ) ) {
 			$key_data['postcode'] = $package['destination']['postcode'];

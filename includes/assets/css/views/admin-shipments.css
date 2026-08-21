@@ -1946,132 +1946,6 @@
 	stroke: var(--andr-color-text-inverse);
 }
 
-.andreani-bulk-shipped__intro {
-	margin: 0 0 var(--andr-sp-4);
-	font-size: var(--andr-text-md);
-	color: var(--andr-color-text-subtle);
-	line-height: 1.5;
-}
-
-.andreani-bulk-shipped__list {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-.andreani-bulk-shipped__loading {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 20px;
-	color: var(--andr-color-text-muted);
-	font-size: var(--andr-text-md);
-}
-
-.andreani-bulk-shipped__loading .spinner {
-	float: none;
-	margin: 0;
-}
-
-.andreani-bulk-shipped__empty {
-	padding: 20px;
-	text-align: center;
-	color: var(--andr-color-text-muted);
-	font-size: var(--andr-text-md);
-}
-
-.andreani-bulk-shipped__item {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 8px 12px;
-	background: var(--andr-color-surface-subtle);
-	border: 1px solid var(--andr-color-border);
-	border-radius: var(--andr-radius-sm);
-	transition: var(--andr-transition-fast);
-}
-
-.andreani-bulk-shipped__item:focus-within {
-	border-color: var(--andr-color-brand);
-	box-shadow: 0 0 0 2px var(--andr-color-brand-subtle);
-}
-
-.andreani-bulk-shipped__item--corpo {
-	background: var(--andr-color-info-subtle);
-	border-color: var(--andr-blue-200);
-}
-
-.andreani-bulk-shipped__order {
-	font-weight: var(--andr-fw-semibold);
-	color: var(--andr-color-text-strong);
-	font-size: var(--andr-text-sm);
-	font-family: var(--andr-font-mono);
-	white-space: nowrap;
-	flex-shrink: 0;
-	padding: 4px 8px;
-	background: var(--andr-color-surface-subtle);
-	border: 1px solid var(--andr-color-border);
-	border-radius: var(--andr-radius-xs);
-	cursor: pointer;
-	transition: background var(--andr-transition-fast), border-color var(--andr-transition-fast);
-}
-
-.andreani-bulk-shipped__order:hover {
-	background: var(--andr-color-brand-subtle);
-	border-color: var(--andr-color-brand);
-}
-
-.andreani-bulk-shipped__order.copied {
-	background: var(--andr-color-success-subtle);
-	border-color: var(--andr-color-success);
-	color: var(--andr-color-success-strong);
-}
-
-.andreani-bulk-shipped__type {
-	font-size: var(--andr-text-xs);
-	font-weight: var(--andr-fw-semibold);
-	padding: 2px 8px;
-	border-radius: var(--andr-radius-pill);
-}
-
-.andreani-bulk-shipped__type--pyme {
-	background: var(--andr-color-brand-subtle);
-	color: var(--andr-color-brand-pressed);
-}
-
-.andreani-bulk-shipped__type--corpo {
-	background: var(--andr-color-info-subtle);
-	color: var(--andr-color-info-strong);
-}
-
-.andreani-bulk-shipped__input {
-	flex: 1;
-	padding: 6px 10px;
-	border: 1px solid var(--andr-color-border-strong);
-	border-radius: var(--andr-radius-xs);
-	font-size: var(--andr-text-sm);
-	font-family: var(--andr-font-mono);
-	transition: var(--andr-transition-fast);
-	background: var(--andr-color-surface);
-}
-
-.andreani-bulk-shipped__input:focus {
-	outline: none;
-	border-color: var(--andr-color-brand);
-	box-shadow: 0 0 0 2px var(--andr-color-brand-subtle);
-}
-
-.andreani-bulk-shipped__input::placeholder {
-	color: var(--andr-color-text-disabled);
-	font-family: var(--andr-font-body);
-}
-
-.andreani-bulk-shipped__tracking-label {
-	font-size: var(--andr-text-xs);
-	color: var(--andr-color-text-muted);
-	white-space: nowrap;
-}
-
 .andreani-modal__corpo-info {
 	background: var(--andr-color-surface-subtle);
 	border: 1px solid var(--andr-color-border);
@@ -3440,6 +3314,17 @@
 	display: inline-flex;
 	gap: var(--andr-sp-2);
 	align-items: center;
+}
+
+.andreani-bulk-bar__actions .andr-btn--ghost {
+	color: #fff;
+	border-color: rgba(255, 255, 255, 0.45);
+}
+
+.andreani-bulk-bar__actions .andr-btn--ghost:hover {
+	background: #fff;
+	color: var(--andr-color-text-strong);
+	border-color: #fff;
 }
 
 .andreani-bulk-bar__close {

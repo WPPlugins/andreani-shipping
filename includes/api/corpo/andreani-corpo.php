@@ -30,11 +30,16 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 
 		$body = array(
 			'cl'                      => $this->info_cliente['cl'],
-			'postal_code_origin'      => $this->cp_origen,
+			'postal_code_origin'      => Andreani_Postcode::normalize( $this->cp_origen ),
 			'postal_code_destination' => $package['destination']['postcode'],
 			'products'                => $products,
 			'Contracts'               => array(),
 		);
+
+		$pin = Andreani_Origen::get_pin();
+		if ( '' !== $pin ) {
+			$body['branch_code_origin'] = $pin;
+		}
 
 		foreach ( $contratos as $contrato ) {
 			$body['Contracts'][] = array(
@@ -62,12 +67,36 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 	protected function assemble_order_body( array $context, Andreani_Contract $contract ) {
 		$destination = $context['destination'];
 
-		return array(
+		$origen = Andreani_Origen::get();
+
+		$origin = array(
+			'postal_code' => Andreani_Postcode::normalize( $this->cp_origen ),
+		);
+
+		$pin = Andreani_Origen::get_pin();
+		if ( '' !== $pin ) {
+			$origin['code_branch'] = $pin;
+		}
+
+		$mapa_direccion = array(
+			'street'   => 'calle',
+			'number'   => 'numero',
+			'floor'    => 'piso',
+			'city'     => 'localidad',
+			'province' => 'provincia',
+		);
+
+		foreach ( $mapa_direccion as $clave_api => $campo ) {
+			$valor = trim( (string) $origen[ $campo ] );
+			if ( '' !== $valor ) {
+				$origin[ $clave_api ] = $valor;
+			}
+		}
+
+		$body = array(
 			'price_shipment' => $context['shipping_total'],
 			'remito'         => $context['remito'],
-			'origin'         => array(
-				'postal_code' => $this->cp_origen,
-			),
+			'origin'         => $origin,
 			'destination'    => array(
 				'street'      => $destination['street'],
 				'number'      => $destination['number'],
@@ -97,6 +126,13 @@ class Andreani_Corpo_Api extends Andreani_Base_Api {
 				'description'     => $contract->get_template(),
 			),
 		);
+
+		$remitente = trim( (string) $origen['remitente_nombre'] );
+		if ( '' !== $remitente ) {
+			$body['sender'] = array( 'name' => $remitente );
+		}
+
+		return $body;
 	}
 
 	/**

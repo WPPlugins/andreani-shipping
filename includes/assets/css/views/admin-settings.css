@@ -688,9 +688,9 @@
 }
 
 /* Cliente info → ahora se renderiza como un "summary card" (check verde + label
- * + email + badge tipo). Vive arriba del form en el panel "Cuenta". La clase
- * .andreani-cliente-info se mantiene como hook JS legacy. */
-.andreani-cliente-info,
+ * + email + badge tipo). Vive arriba del form en el panel "Cuenta".
+ * .andreani-cliente-info es SOLO el hook que el JS usa para ocultar al editar la
+ * credencial: no debe traer estilo propio o pinta de verde lo que la lleve. */
 .andreani-cliente-summary {
 	display: flex;
 	align-items: center;
@@ -739,6 +739,21 @@
 	font-weight: var(--andr-fw-semibold);
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
+}
+
+.andreani-cliente-summary__titular {
+	font-family: var(--andr-font-display);
+	font-size: var(--andr-text-lg);
+	font-weight: var(--andr-fw-semibold);
+	color: var(--andr-color-text-strong);
+	line-height: 1.25;
+	word-break: break-word;
+}
+
+.andreani-cliente-summary__apoyo {
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text-subtle);
+	word-break: break-word;
 }
 
 .andreani-cliente-summary__email {
@@ -2498,7 +2513,8 @@
 /* Cuando hay dos o más secciones apiladas en el mismo panel (ej: tab "Visualización"
  * con Checkout + Cotizador), separarlas con un divider sutil para que se lean como
  * bloques distintos en lugar de un único muro de texto. */
-.andr-tabs__panel[data-panel="visualizacion"] .andreani-section + .andreani-section {
+.andr-tabs__panel[data-panel="checkout"] .andreani-section + .andreani-section,
+.andr-tabs__panel[data-panel="origen"] .andreani-section + .andreani-section {
 	margin-top: var(--andr-sp-6);
 	padding-top: var(--andr-sp-5);
 	border-top: 1px solid var(--andr-color-border);
@@ -2957,4 +2973,338 @@
 .andr-tabs__panel .woocommerce-help-tip:hover {
 	color: var(--andr-color-brand);
 	opacity: 1;
+}
+
+/**
+ * Pestaña "Mi cuenta" — tarjeta de identidad, dirección de origen y selector de
+ * sucursal de origen. Sobre .andr-card / .andr-btn / .andr-badge.
+ */
+
+/* .andreani-cliente-info es el hook que usa el JS para ocultar los datos al cambiar
+   credencial, pero en admin.css trae align-items:center y centra todo el contenido. */
+.andreani-cuenta-datos {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--andr-sp-4);
+}
+
+/* Gana por especificidad: .andreani-cliente-info--hidden se declara antes en esta
+   misma hoja y su display:none quedaria pisado por el display:flex de arriba. */
+.andreani-cuenta-datos.andreani-cliente-info--hidden {
+	display: none;
+}
+
+.andreani-cuenta-identidad__label {
+	margin: 0;
+	font-size: var(--andr-text-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--andr-color-text-muted);
+}
+
+.andreani-cuenta-identidad__titular {
+	margin: 2px 0 0;
+	font-family: var(--andr-font-display);
+	font-size: var(--andr-text-lg);
+	font-weight: var(--andr-fw-semibold);
+	color: var(--andr-color-text-strong);
+}
+
+.andreani-cuenta-identidad__apoyo {
+	margin: 4px 0 0;
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text-subtle);
+}
+
+.andreani-cuenta-mas > summary {
+	cursor: pointer;
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text-subtle);
+	width: fit-content;
+}
+
+.andreani-cuenta-mas[open] > summary {
+	margin-bottom: var(--andr-sp-3);
+}
+
+.andreani-cuenta-card__datos {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: var(--andr-sp-3);
+	margin: 0;
+}
+
+.andreani-cuenta-card__dato dt {
+	margin: 0 0 var(--andr-sp-1);
+	font-size: var(--andr-text-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--andr-color-text-muted);
+}
+
+.andreani-cuenta-card__dato dd {
+	margin: 0;
+	color: var(--andr-color-text-strong);
+	word-break: break-word;
+}
+
+.andreani-cuenta-card__vacio {
+	margin: 0;
+	color: var(--andr-color-text-subtle);
+}
+
+.andreani-cuenta-card__acciones {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--andr-sp-2);
+}
+
+.andreani-origen-aviso {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--andr-sp-2);
+	padding: var(--andr-sp-3);
+	margin-bottom: var(--andr-sp-3);
+	border-radius: var(--andr-radius-sm);
+	background: var(--andr-yellow-50);
+	color: var(--andr-yellow-900);
+}
+
+.andreani-origen-aviso svg {
+	flex: 0 0 auto;
+	width: 18px;
+	height: 18px;
+	margin-top: 2px;
+}
+
+.andreani-origen-traer-fila {
+	display: flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	flex-wrap: wrap;
+	margin: var(--andr-sp-3) 0 0;
+}
+
+.andreani-origen-traer__aviso {
+	font-size: var(--andr-text-sm);
+	color: var(--andr-color-text-subtle);
+}
+
+.andreani-origen-grid {
+	display: grid;
+	grid-template-columns: repeat(6, 1fr);
+	gap: var(--andr-sp-3);
+	margin-top: var(--andr-sp-3);
+}
+
+.andreani-origen-campo--cp,
+.andreani-origen-campo--numero,
+.andreani-origen-campo--piso {
+	grid-column: span 1;
+}
+
+.andreani-origen-campo--calle,
+.andreani-origen-campo--localidad,
+.andreani-origen-campo--provincia {
+	grid-column: span 3;
+}
+
+@media (max-width: 900px) {
+	.andreani-origen-grid {
+		grid-template-columns: repeat(2, 1fr);
+	}
+
+	.andreani-origen-campo--calle,
+	.andreani-origen-campo--localidad,
+	.andreani-origen-campo--provincia {
+		grid-column: span 2;
+	}
+}
+
+.andreani-origen-campo {
+	display: flex;
+	flex-direction: column;
+	gap: var(--andr-sp-1);
+	margin: 0;
+}
+
+.andreani-origen-campo label {
+	font-weight: var(--andr-fw-medium);
+	color: var(--andr-color-text-strong);
+}
+
+.andreani-origen-campo input[type="text"] {
+	width: 100%;
+}
+
+.andreani-origen-campo--remitente {
+	margin-top: var(--andr-sp-3);
+	max-width: 420px;
+}
+
+.andreani-origen-campo__ayuda {
+	color: var(--andr-color-text-muted);
+	font-size: var(--andr-text-sm);
+	line-height: 1.5;
+}
+
+.andreani-origen-sucursales {
+	border: 0;
+	padding: 0;
+	margin: 0;
+}
+
+.andreani-origen-sucursales__lista {
+	display: flex;
+	flex-direction: column;
+	gap: var(--andr-sp-2);
+	margin-top: var(--andr-sp-3);
+	box-sizing: border-box;
+	max-height: 200px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--andr-sp-1);
+	border: 1px solid var(--andr-color-border);
+	border-radius: var(--andr-radius-md);
+	background: var(--andr-color-surface-subtle);
+}
+
+.andreani-origen-buscador {
+	display: flex;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	margin-top: var(--andr-sp-3);
+	padding: 0 var(--andr-sp-3);
+	border: 1px solid var(--andr-color-border);
+	border-radius: var(--andr-radius-sm);
+	background: var(--andr-color-surface);
+}
+
+.andreani-origen-buscador:focus-within {
+	border-color: var(--andr-color-border-focus);
+}
+
+.andreani-origen-buscador__icono {
+	display: inline-flex;
+	flex: 0 0 auto;
+	color: var(--andr-color-text-muted);
+}
+
+.andreani-origen-buscador__icono svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* El admin de WordPress estiliza input[type="search"], que le gana en
+   especificidad a una sola clase: sin el selector de tipo, el input queda con su
+   propio borde adentro del buscador y se ve un marco duplicado. */
+.andreani-origen-buscador input[type="search"].andreani-origen-buscador__input,
+.andreani-origen-buscador input[type="search"].andreani-origen-buscador__input:focus {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+	border: 0;
+	outline: 0;
+	box-shadow: none;
+	background: transparent;
+	padding: var(--andr-sp-2) 0;
+	font-size: var(--andr-text-sm);
+	line-height: 1.4;
+}
+
+.andreani-origen-buscador__contador {
+	flex: 0 0 auto;
+	font-size: var(--andr-text-xs);
+	color: var(--andr-color-text-muted);
+	white-space: nowrap;
+}
+
+/* Doble clase: .andreani-origen-opcion se declara despues en esta hoja y su
+   display:flex pisaria un display:none de una sola clase. */
+.andreani-origen-opcion.andreani-origen-opcion--oculta {
+	display: none;
+}
+
+.andreani-origen-opcion__mapa {
+	flex: 0 0 auto;
+	align-self: center;
+	margin-left: var(--andr-sp-2);
+	font-size: var(--andr-text-xs);
+	white-space: nowrap;
+}
+
+/* Doble clase a propósito: .andr-card impone flex-direction:column y, con una sola
+   clase, el radio queda arriba del texto y cada opción triplica su alto. */
+.andr-card.andreani-origen-opcion {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: var(--andr-sp-2);
+	padding: var(--andr-sp-2) var(--andr-sp-3);
+	cursor: pointer;
+	transition: border-color var(--andr-transition-fast), box-shadow var(--andr-transition-fast);
+	/* Sin esto la lista con max-height comprime cada opción hasta la altura del radio
+	   y .andr-card recorta el texto con su overflow:hidden. */
+	flex: 0 0 auto;
+}
+
+.andreani-origen-opcion:hover {
+	border-color: var(--andr-color-border-strong);
+}
+
+.andreani-origen-opcion:focus-within {
+	border-color: var(--andr-color-border-focus);
+}
+
+.andreani-origen-opcion input[type="radio"] {
+	margin: 0;
+	flex: 0 0 auto;
+}
+
+.andreani-origen-opcion__cuerpo {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.andreani-origen-opcion__titulo {
+	font-size: var(--andr-text-sm);
+	font-weight: var(--andr-fw-semibold);
+	line-height: 1.35;
+	color: var(--andr-color-text-strong);
+}
+
+.andreani-origen-opcion__detalle {
+	font-size: var(--andr-text-xs);
+	line-height: 1.35;
+	color: var(--andr-color-text-subtle);
+}
+
+.andreani-origen-opcion__tag {
+	display: inline-block;
+	margin-left: var(--andr-sp-2);
+	padding: 0 6px;
+	border-radius: var(--andr-radius-pill, 999px);
+	background: var(--andr-color-surface-subtle);
+	border: 1px solid var(--andr-color-border);
+	font-size: var(--andr-text-xs);
+	font-weight: var(--andr-fw-medium);
+	color: var(--andr-color-text-subtle);
+	text-transform: none;
+	vertical-align: middle;
+}
+
+.andreani-origen-estado {
+	margin: 0;
+	padding: var(--andr-sp-3);
+	border-radius: var(--andr-radius-sm);
+	background: var(--andr-color-surface-subtle);
+	color: var(--andr-color-text-subtle);
+}
+
+.andreani-origen-estado--error {
+	background: var(--andr-red-50);
+	color: var(--andr-red-800);
 }

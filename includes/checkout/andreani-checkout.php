@@ -622,10 +622,17 @@ class Andreani_Checkout {
         return $sucursal_code;
     }
 
+    /**
+     * Valida el formato de un DNI (7 u 8 dígitos, tolera puntos y espacios).
+     */
+    public static function is_valid_dni( $value ) {
+        $dni = preg_replace( '/[.\s]/', '', (string) $value );
+
+        return (bool) preg_match( '/^\d{7,8}$/', $dni );
+    }
+
     private function validate_dni( $dni ) {
-        $dni = preg_replace( '/[.\s]/', '', $dni );
-        
-        return preg_match( '/^\d{7,8}$/', $dni );
+        return self::is_valid_dni( $dni );
     }
 
     public function validate_sucursal_field() {

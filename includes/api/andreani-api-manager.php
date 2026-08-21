@@ -7,6 +7,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once ANDREANI_PLUGIN_DIR . 'includes/services/andreani-settings-service.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/services/andreani-cache-service.php';
+require_once ANDREANI_PLUGIN_DIR . 'includes/origen/class-andreani-origen.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/andreani-api-interface.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-client-type.php';
 require_once ANDREANI_PLUGIN_DIR . 'includes/api/common/andreani-contract.php';

@@ -159,6 +159,70 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 	}
 
 	/**
+	 * Sucursales habilitadas como ORIGEN para un código postal, ordenadas por cercanía
+	 * tal como las devuelve el back.
+	 *
+	 * @param string      $codigo_postal Código postal de la tienda.
+	 * @param string|null $lat           Latitud opcional para afinar la cercanía.
+	 * @param string|null $lng           Longitud opcional para afinar la cercanía.
+	 * @return array|WP_Error { options, details } o WP_Error.
+	 */
+	public function get_sucursales_origen( $codigo_postal = '', $lat = null, $lng = null ) {
+		if ( empty( $codigo_postal ) ) {
+			return new WP_Error( 'invalid_postal_code', 'Debe proporcionar un Código Postal para obtener las sucursales de origen.' );
+		}
+
+		$codigo_postal = Andreani_Postcode::normalize( $codigo_postal );
+
+		$headers = array(
+			'Content-Type' => 'application/json',
+			'X-Auth-Token' => $this->get_access_token(),
+		);
+
+		$query = array(
+			'postalCode' => $codigo_postal,
+		);
+
+		if ( null !== $lat && '' !== $lat ) {
+			$query['lat'] = $lat;
+		}
+		if ( null !== $lng && '' !== $lng ) {
+			$query['lng'] = $lng;
+		}
+
+		$url      = add_query_arg( $query, $this->api_endpoints['sucursales_origen'] );
+		$response = Andreani_Utils::make_request( 'GET', $url, null, $headers, 0, 15 );
+		$response = Andreani_Api_Response::decode( $response );
+
+		return Andreani_Api_Response::process_sucursales( $response );
+	}
+
+	/**
+	 * Sucursal que Andreani asigna hoy por defecto para un código postal.
+	 *
+	 * @param string $codigo_postal Código postal de la tienda.
+	 * @return array|WP_Error { codigo, descripcion, direccion, ... } o WP_Error.
+	 */
+	public function get_origen_predeterminado( $codigo_postal = '' ) {
+		if ( empty( $codigo_postal ) ) {
+			return new WP_Error( 'invalid_postal_code', 'Debe proporcionar un Código Postal para obtener la sucursal de origen predeterminada.' );
+		}
+
+		$codigo_postal = Andreani_Postcode::normalize( $codigo_postal );
+
+		$headers = array(
+			'Content-Type' => 'application/json',
+			'X-Auth-Token' => $this->get_access_token(),
+		);
+
+		$url      = add_query_arg( 'postalCode', $codigo_postal, $this->api_endpoints['origen_default'] );
+		$response = Andreani_Utils::make_request( 'GET', $url, null, $headers, 0, 15 );
+		$response = Andreani_Api_Response::decode( $response );
+
+		return Andreani_Api_Response::process_origen_predeterminado( $response );
+	}
+
+	/**
 	 * Obtener cotización de envío (Template Method)
 	 * Las clases hijas deben implementar build_cotizacion_body()
 	 *
@@ -604,6 +668,51 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		return $response['response'];
 	}
 
+	/**
+	 * Envía a Andreani desde dónde despacha la tienda, para que quede en la cuenta
+	 * y no sólo en esta instalación de WordPress.
+	 *
+	 * @param array  $origen Origen persistido (ver Andreani_Origen::get()).
+	 * @param string $cp     Código postal de origen.
+	 * @return array|WP_Error Origen persistido por la API, o WP_Error.
+	 */
+	public function save_origen( $origen, $cp ) {
+		if ( empty( $this->info_cliente['accessToken'] ) ) {
+			return new WP_Error( 'andreani_origen_sin_token', 'La cuenta todavía no tiene una sesión válida.' );
+		}
+
+		$headers = array(
+			'Content-Type' => 'application/json',
+			'X-Auth-Token' => $this->info_cliente['accessToken'],
+		);
+
+		$fijada = Andreani_Origen::MODO_FIJADA === $origen['modo'];
+
+		$body = array(
+			'calle'          => (string) $origen['calle'],
+			'numero'         => (string) $origen['numero'],
+			'piso'           => (string) $origen['piso'],
+			'localidad'      => (string) $origen['localidad'],
+			'provincia'      => (string) $origen['provincia'],
+			'codigoPostal'   => (string) $cp,
+			'remitente'        => (string) $origen['remitente_nombre'],
+			'sucursalAsignada' => $fijada ? (string) $origen['sucursal_codigo'] : '',
+		);
+
+		$response = Andreani_Utils::make_request( 'PATCH', $this->api_endpoints['settings_origen'], $body, $headers, 0, 15 );
+		$response = Andreani_Api_Response::decode( $response );
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		if ( ! is_array( $response ) || ! isset( $response['response'] ) ) {
+			return new WP_Error( 'andreani_origen_invalid_response', 'Respuesta de origen no válida.' );
+		}
+
+		return $response['response'];
+	}
+
 	protected function get_client_info() {
 		return get_option( static::CLIENT_INFO_OPTION, null );
 	}
@@ -704,21 +813,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			$order->update_meta_data( '_order_andreani_contract_number', sanitize_text_field( $contract->get_number() ) );
 		}
 
-		$has_origin_meta = (string) $order->get_meta( '_order_andreani_sucursal_origen_nombre', true );
-		if ( '' === $has_origin_meta && ! empty( $this->cp_origen ) ) {
-			$sucursales = $this->get_sucursales( $this->cp_origen );
-			if ( ! is_wp_error( $sucursales ) && ! empty( $sucursales['details'] ) ) {
-				$first_code   = array_key_first( $sucursales['details'] );
-				$first_branch = $sucursales['details'][ $first_code ];
-				$order->update_meta_data( '_order_andreani_sucursal_origen_codigo', sanitize_text_field( (string) $first_code ) );
-				if ( ! empty( $first_branch['descripcion'] ) ) {
-					$order->update_meta_data( '_order_andreani_sucursal_origen_nombre', sanitize_text_field( (string) $first_branch['descripcion'] ) );
-				}
-				if ( ! empty( $first_branch['direccion'] ) ) {
-					$order->update_meta_data( '_order_andreani_sucursal_origen_direccion', sanitize_text_field( (string) $first_branch['direccion'] ) );
-				}
-			}
-		}
+		$this->save_origin_meta( $order );
 
 		$order->save();
 
@@ -726,6 +821,33 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			"[ORDEN #{$order_id}] Creada exitosamente en Andreani {$type_info->label()} - {$type_info->tracking_log_label()}: {$identifier}",
 			'info'
 		);
+	}
+
+	/**
+	 * Metadatos del origen impreso en la etiqueta. Se reescriben en cada alta:
+	 * una re-alta con otra configuración tiene que reflejar la sucursal nueva.
+	 *
+	 * @param WC_Order $order
+	 */
+	protected function save_origin_meta( $order ) {
+		$pin = class_exists( 'Andreani_Origen' ) ? Andreani_Origen::get_pin() : '';
+
+		if ( '' === $pin ) {
+			$order->update_meta_data( '_order_andreani_sucursal_origen_codigo', '' );
+			$order->update_meta_data(
+				'_order_andreani_sucursal_origen_nombre',
+				__( 'Automática — asignada por Andreani', 'andreani-shipping' )
+			);
+			$order->update_meta_data( '_order_andreani_sucursal_origen_direccion', '' );
+			return;
+		}
+
+		$origen = Andreani_Origen::get();
+		$nombre = '' !== (string) $origen['sucursal_nombre'] ? (string) $origen['sucursal_nombre'] : $pin;
+
+		$order->update_meta_data( '_order_andreani_sucursal_origen_codigo', sanitize_text_field( $pin ) );
+		$order->update_meta_data( '_order_andreani_sucursal_origen_nombre', sanitize_text_field( $nombre ) );
+		$order->update_meta_data( '_order_andreani_sucursal_origen_direccion', sanitize_text_field( (string) $origen['sucursal_direccion'] ) );
 	}
 
 	protected static function validate_recipient( array $recipient ) {

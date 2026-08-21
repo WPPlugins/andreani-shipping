@@ -21,11 +21,18 @@ class Andreani_Middle_Market_Api extends Andreani_Base_Api {
 		if ( empty( $products ) ) {
 			return null;
 		}
-		return array(
-			'postal_code_origin'      => $this->cp_origen,
+		$body = array(
+			'postal_code_origin'      => Andreani_Postcode::normalize( $this->cp_origen ),
 			'postal_code_destination' => $package['destination']['postcode'],
 			'products'                => $products,
 		);
+
+		$pin = Andreani_Origen::get_pin();
+		if ( '' !== $pin ) {
+			$body['branch_code_origin'] = $pin;
+		}
+
+		return $body;
 	}
 
 	protected function get_contract_for_delivery_mode( $delivery_mode ) {
@@ -49,14 +56,21 @@ class Andreani_Middle_Market_Api extends Andreani_Base_Api {
 	protected function assemble_order_body( array $context, Andreani_Contract $contract ) {
 		$destination = $context['destination'];
 
+		$origin = array(
+			'postal_code' => Andreani_Postcode::normalize( $this->cp_origen ),
+		);
+
+		$pin = Andreani_Origen::get_pin();
+		if ( '' !== $pin ) {
+			$origin['code_branch'] = $pin;
+		}
+
 		return array(
 			'contract'       => array(
 				'id_contract' => $contract->get_id(),
 			),
 			'price_shipment' => $context['shipping_total'],
-			'origin'         => array(
-				'postal_code' => $this->cp_origen,
-			),
+			'origin'         => $origin,
 			'destination'    => array(
 				'street'      => $destination['street'],
 				'number'      => $destination['number'],

@@ -64,6 +64,9 @@ class Andreani_Order_Mapper {
 		if ( empty( $dni ) ) {
 			$dni = $order->get_meta( '_billing_dni' );
 		}
+		if ( empty( $dni ) ) {
+			$dni = self::get_blocks_dni( $order, $use_shipping );
+		}
 
 		$phone = '';
 		if ( $use_shipping && method_exists( $order, 'get_shipping_phone' ) ) {
@@ -80,6 +83,40 @@ class Andreani_Order_Mapper {
 			'dni'          => $dni,
 			'email'        => $order->get_billing_email(),
 		);
+	}
+
+	private static function get_blocks_dni( $order, $use_shipping ) {
+		$groups = $use_shipping ? array( 'shipping', 'billing' ) : array( 'billing', 'shipping' );
+
+		foreach ( $groups as $group ) {
+			$dni = self::get_blocks_field( $order, 'andreani/dni', $group );
+			if ( '' !== $dni ) {
+				return $dni;
+			}
+		}
+
+		return '';
+	}
+
+	private static function get_blocks_field( $order, $key, $group ) {
+		$package = '\Automattic\WooCommerce\Blocks\Package';
+		$service = '\Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields';
+
+		if ( class_exists( $package ) && class_exists( $service ) && method_exists( $package, 'container' ) ) {
+			try {
+				$fields = call_user_func( array( $package, 'container' ) )->get( $service );
+				if ( is_object( $fields ) && method_exists( $fields, 'get_field_from_object' ) ) {
+					$value = $fields->get_field_from_object( $key, $order, $group );
+					if ( is_scalar( $value ) && '' !== trim( (string) $value ) ) {
+						return trim( (string) $value );
+					}
+				}
+			} catch ( \Throwable $e ) {
+				Andreani_Utils::andreani_log( '[ORDEN] No se pudo leer el campo ' . $key . ' del checkout por bloques: ' . $e->getMessage(), 'warning' );
+			}
+		}
+
+		return trim( (string) $order->get_meta( '_wc_' . $group . '/' . $key, true ) );
 	}
 
 	public static function get_branch_code_for_order( $order_id ) {

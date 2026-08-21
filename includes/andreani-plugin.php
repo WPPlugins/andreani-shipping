@@ -27,6 +27,7 @@ class Andreani_Plugin {
     private function includes() {
         $files = array(
             'includes/utils/andreani-utils.php',
+            'includes/origen/class-andreani-origen.php',
             'includes/class-andreani-upgrader.php',
             'includes/services/andreani-settings-service.php',
             'includes/services/andreani-cache-service.php',
@@ -35,6 +36,7 @@ class Andreani_Plugin {
             'includes/assets/class-andreani-core-assets.php',
             'includes/checkout/andreani-checkout.php',
             'includes/checkout/class-andreani-sucursales-ajax.php',
+            'includes/blocks/class-andreani-blocks.php',
             'includes/order/andreani-order.php',
             'includes/order/class-andreani-tracking-poll.php',
             'includes/order/class-andreani-tracking-sync.php',
@@ -60,6 +62,7 @@ class Andreani_Plugin {
                 'includes/admin/class-andreani-shipments-hydrator.php',
                 'includes/admin/class-andreani-order-metabox.php',
                 'includes/admin/class-andreani-ajax-handler.php',
+                'includes/admin/class-andreani-origen-ajax.php',
                 'includes/admin/class-andreani-admin-assets.php',
             );
 
@@ -74,8 +77,35 @@ class Andreani_Plugin {
         }
     }
 
+    /**
+     * Manda a Andreani el origen que dejó marcado el upgrader. Corre una sola vez,
+     * fuera del upgrade, para que actualizar el plugin no dispare requests HTTP.
+     */
+    public function maybe_push_origen() {
+        if ( ! class_exists( 'Andreani_Origen' ) ) {
+            return;
+        }
+
+        if ( 'yes' !== get_option( Andreani_Origen::OPTION_PUSH_PENDIENTE, '' ) ) {
+            return;
+        }
+
+        if ( wp_doing_ajax() || wp_doing_cron() ) {
+            return;
+        }
+
+        $lock = 'andreani_origen_push_lock';
+        if ( get_transient( $lock ) ) {
+            return;
+        }
+        set_transient( $lock, 1, 15 * MINUTE_IN_SECONDS );
+
+        Andreani_Origen::push_a_andreani();
+    }
+
     public function init() {
         add_action( 'admin_init', array( 'Andreani_Upgrader', 'maybe_upgrade' ) );
+        add_action( 'admin_init', array( $this, 'maybe_push_origen' ), 20 );
         Andreani_Upgrader::register_admin_notices();
 
         // Invalidacion del cache de stats de envios. Hookeado a nivel global porque
@@ -121,6 +151,10 @@ class Andreani_Plugin {
 
         if ( class_exists( 'Andreani_Core_Assets' ) ) {
             Andreani_Core_Assets::get_instance();
+        }
+
+        if ( class_exists( 'Andreani_Blocks' ) ) {
+            Andreani_Blocks::get_instance();
         }
 
         $this->init_frontend_classes();
@@ -179,6 +213,10 @@ class Andreani_Plugin {
 
         if ( class_exists( 'Andreani_Ajax_Handler' ) ) {
             Andreani_Ajax_Handler::get_instance();
+        }
+
+        if ( class_exists( 'Andreani_Origen_Ajax' ) ) {
+            Andreani_Origen_Ajax::get_instance();
         }
 
         if ( class_exists( 'Andreani_Admin_Assets' ) ) {

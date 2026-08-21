@@ -16,9 +16,12 @@ class Andreani_Api_Config {
         $base_url = self::get_api_base_url();
 
         $common_endpoints = array(
-            'sucursales' => $base_url . '/api/v1/Branch',
-            'login'      => $base_url . '/api/v1/Login',
-            'settings'   => $base_url . '/api/v1/Settings',
+            'sucursales'        => $base_url . '/api/v1/Branch',
+            'sucursales_origen' => $base_url . '/api/v1/Branch/origin',
+            'origen_default'    => $base_url . '/api/v1/Branch/default-origin',
+            'login'          => $base_url . '/api/v1/Login',
+            'settings'       => $base_url . '/api/v1/Settings',
+            'settings_origen' => $base_url . '/api/v1/Settings/origin',
         );
 
         if ( $client_type === 'pyme' || $client_type === 'middle_market' ) {

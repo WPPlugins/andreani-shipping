@@ -54,34 +54,15 @@ class Andreani_Api_Response {
 			}
 
 			$descripcion = isset( $sucursal['Descripcion'] ) ? $sucursal['Descripcion'] : '';
-			$localidad   = isset( $sucursal['Direccion']['Localidad'] ) ? $sucursal['Direccion']['Localidad'] : '';
-			$provincia   = isset( $sucursal['Direccion']['Provincia'] ) ? $sucursal['Direccion']['Provincia'] : '';
-			$calle       = isset( $sucursal['Direccion']['Calle'] ) ? $sucursal['Direccion']['Calle'] : '';
-			$numero      = isset( $sucursal['Direccion']['Numero'] ) ? $sucursal['Direccion']['Numero'] : '';
-			$cp          = isset( $sucursal['Direccion']['CodigoPostal'] ) ? $sucursal['Direccion']['CodigoPostal'] : '';
 
 			$options[ $key ] = $descripcion;
 
-			$address_parts = array();
-			if ( ! empty( $calle ) && ! empty( $numero ) ) {
-				$address_parts[] = $calle . ' ' . $numero;
-			} elseif ( ! empty( $calle ) ) {
-				$address_parts[] = $calle;
-			}
-
-			if ( ! empty( $localidad ) ) {
-				$address_parts[] = $localidad;
-			} elseif ( ! empty( $provincia ) ) {
-				$address_parts[] = $provincia;
-			}
-
-			if ( ! empty( $cp ) ) {
-				$address_parts[] = 'CP ' . $cp;
-			}
-
-			$details[ $key ] = array(
-				'descripcion' => $descripcion,
-				'direccion'   => implode( ', ', $address_parts ),
+			$details[ $key ] = array_merge(
+				array(
+					'descripcion' => $descripcion,
+					'direccion'   => self::format_branch_address( $sucursal ),
+				),
+				self::extract_branch_extras( $sucursal )
 			);
 		}
 
@@ -96,6 +77,136 @@ class Andreani_Api_Response {
 			'options' => $options,
 			'details' => $details,
 		);
+	}
+
+	/**
+	 * Normaliza la sucursal que Andreani asigna por defecto para un código postal.
+	 * Tolera que venga suelta, dentro de `data` o como primer elemento de una lista.
+	 *
+	 * @param array|WP_Error $response Respuesta ya decodificada.
+	 * @return array|WP_Error { codigo, descripcion, direccion, ... } o WP_Error.
+	 */
+	public static function process_origen_predeterminado( $response ) {
+		if ( is_wp_error( $response ) ) {
+			Andreani_Utils::andreani_log( '[ORIGEN] Error al obtener la sucursal predeterminada: ' . $response->get_error_message(), 'error' );
+			return new WP_Error( 'origen_default_error', 'No se pudo obtener la sucursal de origen predeterminada.' );
+		}
+
+		if ( ! is_array( $response ) || ! isset( $response['response'] ) ) {
+			return new WP_Error( 'origen_default_invalid_response', 'Respuesta de sucursal predeterminada no válida.' );
+		}
+
+		$branch = $response['response'];
+
+		if ( is_array( $branch ) && isset( $branch['data'] ) ) {
+			$branch = $branch['data'];
+		}
+
+		// La API la devuelve envuelta: response.data.sucursal.
+		if ( is_array( $branch ) && isset( $branch['sucursal'] ) && is_array( $branch['sucursal'] ) ) {
+			$branch = $branch['sucursal'];
+		}
+
+		if ( is_array( $branch ) && isset( $branch[0] ) ) {
+			$branch = $branch[0];
+		}
+
+		if ( ! is_array( $branch ) || empty( $branch ) ) {
+			return new WP_Error( 'origen_default_empty', 'Andreani no devolvió una sucursal de origen predeterminada.' );
+		}
+
+		$codigo = self::pick_field( $branch, array( 'Codigo', 'codigo', 'code' ) );
+
+		if ( '' === $codigo ) {
+			return new WP_Error( 'origen_default_empty', 'Andreani no devolvió una sucursal de origen predeterminada.' );
+		}
+
+		return array_merge(
+			array(
+				'codigo'      => $codigo,
+				'descripcion' => self::pick_field( $branch, array( 'Descripcion', 'descripcion', 'description' ) ),
+				'direccion'   => self::format_branch_address( $branch ),
+			),
+			self::extract_branch_extras( $branch )
+		);
+	}
+
+	/**
+	 * @param array $branch Sucursal cruda de la API.
+	 * @return string Dirección legible (calle número, localidad, CP).
+	 */
+	private static function format_branch_address( $branch ) {
+		$direccion = isset( $branch['Direccion'] ) && is_array( $branch['Direccion'] )
+			? $branch['Direccion']
+			: ( isset( $branch['direccion'] ) && is_array( $branch['direccion'] ) ? $branch['direccion'] : array() );
+
+		$calle     = self::pick_field( $direccion, array( 'Calle', 'calle' ) );
+		$numero    = self::pick_field( $direccion, array( 'Numero', 'numero' ) );
+		$localidad = self::pick_field( $direccion, array( 'Localidad', 'localidad' ) );
+		$provincia = self::pick_field( $direccion, array( 'Provincia', 'provincia' ) );
+		$cp        = self::pick_field( $direccion, array( 'CodigoPostal', 'codigoPostal' ) );
+
+		$address_parts = array();
+		if ( '' !== $calle && '' !== $numero ) {
+			$address_parts[] = $calle . ' ' . $numero;
+		} elseif ( '' !== $calle ) {
+			$address_parts[] = $calle;
+		}
+
+		if ( '' !== $localidad ) {
+			$address_parts[] = $localidad;
+		} elseif ( '' !== $provincia ) {
+			$address_parts[] = $provincia;
+		}
+
+		if ( '' !== $cp ) {
+			$address_parts[] = 'CP ' . $cp;
+		}
+
+		return implode( ', ', $address_parts );
+	}
+
+	/**
+	 * Campos que el back sumó para el origen configurable. Retrocompatible:
+	 * si la respuesta todavía no los trae, quedan vacíos.
+	 *
+	 * @param array $branch Sucursal cruda de la API.
+	 * @return array
+	 */
+	private static function extract_branch_extras( $branch ) {
+		$coordenadas = array();
+		foreach ( array( 'coordenadas', 'Coordenadas' ) as $clave ) {
+			if ( isset( $branch[ $clave ] ) && is_array( $branch[ $clave ] ) ) {
+				$coordenadas = $branch[ $clave ];
+				break;
+			}
+		}
+
+		return array(
+			'id_api'      => self::pick_field( $branch, array( 'idApi', 'IdApi', 'id_api' ) ),
+			'tipo'        => self::pick_field( $branch, array( 'tipo', 'Tipo' ) ),
+			'horario'     => self::pick_field( $branch, array( 'horarioDeAtencion', 'HorarioDeAtencion' ) ),
+			'coordenadas' => $coordenadas,
+		);
+	}
+
+	/**
+	 * @param array $data  Estructura donde buscar.
+	 * @param array $keys  Nombres aceptados, en orden de preferencia.
+	 * @return string Valor escalar encontrado, o ''.
+	 */
+	private static function pick_field( $data, array $keys ) {
+		if ( ! is_array( $data ) ) {
+			return '';
+		}
+
+		foreach ( $keys as $key ) {
+			if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ) {
+				return (string) $data[ $key ];
+			}
+		}
+
+		return '';
 	}
 
 	public static function process_cotizacion( $response ) {

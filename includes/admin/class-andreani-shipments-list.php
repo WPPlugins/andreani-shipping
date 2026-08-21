@@ -120,14 +120,27 @@ class Andreani_Shipments_List extends WP_List_Table {
 		// la selección (descargar etiqueta, re-empaquetar, etc.) sin volver a
 		// pegarle al server. Los nombres `data-*` son convención del frontend.
 		return sprintf(
-			'<input type="checkbox" name="order_ids[]" value="%s" data-status="%s" data-has-tracking="%s" data-shipped="%s" data-has-error="%s" data-client-type="%s" />',
+			'<input type="checkbox" name="order_ids[]" value="%s" data-status="%s" data-has-tracking="%s" data-shipped="%s" data-has-error="%s" data-client-type="%s" data-payment-pending="%s" />',
 			esc_attr( $item['order_id'] ),
 			esc_attr( isset( $item['shipping_status'] ) ? $item['shipping_status'] : '' ),
 			! empty( $item['display_tracking'] ) ? '1' : '0',
 			! empty( $item['shipped'] ) ? '1' : '0',
 			! empty( $item['last_error'] ) ? '1' : '0',
-			esc_attr( isset( $item['client_type'] ) ? $item['client_type'] : '' )
+			esc_attr( isset( $item['client_type'] ) ? $item['client_type'] : '' ),
+			self::is_payment_pending( $item ) ? '1' : '0'
 		);
+	}
+
+	private static function is_payment_pending( $item ) {
+		$type_info = Andreani_Client_Type::from_id( isset( $item['client_type'] ) ? $item['client_type'] : '' );
+		if ( ! $type_info || ! $type_info->has_payment_step() ) {
+			return false;
+		}
+
+		$shipping_status = isset( $item['shipping_status'] ) ? $item['shipping_status'] : '';
+		$payment_status  = isset( $item['payment_status'] ) ? $item['payment_status'] : '';
+
+		return self::SHIPPING_STATUS_PACKAGED === $shipping_status && self::PAYMENT_STATUS_PENDING === $payment_status;
 	}
 
 	public function column_order_number( $item ) {
@@ -376,6 +389,17 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 	public function column_actions( $item ) {
 		$actions = array();
+
+		if ( self::is_payment_pending( $item ) ) {
+			$actions[] = sprintf(
+				'<a href="%s" target="_blank" rel="noopener" class="andr-btn andr-btn--icon andr-btn--ghost andr-btn--sm andreani-action--pay" title="%s" aria-label="%s">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+				</a>',
+				esc_url( ANDREANI_PYME_HISTORIAL_URL ),
+				esc_attr__( 'Pagar en Andreani Pymes', 'andreani-shipping' ),
+				esc_attr__( 'Pagar', 'andreani-shipping' )
+			);
+		}
 
 		if ( ! empty( $item['display_tracking'] ) ) {
 			$tracking_url = 'https://www.andreani.com/envio/' . rawurlencode( $item['display_tracking'] );

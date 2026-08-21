@@ -3,9 +3,9 @@ License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.8
-Tested up to: 6.8
+Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.6.3
+Stable tag: 1.6.4
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, etiquetas
@@ -18,15 +18,14 @@ Plugin **oficial de Andreani** para integrar sus servicios de envío en tu tiend
 
 **Disponible exclusivamente para tiendas con zonas de envío en Argentina.** Funciona para clientes **PyME, Corporativos y Middle Market**.
 
-= Novedades de la versión 1.6.0 =
+= Novedades de la versión 1.6.4 =
 
-* **Etiquetas para clientes PyME y Middle Market** — antes era exclusivo de Corporativos; ahora todos pueden descargar la etiqueta en PDF.
-* **Formato de impresión configurable** — elegí A4 o etiqueta térmica (Zebra) y la cantidad de etiquetas por página.
-* **Descarga masiva de etiquetas** — seleccioná varios envíos en la grilla y descargá todas las etiquetas de una sola vez.
-* **Seguimiento en tiempo real** — el número de seguimiento aparece en el pedido apenas Andreani lo genera, sin recargar la página.
-* **Estado logístico automático** — el envío muestra su estado real (pendiente de ingreso, en camino, listo para retirar, entregado, no entregado) y se sincroniza solo.
-* **Panel "Ver mis productos"** — revisá el peso y las dimensiones de tus productos, encontrá rápido los que no tienen esos datos cargados (los que no pueden cotizar) y probá la cotización por código postal para confirmar que todo funcione.
-* **Detalle del pedido rediseñado** — con línea de tiempo del envío y estado de pago siempre al día.
+* **Pestaña "Mi cuenta"** — los datos de tu cuenta de Andreani, la dirección desde la que despachás y la sucursal de origen, todo en un solo lugar.
+* **Sucursal de origen a tu elección** — fijá la sucursal desde la que salen tus envíos; si no elegís ninguna, Andreani la sigue asignando por tu código postal, igual que antes.
+* **Tu tienda como remitente** — la etiqueta vuelve a mostrar el nombre y la dirección de tu tienda; el nombre se precarga con el de tu empresa en Andreani y lo podés editar.
+* **Checkout por bloques de WooCommerce** — soporte nativo: el selector de sucursal de retiro y el DNI se integran solos, sin configurar nada. El checkout clásico sigue igual.
+* **Botón "Pagar"** — desde la grilla de envíos vas directo al portal de Andreani Pymes a pagar los envíos pendientes.
+* **Códigos postales en formato CPA** — un código postal de origen como C1425ABC ya no rompe el alta de los envíos.
 
 = Qué podés hacer =
 
@@ -35,6 +34,7 @@ Plugin **oficial de Andreani** para integrar sus servicios de envío en tu tiend
 * Método de envío "Andreani Envios" integrado en las zonas de WooCommerce.
 * Cálculo de tarifas en tiempo real durante el checkout.
 * Selección de sucursales Andreani para envíos Puerta a Sucursal.
+* Funciona con el checkout clásico y con el checkout por bloques de WooCommerce: el selector de sucursal y el DNI se integran solos.
 * Cotizador opcional en la página de producto.
 * Envío gratis configurable por monto mínimo y por modo de entrega.
 
@@ -43,7 +43,14 @@ Plugin **oficial de Andreani** para integrar sus servicios de envío en tu tiend
 * Generación automática de la orden de envío al confirmar el pedido.
 * Grilla administrativa para gestionar todos los envíos desde un solo lugar.
 * Reintento de envíos que no se pudieron generar.
+* Botón "Pagar" para ir al portal de Andreani Pymes a pagar los envíos pendientes, desde la grilla.
 * Exportación a CSV de los envíos.
+
+**Origen y remitente**
+
+* Pestaña "Mi cuenta" con los datos de tu cuenta de Andreani, la dirección desde la que despachás y la sucursal de origen.
+* Sucursal de origen fijable, o automática por tu código postal.
+* La etiqueta sale con el nombre y la dirección de tu tienda como remitente.
 
 **Etiquetas**
 
@@ -67,6 +74,7 @@ Plugin **oficial de Andreani** para integrar sus servicios de envío en tu tiend
 
 * Compatible con Elementor, Divi, Bricks y otros page builders.
 * Compatible con HPOS (High-Performance Order Storage) de WooCommerce.
+* Compatible de forma nativa con el checkout por bloques (Gutenberg / WC Blocks) y con el checkout clásico.
 * API pública para desarrolladores (ver sección "Para desarrolladores").
 
 = Antes de empezar =
@@ -150,7 +158,7 @@ Sí, el plugin es totalmente compatible con HPOS de WooCommerce.
 
 = ¿Funciona con el checkout de bloques (Gutenberg / WC Blocks)? =
 
-El checkout clásico tiene soporte completo. Para el checkout de bloques se usa el modo manual con shortcodes; la integración nativa por Store API está planificada para una versión futura.
+Sí. Desde 1.6.4 el soporte es nativo y automático: el selector de sucursal de retiro y el campo DNI se integran solos en el checkout por bloques, sin configurar nada. El checkout clásico y el modo manual con shortcodes siguen funcionando igual que antes.
 
 = ¿Cómo activo los logs para diagnosticar un problema? =
 
@@ -183,6 +191,14 @@ Este plugin se conecta a las APIs de Andreani para obtener información de enví
 - Al consultar sucursales disponibles para envíos a sucursal
 - Al generar una orden de envío después de una compra exitosa
 - Al descargar la etiqueta de un envío y al consultar su estado de seguimiento
+- Al configurar la sucursal de origen desde el panel de administración
+
+**Endpoints adicionales consultados desde el panel de administración:**
+- `GET https://woocommerce-api-acom.andreani.com/api/v1/Branch/origin?postalCode={cp}` — lista las sucursales habilitadas como origen para el código postal de la tienda, para que elijas desde cuál despachás. Se consulta solo en la pantalla de configuración del método de envío.
+- `GET https://woocommerce-api-acom.andreani.com/api/v1/Branch/default-origin?postalCode={cp}` — informa qué sucursal asigna hoy Andreani para el código postal de la tienda. Se consulta solo en la pantalla de configuración del método de envío.
+- `PATCH https://woocommerce-api-acom.andreani.com/api/v1/Settings/origin` — al guardar la configuración con la credencial vinculada, informa a Andreani desde dónde despacha la tienda: calle, número, piso, localidad, provincia, código postal de origen, nombre del remitente y, si la fijaste, el código de la sucursal de origen. Se envía solo desde el panel de administración; si Andreani no responde, se reintenta más tarde.
+
+Los dos `GET` reciben únicamente el código postal de origen de la tienda y la credencial de autenticación; el `PATCH` envía además la dirección de origen y el nombre del remitente descritos arriba. No se envían datos de compradores ni de pedidos.
 
 
 **Términos y condiciones:** https://www.andreani.com/terminos-y-condiciones
@@ -288,7 +304,7 @@ El nonce legacy se remueve en una versión mayor futura.
 
 * **Classic WooCommerce Checkout**: soporte completo en modo `auto` o `manual`.
 * **Elementor / Divi / Bricks / Beaver Builder / Breakdance / Oxygen / cualquier builder futuro**: modo `manual` con shortcodes. Funciona sin configuración adicional.
-* **WC Blocks Checkout (Gutenberg)**: sin soporte nativo en 1.5.x (requiere integración por Store API — planificada para una versión mayor futura).
+* **WC Blocks Checkout (Gutenberg)**: soporte nativo desde 1.6.4 (selector de sucursal y DNI integrados por Store API, sin configuración).
 
 = Migración desde 1.4.x =
 
@@ -304,6 +320,17 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * El checkbox *Forzar carga de assets*: **sigue funcionando** pero casi nunca es necesario. Úsalo solo como último recurso.
 
 == Changelog ==
+
+= 1.6.4 =
+* Nuevo: Pestaña "Mi cuenta" — los datos de tu cuenta de Andreani, la dirección desde la que despachás y la sucursal de origen, todo en un solo lugar
+* Nuevo: Podés fijar la sucursal desde la que salen tus envíos. Si no elegís ninguna, Andreani la sigue asignando por tu código postal, igual que antes
+* Fix: La etiqueta vuelve a mostrar el nombre y la dirección de tu tienda como remitente. Antes salía el titular de la cuenta de Andreani y la dirección de una sucursal. El nombre lo configurás en "Mi cuenta" y se precarga con el de tu empresa en Andreani
+* Mejora: La sucursal de origen que se ve en el detalle del pedido ahora es la que realmente se usó en el alta, y se actualiza si volvés a generar el envío
+* Fix: Un código postal de origen en formato CPA (ej: C1425ABC) ya no rompe el alta de los envíos con un error que parecía de contratos
+* Nuevo: Soporte nativo del checkout por bloques de WooCommerce. El selector de sucursal de retiro y el campo DNI se integran solos, sin configurar nada; el checkout clásico sigue igual
+* Mejora: El plugin declara compatibilidad con el checkout por bloques (ya no aparece como incompatible en WooCommerce)
+* Nuevo: Botón "Pagar" en la grilla de envíos (en la barra de acciones y en cada envío pendiente de pago) que te lleva al portal de Andreani Pymes para pagar los envíos generados
+* Mejora: Se quita la acción masiva "Marcar enviados" de la grilla; el estado se sincroniza solo desde la 1.6.0
 
 = 1.6.3 =
 * Fix: Cuando tu servidor no logra conectarse con Andreani, el plugin ahora te lo dice con claridad en vez de avisarte que la Credencial ID no es válida. Antes las dos situaciones mostraban el mismo mensaje y te mandaban a regenerar una credencial que estaba bien
@@ -424,6 +451,9 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * Versión inicial publicada en el repositorio de WordPress
 
 == Upgrade Notice ==
+
+= 1.6.4 =
+Nueva pestaña "Mi cuenta" con la dirección de origen y la posibilidad de fijar la sucursal desde la que despachás, y soporte nativo del checkout por bloques de WooCommerce (el selector de sucursal y el DNI se integran solos). Si no configurás nada, tus envíos siguen funcionando exactamente igual que hasta ahora.
 
 = 1.6.0 =
 Etiquetas para clientes PyME y Middle Market, formato de impresión configurable (A4 o térmica), descarga masiva y seguimiento en tiempo real con estado logístico automático. La actualización es transparente.

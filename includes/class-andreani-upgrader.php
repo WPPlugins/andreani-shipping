@@ -12,11 +12,18 @@ class Andreani_Upgrader {
 	 */
 	const DB_VERSION_OPTION = 'andreani_db_version';
 
+	/**
+	 * Lock del run de migraciones: dos pestañas de admin abiertas disparan
+	 * `admin_init` en paralelo y ejecutarían las rutinas dos veces.
+	 */
+	const UPGRADE_LOCK_KEY = 'andreani_upgrade_lock';
+
 	private static $upgrades = array(
 		'1.4.0' => 'upgrade_1_4_0',
 		'1.4.5' => 'upgrade_1_4_5',
 		'1.5.0' => 'upgrade_1_5_0',
 		'1.5.2' => 'upgrade_1_5_2',
+		'1.6.4' => 'upgrade_1_6_4',
 	);
 
 	public static function maybe_upgrade() {
@@ -26,8 +33,18 @@ class Andreani_Upgrader {
 			return;
 		}
 
-		self::run_pending_upgrades( $db_version );
-		update_option( self::DB_VERSION_OPTION, ANDREANI_PLUGIN_VERSION, false );
+		if ( get_transient( self::UPGRADE_LOCK_KEY ) ) {
+			return;
+		}
+
+		set_transient( self::UPGRADE_LOCK_KEY, 1, 5 * MINUTE_IN_SECONDS );
+
+		try {
+			self::run_pending_upgrades( $db_version );
+			update_option( self::DB_VERSION_OPTION, ANDREANI_PLUGIN_VERSION, false );
+		} finally {
+			delete_transient( self::UPGRADE_LOCK_KEY );
+		}
 	}
 
 	private static function run_pending_upgrades( $from_version ) {
@@ -557,5 +574,80 @@ class Andreani_Upgrader {
 		}
 
 		Andreani_Utils::andreani_log( "[UPGRADE 1.5.2] {$migrated_count} instancia(s) con tipo_cliente persistido", 'info' );
+	}
+
+	/**
+	 * Migración v1.6.4: prepara el origen configurable.
+	 *
+	 * Siembra la dirección de origen desde los datos de la tienda, deja el modo en
+	 * automático y normaliza el `cp_origen` de cada instancia (un CPA crudo rompe
+	 * el alta contra Andreani). NO fija ninguna sucursal: el comportamiento de las
+	 * tiendas que no configuren nada tiene que quedar idéntico al de 1.6.3.
+	 *
+	 * 100% offline — no hace requests HTTP.
+	 */
+	private static function upgrade_1_6_4() {
+		global $wpdb;
+
+		$sembrado = false;
+		if ( class_exists( 'Andreani_Origen' ) ) {
+			$sembrado = Andreani_Origen::seed_from_woocommerce();
+
+			$origen = Andreani_Origen::get();
+			if ( Andreani_Origen::MODO_AUTO !== $origen['modo'] && '' === (string) $origen['sucursal_codigo'] ) {
+				Andreani_Origen::save( array( 'modo' => Andreani_Origen::MODO_AUTO ) );
+			}
+
+			// Sin request: solo deja la marca para que el envio salga despues del upgrade.
+			Andreani_Origen::marcar_push_pendiente();
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$instances = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT option_name, option_value
+				FROM {$wpdb->options}
+				WHERE option_name LIKE %s
+				AND option_name LIKE %s",
+				'woocommerce_andreani_%',
+				'%_settings'
+			)
+		);
+
+		$normalizadas = 0;
+		$revisadas    = 0;
+
+		if ( ! empty( $instances ) ) {
+			foreach ( $instances as $row ) {
+				$settings = maybe_unserialize( $row->option_value );
+				if ( ! is_array( $settings ) || ! isset( $settings['cp_origen'] ) ) {
+					continue;
+				}
+
+				$revisadas++;
+
+				$actual     = (string) $settings['cp_origen'];
+				$normalizado = Andreani_Postcode::normalize( $actual );
+
+				if ( $normalizado === $actual ) {
+					continue;
+				}
+
+				$settings['cp_origen'] = $normalizado;
+				update_option( $row->option_name, $settings, false );
+				$normalizadas++;
+			}
+		}
+
+		if ( class_exists( 'Andreani_Api_Manager' ) ) {
+			Andreani_Api_Manager::clear_settings_cache();
+		}
+
+		$sembrado_label = $sembrado ? 'sí' : 'no';
+		Andreani_Utils::andreani_log(
+			"[UPGRADE 1.6.4] Origen preparado en modo automático. Dirección sembrada desde la tienda: {$sembrado_label}. " .
+			"Instancias revisadas: {$revisadas}, CP origen normalizados: {$normalizadas}",
+			'info'
+		);
 	}
 }
