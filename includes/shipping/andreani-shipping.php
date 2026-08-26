@@ -1276,6 +1276,15 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		}
 
 		$cp_origen = Andreani_Postcode::normalize( $this->get_post_field( $post_data, $prefix . 'cp_origen' ) );
+
+		if ( ! array_key_exists( $prefix . 'cp_origen', $post_data ) ) {
+			$cp_origen = Andreani_Postcode::normalize( $this->get_option( 'cp_origen', '' ) );
+
+			if ( '' === $cp_origen ) {
+				$cp_origen = Andreani_Postcode::normalize( get_option( 'woocommerce_store_postcode', '' ) );
+			}
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verificado por WooCommerce en el formulario de configuración
 		$_POST[ $prefix . 'cp_origen' ] = $cp_origen;
 
@@ -1435,10 +1444,14 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			}
 		}
 
-		if ( empty( $cp_origen ) ) {
-			$errors[] = __( 'Error: El campo Código Postal Origen (*) es obligatorio.', 'andreani-shipping' );
-		} elseif ( ! Andreani_Postcode::is_valid( $cp_origen ) ) {
-			$errors[] = __( 'Error: El Código Postal Origen no tiene un formato válido. Debe ser 4 dígitos (ej: 1425) o formato CPA (ej: C1425ABC).', 'andreani-shipping' );
+		// La pestaña Origen no renderiza el campo hasta que hay credencial guardada, asi que en la
+		// primera configuracion el CP no viaja en el POST: exigirlo ahi traba la instalacion entera.
+		if ( array_key_exists( $prefix . 'cp_origen', $post_data ) ) {
+			if ( empty( $cp_origen ) ) {
+				$errors[] = __( 'Error: El campo Código Postal Origen (*) es obligatorio.', 'andreani-shipping' );
+			} elseif ( ! Andreani_Postcode::is_valid( $cp_origen ) ) {
+				$errors[] = __( 'Error: El Código Postal Origen no tiene un formato válido. Debe ser 4 dígitos (ej: 1425) o formato CPA (ej: C1425ABC).', 'andreani-shipping' );
+			}
 		}
 
 		return $errors;

@@ -5,7 +5,7 @@ Copyright: 2025 Andreani.com
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.6.4
+Stable tag: 1.6.5
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, etiquetas
@@ -321,6 +321,9 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 
 == Changelog ==
 
+= 1.6.5 =
+* Fix: Validación incorrecta en la configuración del plugin
+
 = 1.6.4 =
 * Nuevo: Pestaña "Mi cuenta" — los datos de tu cuenta de Andreani, la dirección desde la que despachás y la sucursal de origen, todo en un solo lugar
 * Nuevo: Podés fijar la sucursal desde la que salen tus envíos. Si no elegís ninguna, Andreani la sigue asignando por tu código postal, igual que antes
@@ -451,6 +454,9 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * Versión inicial publicada en el repositorio de WordPress
 
 == Upgrade Notice ==
+
+= 1.6.5 =
+Corrige una validación incorrecta en la configuración del plugin.
 
 = 1.6.4 =
 Nueva pestaña "Mi cuenta" con la dirección de origen y la posibilidad de fijar la sucursal desde la que despachás, y soporte nativo del checkout por bloques de WooCommerce (el selector de sucursal y el DNI se integran solos). Si no configurás nada, tus envíos siguen funcionando exactamente igual que hasta ahora.
