@@ -8,12 +8,12 @@
 	align-items: center;
 	justify-content: center;
 	gap: var(--andr-sp-1);
-	padding: 3px 10px;
+	padding: var(--andr-sp-1) var(--andr-sp-3);
 	font-family: var(--andr-font-body);
-	font-size: var(--andr-text-sm);
-	font-weight: var(--andr-fw-medium);
-	line-height: 1.2;
-	letter-spacing: 0;
+	font-size: var(--andr-text-xs);
+	font-weight: var(--andr-fw-semibold);
+	line-height: 1.4;
+	letter-spacing: 0.02em;
 	border-radius: var(--andr-radius-pill);
 	background: var(--andr-color-surface-muted);
 	color: var(--andr-color-text-strong);
@@ -30,24 +30,9 @@
 	display: block;
 }
 
-.andr-service-icon {
-	display: inline-block;
-	width: 18px;
-	height: 18px;
-	flex-shrink: 0;
-	margin-inline-end: var(--andr-sp-1);
-	vertical-align: middle;
-}
-
-.andr-badge .andr-service-icon {
-	width: 16px;
-	height: 16px;
-	margin-inline-end: 0;
-}
-
 .andr-badge--pyme {
 	background: var(--andr-color-brand-subtle);
-	color: var(--andr-color-brand-strong);
+	color: var(--andr-red-500);
 }
 
 .andr-badge--corpo {
@@ -92,7 +77,7 @@
 
 .andr-badge--sm {
 	padding: 2px var(--andr-sp-2);
-	font-size: var(--andr-text-xs);
+	font-size: 10px;
 }
 
 .andr-badge--sm svg,
@@ -102,8 +87,8 @@
 }
 
 .andr-badge--lg {
-	padding: var(--andr-sp-1) var(--andr-sp-4);
-	font-size: var(--andr-text-md);
+	padding: var(--andr-sp-2) var(--andr-sp-4);
+	font-size: var(--andr-text-sm);
 }
 
 .andr-badge--outline {

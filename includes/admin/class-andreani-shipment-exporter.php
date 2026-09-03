@@ -17,7 +17,6 @@ class Andreani_Shipment_Exporter {
 	use Andreani_Ajax_Helpers_Trait;
 
 	const QUERY_LIMIT = 5000;
-	const CHUNK_SIZE  = 500;
 
 	private static $instance = null;
 
@@ -41,20 +40,20 @@ class Andreani_Shipment_Exporter {
 			), 403 );
 		}
 
-		$order_ids = $this->query_order_ids( $this->parse_filters() );
+		$orders = $this->query_orders( $this->parse_filters() );
 
-		if ( empty( $order_ids ) ) {
+		if ( empty( $orders ) ) {
 			wp_send_json_error( array(
 				'message' => __( 'No hay envíos para exportar.', 'andreani-shipping' ),
 			), 400 );
 		}
 
-		$csv = $this->build_csv( $order_ids );
+		$csv = $this->build_csv( $orders );
 
 		wp_send_json_success( array(
 			'csv'      => $csv,
 			'filename' => 'andreani-envios-' . gmdate( 'Y-m-d' ) . '.csv',
-			'count'    => count( $order_ids ),
+			'count'    => count( $orders ),
 		) );
 	}
 
@@ -68,33 +67,64 @@ class Andreani_Shipment_Exporter {
 		);
 	}
 
-	private function query_order_ids( $filters ) {
+	private function query_orders( $filters ) {
 		$args = array(
 			'type'          => 'shop_order',
-			'return'        => 'ids',
 			'limit'         => self::QUERY_LIMIT,
 			'orderby'       => 'date',
 			'order'         => 'DESC',
 			'andreani_only' => true,
 		);
 
-		$date_created = Andreani_Shipments_List::date_created_arg( $filters['date_from'], $filters['date_to'] );
-		if ( '' !== $date_created ) {
-			$args['date_created'] = $date_created;
+		if ( '' !== $filters['date_from'] ) {
+			$args['date_after'] = $filters['date_from'];
+		}
+		if ( '' !== $filters['date_to'] ) {
+			$args['date_before'] = $filters['date_to'];
 		}
 
+		$meta_conditions = array();
+
 		if ( '' !== $filters['search'] ) {
-			if ( ctype_digit( $filters['search'] ) && strlen( $filters['search'] ) <= 8 ) {
+			if ( is_numeric( $filters['search'] ) ) {
 				$args['post__in'] = array( absint( $filters['search'] ) );
 			} else {
-				$ids              = Andreani_Shipments_List::search_order_ids( $filters['search'], ! ctype_digit( $filters['search'] ) );
-				$args['post__in'] = $ids ? $ids : array( 0 );
+				$meta_conditions[] = array(
+					'relation' => 'OR',
+					array(
+						'key'     => '_order_andreani_tracking_number',
+						'value'   => $filters['search'],
+						'compare' => 'LIKE',
+					),
+					array(
+						'key'     => '_billing_last_name',
+						'value'   => $filters['search'],
+						'compare' => 'LIKE',
+					),
+					array(
+						'key'     => '_order_andreani_pedido_id',
+						'value'   => $filters['search'],
+						'compare' => 'LIKE',
+					),
+				);
 			}
 		}
 
-		$scope = Andreani_Shipments_List::build_filter_scope( $filters['client_type'], $filters['andreani_status'] );
-		if ( ! empty( $scope ) ) {
-			$args['andreani_filter'] = $scope;
+		$type_status_conditions = Andreani_Shipments_List::build_filter_meta_query(
+			$filters['client_type'],
+			$filters['andreani_status']
+		);
+		foreach ( $type_status_conditions as $condition ) {
+			$meta_conditions[] = $condition;
+		}
+
+		if ( 1 === count( $meta_conditions ) ) {
+			$args['meta_query'] = $meta_conditions[0]; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+		} elseif ( count( $meta_conditions ) > 1 ) {
+			$args['meta_query'] = array_merge( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array( 'relation' => 'AND' ),
+				$meta_conditions
+			);
 		}
 
 		return wc_get_orders( $args );
@@ -319,66 +349,27 @@ class Andreani_Shipment_Exporter {
 		);
 	}
 
-	/**
-	 * Neutraliza una celda que Excel o Sheets interpretarían como fórmula; un teléfono o un número con signo no se toca.
-	 *
-	 * @param mixed $value Valor de la celda.
-	 * @return string
-	 */
-	public static function safe_cell( $value ) {
-		$value = (string) $value;
-
-		if ( '' === $value ) {
-			return $value;
-		}
-
-		$first = $value[0];
-
-		if ( in_array( $first, array( '=', '@', "\t", "\r" ), true ) ) {
-			return "'" . $value;
-		}
-
-		if ( ( '+' === $first || '-' === $first ) && ! preg_match( '/^[+-][\d\s().,-]+$/', $value ) ) {
-			return "'" . $value;
-		}
-
-		return $value;
-	}
-
-	private function build_csv( array $order_ids ) {
+	private function build_csv( $orders ) {
 		$columns = $this->get_columns();
-		$output  = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		$output  = fopen( 'php://temp', 'r+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen
 
 		// BOM para que Excel reconozca UTF-8 sin pedirle al user importar manualmente.
-		fwrite( $output, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+		fwrite( $output, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fwrite
 
 		fputcsv( $output, array_column( $columns, 'label' ), ';' );
 
-		foreach ( array_chunk( $order_ids, self::CHUNK_SIZE ) as $chunk ) {
-			$orders = wc_get_orders( array(
-				'type'    => 'shop_order',
-				'post__in' => $chunk,
-				'limit'   => count( $chunk ),
-			) );
-
-			$position = array_flip( $chunk );
-			usort( $orders, function ( $a, $b ) use ( $position ) {
-				return $position[ $a->get_id() ] - $position[ $b->get_id() ];
-			} );
-
-			foreach ( $orders as $order ) {
-				$data = Andreani_Shipments_List::get_order_shipment_data( $order );
-				$row  = array();
-				foreach ( $columns as $col ) {
-					$row[] = self::safe_cell( $col['extract']( $order, $data ) );
-				}
-				fputcsv( $output, $row, ';' );
+		foreach ( $orders as $order ) {
+			$data = Andreani_Shipments_List::get_order_shipment_data( $order );
+			$row  = array();
+			foreach ( $columns as $col ) {
+				$row[] = $col['extract']( $order, $data );
 			}
+			fputcsv( $output, $row, ';' );
 		}
 
 		rewind( $output );
 		$csv = stream_get_contents( $output );
-		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose
 
 		return $csv;
 	}

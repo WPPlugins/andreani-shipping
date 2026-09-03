@@ -44,7 +44,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		if ( empty( $this->info_cliente ) ) {
 			if ( ! $this->validate_hash( $this->hash_andreani ) ) {
 				$tipo = ucfirst( static::$client_type );
-				throw new Exception( esc_html( "Error al validar el hash de cliente {$tipo}" ) );
+				throw new Exception( "Error al validar el hash de cliente {$tipo}" );
 			}
 		}
 	}
@@ -65,27 +65,17 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 	public function validate_hash( $hash ) {
 		$this->last_validation_error = null;
 
-		$fail_key = 'andreani_login_fail_' . md5( static::$client_type . '|' . $hash );
-		$failed   = get_transient( $fail_key );
-		if ( is_string( $failed ) && '' !== $failed ) {
-			$this->last_validation_error = new WP_Error( 'andreani_invalid_credential', $failed );
-			return false;
-		}
-
 		$headers = array(
 			'Authorization' => $hash,
 			'Content-Type'  => 'application/json',
 		);
 
-		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['login'], null, $headers, 0, 10 );
+		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['login'], null, $headers );
 		$response = Andreani_Api_Response::decode( $response );
 
 		if ( is_wp_error( $response ) || ! isset( $response['response'] ) ) {
 			$tipo = ucfirst( static::$client_type );
 			$this->last_validation_error = self::classify_validation_error( $response );
-			if ( 'andreani_invalid_credential' === $this->last_validation_error->get_error_code() ) {
-				set_transient( $fail_key, $this->last_validation_error->get_error_message(), 5 * MINUTE_IN_SECONDS );
-			}
 			Andreani_Utils::andreani_log(
 				"[AUTH] Credencial ID {$tipo} no validada [{$this->last_validation_error->get_error_code()}]: " . $this->last_validation_error->get_error_message(),
 				'error'
@@ -280,12 +270,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			);
 		}
 
-		Andreani_Utils::andreani_log(
-			'[COTIZACION] Bultos declarados: ' . wp_json_encode( $body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
-			'info'
-		);
-
-		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['cotizacion'], $body, $headers, 0, 10 );
+		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['cotizacion'], $body, $headers );
 		$response = Andreani_Api_Response::decode( $response );
 		$result   = Andreani_Api_Response::process_cotizacion( $response );
 
@@ -407,10 +392,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			'X-Auth-Token'  => $this->info_cliente['accessToken'],
 		);
 
-		// Sin reintentos automaticos: el alta CREA un envio y no es idempotente. Si el POST llego a
-		// destino y la respuesta se perdio (timeout), reintentar da de alta un segundo envio real.
-		// El reintento queda del lado del comerciante, con el boton "Reintentar" de la orden.
-		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['orden'], $andreani_data, $headers, 0 );
+		$response = Andreani_Utils::make_request( 'POST', $this->api_endpoints['orden'], $andreani_data, $headers, 3 );
 
 		$body_json = wp_json_encode( $andreani_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 
@@ -761,9 +743,9 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 			return $recipient_error;
 		}
 
-		$lines = Andreani_Order_Mapper::prepare_order_lines( $order, $this->mostrar_sin_decimales );
-		if ( is_wp_error( $lines ) ) {
-			return $lines;
+		$products = Andreani_Order_Mapper::prepare_products_for_orden( $order, $this->mostrar_sin_decimales );
+		if ( is_wp_error( $products ) ) {
+			return $products;
 		}
 
 		$code_branch = '';
@@ -788,9 +770,7 @@ abstract class Andreani_Base_Api implements Andreani_API_Interface {
 		return array(
 			'destination'    => $destination,
 			'recipient'      => $recipient,
-			'products'       => $lines['products'],
-			'contenido'      => $lines['contenido'],
-			'force_bigger'   => Andreani_Package_Builder::force_bigger_for_order( $order ),
+			'products'       => $products,
 			'code_branch'    => $code_branch,
 			'shipping_total' => floatval( $order->get_shipping_total() ),
 			'remito'         => (string) $order->get_id(),

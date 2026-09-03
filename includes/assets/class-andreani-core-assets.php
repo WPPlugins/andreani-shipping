@@ -23,17 +23,6 @@ class Andreani_Core_Assets {
 	const HANDLE_C_MODAL  = 'andreani-component-modal';
 	const HANDLE_C_CARD   = 'andreani-component-card';
 	const HANDLE_C_TABS   = 'andreani-component-tabs';
-	const HANDLE_C_DISPATCH = 'andreani-component-dispatch';
-
-	const HANDLE_C_LOADER = 'andreani-component-loader';
-
-	const HANDLE_C_PAGE_HEADER = 'andreani-component-page-header';
-
-	const HANDLE_LOADER = 'andreani-loader';
-
-	const HANDLE_BOX_PREVIEW = 'andreani-box-preview';
-	const HANDLE_PACKAGE_PICKER = 'andreani-package-picker';
-	const HANDLE_C_PACKAGE = 'andreani-component-package';
 
 	public static function get_instance() {
 		if ( null === self::$instance ) {
@@ -50,7 +39,6 @@ class Andreani_Core_Assets {
 	public function register() {
 		$this->register_core();
 		$this->register_components();
-		$this->register_scripts();
 	}
 
 	private function register_core() {
@@ -84,10 +72,6 @@ class Andreani_Core_Assets {
 			self::HANDLE_C_MODAL  => 'modal.css',
 			self::HANDLE_C_CARD   => 'card.css',
 			self::HANDLE_C_TABS   => 'tabs.css',
-			self::HANDLE_C_DISPATCH => 'dispatch.css',
-			self::HANDLE_C_LOADER => 'loader.css',
-			self::HANDLE_C_PAGE_HEADER => 'page-header.css',
-			self::HANDLE_C_PACKAGE => 'package.css',
 		);
 
 		foreach ( $components as $handle => $file ) {
@@ -97,43 +81,6 @@ class Andreani_Core_Assets {
 				array( self::HANDLE_VARIABLES ),
 				ANDREANI_PLUGIN_VERSION
 			);
-		}
-	}
-
-	private function register_scripts() {
-		wp_register_script(
-			self::HANDLE_LOADER,
-			ANDREANI_PLUGIN_URL . 'includes/assets/js/andreani-loader.js',
-			array( 'jquery' ),
-			ANDREANI_PLUGIN_VERSION,
-			true
-		);
-
-		wp_localize_script(
-			self::HANDLE_LOADER,
-			'AndreaniLoaderConfig',
-			array( 'gif' => ANDREANI_PLUGIN_URL . 'includes/assets/img/andreani-loading.gif' )
-		);
-
-		wp_register_script(
-			self::HANDLE_BOX_PREVIEW,
-			ANDREANI_PLUGIN_URL . 'includes/assets/js/andreani-box-preview.js',
-			array( 'jquery', self::HANDLE_LOADER ),
-			ANDREANI_PLUGIN_VERSION,
-			true
-		);
-
-		wp_register_script(
-			self::HANDLE_PACKAGE_PICKER,
-			ANDREANI_PLUGIN_URL . 'includes/assets/js/andreani-package-picker.js',
-			array( 'jquery', self::HANDLE_BOX_PREVIEW ),
-			ANDREANI_PLUGIN_VERSION,
-			true
-		);
-
-		$isotipo = (string) file_get_contents( ANDREANI_PLUGIN_DIR . 'includes/assets/img/andreani-isotipo.svg' );
-		if ( preg_match( '/<path d="([^"]+)"/', $isotipo, $path ) ) {
-			wp_localize_script( self::HANDLE_BOX_PREVIEW, 'AndreaniIsotipo', array( 'd' => $path[1] ) );
 		}
 	}
 }

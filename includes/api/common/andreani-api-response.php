@@ -270,7 +270,7 @@ class Andreani_Api_Response {
 
 			$cost = $aplicar_gratis ? 0 : $rate['total'];
 
-			$label = self::resolve_rate_label( $rate );
+			$label = 'Andreani (' . $rate['code'] . ')';
 
 			if ( $aplicar_gratis ) {
 				$label .= ' - ¡Envío gratis!';
@@ -282,42 +282,11 @@ class Andreani_Api_Response {
 				'cost'     => $cost,
 				'calc_tax' => 'per_item',
 				'sort'     => 0,
-				'meta_data' => array(
-					Andreani_Shipping_Promotions::META_SERVICE => Andreani_Shipping_Promotions::service_key( $code ),
-					Andreani_Shipping_Promotions::META_PRICE   => (float) $rate['total'],
-					Andreani_Shipping_Promotions::META_FREE    => $aplicar_gratis ? 'yes' : 'no',
-				),
 			);
 			$codes_used[] = $code;
 		}
 
 		return $shipping_rates;
-	}
-
-	public static function resolve_rate_label( array $rate ) {
-		if ( isset( $rate['name'] ) && is_string( $rate['name'] ) ) {
-			$name = sanitize_text_field( trim( $rate['name'] ) );
-			if ( '' !== $name ) {
-				return $name;
-			}
-		}
-		return self::rate_label( isset( $rate['code'] ) ? $rate['code'] : '' );
-	}
-
-	public static function rate_label( $code ) {
-		if ( in_array( $code, array( 'estándar', 'estandar' ), true ) ) {
-			return __( 'Andreani envío a domicilio', 'andreani-shipping' );
-		}
-		if ( 'sucursal' === $code ) {
-			return __( 'Andreani retiro en sucursal', 'andreani-shipping' );
-		}
-		if ( 'bigger' === $code ) {
-			return __( 'Andreani Bigger envío a domicilio', 'andreani-shipping' );
-		}
-		if ( 'llega hoy' === $code ) {
-			return __( 'Andreani Llega hoy', 'andreani-shipping' );
-		}
-		return 'Andreani (' . $code . ')';
 	}
 
 	public static function normalize_modo_key( $modo_nombre ) {
@@ -328,39 +297,25 @@ class Andreani_Api_Response {
 	}
 
 	public static function prepare_products_for_cotizacion( $package, $mostrar_sin_decimales = false ) {
-		$products     = array();
-		$decision     = Andreani_Package_Builder::decision_for_package( $package );
-		$bundle_value = 0.0;
+		$products = array();
 
-		foreach ( $package['contents'] as $key => $values ) {
+		foreach ( $package['contents'] as $values ) {
 			$product_data = $values['data'];
 
 			if ( ! $product_data->needs_shipping() ) {
 				continue;
 			}
 
-			$measures   = Andreani_Package_Builder::unit_measures( $product_data );
-			$weight     = floatval( $measures['weight_kg'] );
-			$raw_width  = $measures['width'];
-			$raw_height = $measures['height'];
-			$raw_depth  = $measures['depth'];
+			$weight     = floatval( $product_data->get_weight() );
+			$raw_width  = Andreani_Order_Mapper::convert_dimension_to_cm( $product_data->get_width() );
+			$raw_height = Andreani_Order_Mapper::convert_dimension_to_cm( $product_data->get_height() );
+			$raw_depth  = Andreani_Order_Mapper::convert_dimension_to_cm( $product_data->get_length() );
 
-			if ( $weight <= 0 ) {
-				$sku = $product_data->get_sku();
-
-				Andreani_Utils::andreani_log(
-					sprintf(
-						'[COTIZACION] Al producto "%s"%s le falta el peso: se cotiza con el peso mínimo (%d g). Cargalo en el producto para que Andreani cotice el peso real.',
-						$product_data->get_name(),
-						$sku ? ' (SKU ' . $sku . ')' : '',
-						Andreani_Package_Builder::MIN_WEIGHT_GRAMS
-					),
-					'warning'
-				);
-			}
-
-			if ( $raw_width <= 0 || $raw_height <= 0 || $raw_depth <= 0 ) {
+			if ( $weight <= 0 || $raw_width <= 0 || $raw_height <= 0 || $raw_depth <= 0 ) {
 				$faltantes = array();
+				if ( $weight <= 0 ) {
+					$faltantes[] = 'peso';
+				}
 				if ( $raw_width <= 0 ) {
 					$faltantes[] = 'ancho';
 				}
@@ -386,65 +341,58 @@ class Andreani_Api_Response {
 				return array();
 			}
 
+			$width  = max( 1, (int) round( $raw_width ) );
+			$height = max( 1, (int) round( $raw_height ) );
+			$depth  = max( 1, (int) round( $raw_depth ) );
+
 			$price = $mostrar_sin_decimales ? round( floatval( $product_data->get_price() ) ) : floatval( $product_data->get_price() );
 
-			if ( in_array( $key, $decision['bundled'], true ) ) {
-				$bundle_value += $price * (int) $values['quantity'];
-				continue;
-			}
+			$product_id         = $product_data->get_id();
+			$bultos_adicionales = Andreani_Order_Mapper::get_bultos_adicionales( $product_id );
 
-			$bultos_adicionales = Andreani_Package_Builder::resolve_bultos( $product_data );
+			if ( empty( $bultos_adicionales ) && $product_data->is_type( 'variation' ) ) {
+				$bultos_adicionales = Andreani_Order_Mapper::get_bultos_adicionales( $product_data->get_parent_id() );
+			}
 
 			$total_bultos    = 1 + count( $bultos_adicionales );
 			$price_per_bulto = (int) ( $price / $total_bultos );
 
-			foreach ( Andreani_Package_Builder::lines( $product_data, (int) $values['quantity'] ) as $line ) {
-				$products[] = array(
-					'quantity'   => $line['quantity'],
-					'price'      => (int) ( $price_per_bulto * ( $line['units'] / $line['quantity'] ) ),
-					'dimensions' => array(
-						'width'  => floatval( $line['width'] ),
-						'height' => floatval( $line['height'] ),
-						'depth'  => floatval( $line['depth'] ),
-						'grams'  => $line['weight_kg'] * 1000,
-					),
-				);
-			}
+			$products[] = array(
+				'quantity'   => (int) $values['quantity'],
+				'price'      => $price_per_bulto,
+				'dimensions' => array(
+					'width'  => $width,
+					'height' => $height,
+					'depth'  => $depth,
+					'grams'  => Andreani_Order_Mapper::convert_weight_to_unit( $product_data->get_weight(), 'gr' ),
+				),
+			);
 
 			foreach ( $bultos_adicionales as $bulto ) {
-				$b_raw_width  = floatval( $bulto['width'] );
-				$b_raw_height = floatval( $bulto['height'] );
-				$b_raw_depth  = floatval( $bulto['depth'] );
-				$b_grams      = Andreani_Package_Builder::floor_weight_grams( $bulto['weight'] );
+				$b_raw_width  = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['width'] );
+				$b_raw_height = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['height'] );
+				$b_raw_depth  = Andreani_Order_Mapper::convert_dimension_to_cm( $bulto['length'] );
+				$b_weight     = floatval( $bulto['weight'] );
 
-				if ( $b_raw_width <= 0 || $b_raw_height <= 0 || $b_raw_depth <= 0 ) {
+				if ( $b_raw_width <= 0 || $b_raw_height <= 0 || $b_raw_depth <= 0 || $b_weight <= 0 ) {
 					continue;
 				}
+
+				$b_width  = max( 1, (int) round( $b_raw_width ) );
+				$b_height = max( 1, (int) round( $b_raw_height ) );
+				$b_depth  = max( 1, (int) round( $b_raw_depth ) );
 
 				$products[] = array(
 					'quantity'   => (int) $values['quantity'],
 					'price'      => $price_per_bulto,
 					'dimensions' => array(
-						'width'  => $b_raw_width,
-						'height' => $b_raw_height,
-						'depth'  => $b_raw_depth,
-						'grams'  => $b_grams,
+						'width'  => $b_width,
+						'height' => $b_height,
+						'depth'  => $b_depth,
+						'grams'  => Andreani_Order_Mapper::convert_weight_to_unit( $b_weight, 'gr' ),
 					),
 				);
 			}
-		}
-
-		if ( $decision['bundle'] ) {
-			$products[] = array(
-				'quantity'   => 1,
-				'price'      => (int) $bundle_value,
-				'dimensions' => array(
-					'width'  => floatval( $decision['bundle']['width'] ),
-					'height' => floatval( $decision['bundle']['height'] ),
-					'depth'  => floatval( $decision['bundle']['depth'] ),
-					'grams'  => $decision['bundle']['weight_kg'] * 1000,
-				),
-			);
 		}
 
 		return $products;

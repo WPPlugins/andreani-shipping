@@ -74,7 +74,7 @@ class Andreani_Cache_Service {
 			return null;
 		}
 
-		$cache_key     = self::PREFIX_SUCURSALES . Andreani_Postcode::normalize( $postal_code );
+		$cache_key     = self::PREFIX_SUCURSALES . $postal_code;
 		$cached_result = get_transient( $cache_key );
 
 		return $cached_result !== false ? $cached_result : null;
@@ -92,7 +92,7 @@ class Andreani_Cache_Service {
 			return false;
 		}
 
-		$cache_key = self::PREFIX_SUCURSALES . Andreani_Postcode::normalize( $postal_code );
+		$cache_key = self::PREFIX_SUCURSALES . $postal_code;
 		return set_transient( $cache_key, $sucursales, self::TTL_SUCURSALES );
 	}
 
@@ -203,7 +203,7 @@ class Andreani_Cache_Service {
 		switch ( $method ) {
 			case 'get_sucursales':
 				if ( ! empty( $args[0] ) ) {
-					return self::PREFIX_SUCURSALES . Andreani_Postcode::normalize( $args[0] );
+					return self::PREFIX_SUCURSALES . $args[0];
 				}
 				break;
 
@@ -267,42 +267,21 @@ class Andreani_Cache_Service {
 		$key_data['pin_origen']  = class_exists( 'Andreani_Origen' ) ? Andreani_Origen::get_pin() : '';
 
 		if ( isset( $package['destination']['postcode'] ) ) {
-			$key_data['postcode'] = Andreani_Postcode::normalize( $package['destination']['postcode'] );
+			$key_data['postcode'] = $package['destination']['postcode'];
 		}
 
 		if ( isset( $package['contents'] ) ) {
 			$items = array();
 			foreach ( $package['contents'] as $item ) {
-				$entry = array(
+				$items[] = array(
 					'id'  => isset( $item['product_id'] ) ? $item['product_id'] : 0,
 					'qty' => isset( $item['quantity'] ) ? $item['quantity'] : 1,
 				);
-
-				// La clave se hace sobre los bultos que se van a declarar, no sobre el id:
-				// si dependiera del id, editar medidas, bultos o apilado dejaría sirviendo
-				// la cotización vieja hasta que venciera el TTL.
-				if ( isset( $item['data'] ) && class_exists( 'Andreani_Package_Builder' ) ) {
-					$entry['bultos']        = Andreani_Package_Builder::build( $item['data'], $entry['qty'] );
-					$entry['units_per_box'] = Andreani_Package_Builder::resolve_units_per_box( $item['data'] );
-					$entry['overflow']      = Andreani_Package_Builder::resolve_overflow( $item['data'] );
-
-					$entry['adicionales'] = Andreani_Package_Builder::resolve_bultos( $item['data'] );
-					$entry['box_ref']     = Andreani_Package_Builder::assigned_package( $item['data'] )['ref'];
-				}
-
-				$items[] = $entry;
 			}
 			usort( $items, function( $a, $b ) {
 				return $a['id'] - $b['id'];
 			} );
-			$key_data['items']        = $items;
-			$key_data['force_bigger'] = class_exists( 'Andreani_Package_Builder' ) && Andreani_Package_Builder::force_bigger_for_package( $package );
-
-			$boxes_hash = class_exists( 'Andreani_Store_Boxes' ) ? Andreani_Store_Boxes::hash() : '';
-
-			if ( '' !== $boxes_hash ) {
-				$key_data['store_boxes'] = $boxes_hash;
-			}
+			$key_data['items'] = $items;
 		}
 
 		if ( isset( $package['contents_cost'] ) ) {
