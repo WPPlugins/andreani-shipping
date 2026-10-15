@@ -5,7 +5,7 @@ Copyright: 2025 Andreani.com
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, etiquetas
@@ -359,6 +359,9 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * El checkbox *Forzar carga de assets*: **sigue funcionando** pero casi nunca es necesario. Úsalo solo como último recurso.
 
 == Changelog ==
+
+= 1.8.1 =
+* Corregido: el cotizador de la ficha de producto ahora cotiza la variación elegida en los productos variables
 
 = 1.8.0 =
 * Nuevo: "Ver mis productos" muestra cómo viaja cada producto: el servicio (Paquetería o Bigger), cómo se acomodan varias unidades y un dibujo de la caja. Editás medidas y despacho en la misma fila, sin salir de la lista
