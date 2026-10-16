@@ -610,12 +610,16 @@ class Andreani_Product_Bultos {
 			'size_side'                => __( 'Por tamaño: lado %s cm', 'andreani-shipping' ),
 			/* translators: 1: nombre de la caja de la tienda, 2: medidas en cm */
 			'box_use'                  => __( 'Usá tu «%1$s» (%2$s cm)', 'andreani-shipping' ),
+			/* translators: 1: productos que van adentro, 2: nombre de la caja de la tienda, 3: medidas en cm */
+			'box_use_for'              => __( '%1$s: usá tu «%2$s» (%3$s cm)', 'andreani-shipping' ),
 			/* translators: 1: largo, 2: ancho, 3: alto de la caja aproximada, en cm */
 			'box_suggested'            => __( 'Caja sugerida ~%1$s × %2$s × %3$s cm', 'andreani-shipping' ),
 			'box_no_fit'               => __( 'No entra en ninguna de tus cajas', 'andreani-shipping' ),
 			'box_load'                 => __( 'Guardá tus paquetes para que te digamos cuál usar', 'andreani-shipping' ),
 			'cart_big_mixed'           => __( 'Todo el pedido pasa a Bigger: también los productos chicos viajan como cajas propias.', 'andreani-shipping' ),
 			'labels_one_pack'          => __( '1 etiqueta · Paquetería', 'andreani-shipping' ),
+			/* translators: %s: cantidad de etiquetas */
+			'labels_many_pack'         => __( '%s etiquetas · Paquetería', 'andreani-shipping' ),
 			'labels_one_big'           => __( '1 etiqueta · Bigger', 'andreani-shipping' ),
 			/* translators: %s: cantidad de etiquetas */
 			'labels_many_big'          => __( '%s etiquetas · Bigger', 'andreani-shipping' ),

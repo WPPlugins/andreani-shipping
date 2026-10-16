@@ -2242,7 +2242,7 @@
 
       const pack = data.bigger ? null : preview.packed(packages);
       const info = pack ? pack.info : null;
-      const advice = pack ? preview.boxAdvice(packages, { storeBox: data.store_box }) : null;
+      const advice = pack && !packages.some((p) => p.fixed) ? preview.boxAdvice(packages, { storeBox: data.store_box }) : null;
 
       if (advice && advice.box) {
         const bag = advice.box.type === 'bolsa';
@@ -2260,9 +2260,13 @@
         boxes = data.bigger ? preview.separate(preview.sample(packages), 'kraft') : pack.boxes;
         const cards = preview.cards(packages).map((card) => '<li class="andr-packing__card"' + (card.title ? ' title="' + escapeAttr(card.title) + '"' : '') + '><strong>'
           + escapeHtml(card.head) + '</strong><span>' + escapeHtml(card.detail) + '</span></li>');
-        text = '<p class="andr-packing__title">' + escapeHtml(totalBoxes === 1 ? this.text('packing_title_big_one') : preview.fill(this.text('packing_title_big'), preview.fmt(totalBoxes))) + '</p>'
+        const kind = data.bigger ? 'bigger' : 'paqueteria';
+        const title = totalBoxes === 1
+          ? this.text(data.bigger ? 'packing_title_big_one' : 'packing_title_one')
+          : preview.fill(this.text(data.bigger ? 'packing_title_big' : 'packing_title_pack'), preview.fmt(totalBoxes));
+        text = '<p class="andr-packing__title">' + escapeHtml(title) + '</p>'
           + '<ul class="andr-packing__cards">' + cards.join('') + '</ul>'
-          + '<div class="andr-packing__chips">' + countChip + weightChip + service('bigger') + '</div>';
+          + '<div class="andr-packing__chips">' + countChip + weightChip + service(kind) + '</div>';
       }
 
       $body.toggleClass('andr-packing--stack', stack).html('<div class="andr-packing__stage"><svg data-andr="stage" role="img" aria-label="' + escapeAttr(this.text('packing_stage')) + '"></svg></div>'

@@ -652,7 +652,9 @@ class Andreani_Package_Builder {
 			$package['name']  = sprintf( __( '%s (todo junto)', 'andreani-shipping' ), implode( ', ', $names ) );
 
 			if ( ! empty( $bundle['store_box'] ) ) {
-				$package['ref'] = $bundle['store_box']['name'];
+				$package['ref']       = $bundle['store_box']['name'];
+				$package['store_box'] = $bundle['store_box'];
+				$package['store_for'] = implode( ', ', $names );
 			}
 
 			$packages[]       = $package;
