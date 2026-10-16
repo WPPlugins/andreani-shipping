@@ -22,6 +22,7 @@ class Andreani_Product_Bultos {
 
 	const BOX_REF_META  = '_andreani_box_ref';
 	const BOX_REF_FIELD = 'andreani_box_ref';
+	const BOX_LOST_META = '_andreani_box_lost';
 	const NONCE_KEY = 'andreani_bultos_nonce';
 
 	const MODE_FIELD      = 'andreani_dispatch_mode';
@@ -407,6 +408,8 @@ class Andreani_Product_Bultos {
 	 * @param string $ref        Id del paquete ya saneado.
 	 */
 	public static function save_box_ref( $product_id, $ref ) {
+		delete_post_meta( $product_id, self::BOX_LOST_META );
+
 		if ( '' === $ref ) {
 			delete_post_meta( $product_id, self::BOX_REF_META );
 		} else {
@@ -562,6 +565,7 @@ class Andreani_Product_Bultos {
 			'apilado_invalid'          => class_exists( 'Andreani_Product_Apilado' )
 				? Andreani_Product_Apilado::invalid_message()
 				: '',
+			'stack_incomplete'         => __( 'Completá hasta cuántas se apilan y cuánto suma cada una.', 'andreani-shipping' ),
 			'bultos_invalid'           => self::bultos_invalid_message(),
 			'piece_incomplete'         => __( 'Completá el peso y las tres medidas de esta caja, o quitala.', 'andreani-shipping' ),
 			/* translators: %s: número de caja */
@@ -682,7 +686,9 @@ class Andreani_Product_Bultos {
 			/* translators: %s: nombre del paquete guardado */
 			'pkg_suggest'              => __( 'Coincide con «%s»:', 'andreani-shipping' ),
 			'pkg_suggest_use'          => __( 'usarlo', 'andreani-shipping' ),
-			'pkg_deleted'              => __( 'Paquete eliminado: elegí otro.', 'andreani-shipping' ),
+			/* translators: 1: medidas del producto, 2: nombre del paquete */
+			'pkg_nofit'                => __( 'El producto mide %1$s y no entra en «%2$s».', 'andreani-shipping' ),
+			'pkg_deleted'              =>__( 'Paquete eliminado: elegí otro.', 'andreani-shipping' ),
 			'pkg_modal_title'          => __( 'Guardar como paquete', 'andreani-shipping' ),
 			'pkg_modal_title_set'      => __( 'Guardar como juego de cajas', 'andreani-shipping' ),
 			'pkg_name'                 => __( 'Nombre', 'andreani-shipping' ),
