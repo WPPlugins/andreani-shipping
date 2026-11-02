@@ -33,6 +33,7 @@ class Andreani_Upgrader {
 		'1.6.8' => 'upgrade_1_6_8',
 		'1.8.6' => 'upgrade_1_8_6',
 		'1.8.7' => 'upgrade_1_8_7',
+		'1.8.8' => 'upgrade_1_8_8',
 	);
 
 	public static function maybe_upgrade() {
@@ -769,6 +770,10 @@ class Andreani_Upgrader {
 
 	private static function upgrade_1_8_7() {
 		self::seed_tracking_email_default( false );
+	}
+
+	private static function upgrade_1_8_8() {
+		Andreani_Tracking_Notifier::backfill_enabled_at();
 	}
 
 	public static function seed_tracking_email_default( $is_new_install ) {

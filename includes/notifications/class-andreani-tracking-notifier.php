@@ -14,11 +14,34 @@ class Andreani_Tracking_Notifier {
 	const LOCK_PREFIX = 'andreani_tracking_email_lock_';
 	const LOCK_TTL    = 300;
 	const PREVIEW_TRACKING = '360000000000001';
+	const ENABLED_AT_OPTION = 'andreani_tracking_email_enabled_at';
 
 	public static function register() {
 		add_filter( 'woocommerce_email_classes', array( __CLASS__, 'register_email' ) );
 		add_action( self::ACTION, array( __CLASS__, 'notify' ), 10, 2 );
 		add_filter( 'woocommerce_prepare_email_for_preview', array( __CLASS__, 'prepare_preview' ) );
+		add_action( 'add_option_' . self::settings_key(), array( __CLASS__, 'on_settings_added' ), 10, 2 );
+		add_action( 'update_option_' . self::settings_key(), array( __CLASS__, 'stamp_if_turned_on' ), 10, 2 );
+	}
+
+	public static function on_settings_added( $option, $value ) {
+		self::stamp_if_turned_on( array(), $value );
+	}
+
+	public static function stamp_if_turned_on( $old_settings, $new_settings ) {
+		if ( self::settings_enabled( $new_settings ) && ! self::settings_enabled( $old_settings ) ) {
+			update_option( self::ENABLED_AT_OPTION, time(), false );
+		}
+	}
+
+	public static function backfill_enabled_at() {
+		if ( self::is_enabled() && (int) get_option( self::ENABLED_AT_OPTION, 0 ) <= 0 ) {
+			update_option( self::ENABLED_AT_OPTION, time(), false );
+		}
+	}
+
+	private static function settings_enabled( $settings ) {
+		return is_array( $settings ) && isset( $settings['enabled'] ) && 'yes' === $settings['enabled'];
 	}
 
 	public static function prepare_preview( $email ) {
@@ -43,9 +66,7 @@ class Andreani_Tracking_Notifier {
 	}
 
 	public static function is_enabled() {
-		$settings = get_option( self::settings_key(), array() );
-
-		return is_array( $settings ) && isset( $settings['enabled'] ) && 'yes' === $settings['enabled'];
+		return self::settings_enabled( get_option( self::settings_key(), array() ) );
 	}
 
 	public static function set_enabled( $enabled ) {
@@ -54,8 +75,10 @@ class Andreani_Tracking_Notifier {
 			$settings = array();
 		}
 
+		$old                 = $settings;
 		$settings['enabled'] = $enabled ? 'yes' : 'no';
 		update_option( self::settings_key(), $settings );
+		self::stamp_if_turned_on( $old, $settings );
 	}
 
 	/**
@@ -70,6 +93,10 @@ class Andreani_Tracking_Notifier {
 		$tracking = trim( (string) $tracking );
 
 		if ( '' === $tracking || ! is_object( $order ) || ! self::is_enabled() || self::already_sent( $order ) ) {
+			return false;
+		}
+
+		if ( ! self::created_since_enabled( $order ) ) {
 			return false;
 		}
 
@@ -126,6 +153,21 @@ class Andreani_Tracking_Notifier {
 		}
 
 		return (bool) $emails[ self::EMAIL_CLASS ]->trigger( $order, $tracking );
+	}
+
+	/**
+	 * La grilla de envios completa desde la API el tracking de pedidos de meses atras con el meta vacio:
+	 * sin este corte, prender el aviso les manda "en camino" a compras ya entregadas.
+	 */
+	private static function created_since_enabled( $order ) {
+		$since = (int) get_option( self::ENABLED_AT_OPTION, 0 );
+		if ( $since <= 0 || ! method_exists( $order, 'get_date_created' ) ) {
+			return false;
+		}
+
+		$created = $order->get_date_created();
+
+		return $created && $created->getTimestamp() >= $since;
 	}
 
 	private static function already_sent( $order ) {

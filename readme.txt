@@ -5,7 +5,7 @@ Copyright: 2025 Andreani.com
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.8.7
+Stable tag: 1.8.8
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, etiquetas
@@ -368,6 +368,9 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 
 == Changelog ==
 
+= 1.8.8 =
+* Corregido: el aviso de seguimiento al comprador sale solo para los pedidos que entran desde que se activa, y nunca para compras anteriores
+
 = 1.8.7 =
 * Nuevo: aviso por mail al comprador con el número de seguimiento de Andreani, una sola vez por pedido; se activa desde la pestaña "En tu tienda" y el mail se personaliza en WooCommerce > Ajustes > Emails
 * El aviso viene apagado en las tiendas que actualizan y prendido en las instalaciones nuevas
@@ -595,6 +598,9 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * Versión inicial publicada en el repositorio de WordPress
 
 == Upgrade Notice ==
+
+= 1.8.8 =
+El aviso de seguimiento al comprador ya no se manda a compras anteriores a su activación.
 
 = 1.8.7 =
 Nuevo aviso por mail al comprador con el número de seguimiento. Viene apagado en las tiendas que actualizan; se activa en la configuración del método.

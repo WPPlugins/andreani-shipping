@@ -1085,7 +1085,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					echo $this->generate_checkbox_html( self::TRACKING_EMAIL_FIELD, array( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 						'title'       => __( 'Aviso de envío', 'andreani-shipping' ),
 						'label'       => __( 'Avisar al comprador cuando su envío tenga número de seguimiento', 'andreani-shipping' ),
-						'description' => __( 'Se envía una sola vez por pedido, solo a los pedidos que reciben el número desde ahora.', 'andreani-shipping' ),
+						'description' => __( 'Se envía una sola vez por pedido, solo a los pedidos que entran desde que lo activás.', 'andreani-shipping' ),
 					) );
 					?>
 				</table>
