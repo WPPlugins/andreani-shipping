@@ -31,17 +31,22 @@ class Andreani_Plugin {
             'includes/class-andreani-upgrader.php',
             'includes/services/andreani-settings-service.php',
             'includes/services/andreani-cache-service.php',
+            'includes/services/class-andreani-shipping-promotions.php',
+            'includes/shipping/class-andreani-settings-layout.php',
             'includes/api/andreani-api-manager.php',
             'includes/api/backend/andreani-shipments-api.php',
             'includes/assets/class-andreani-core-assets.php',
             'includes/checkout/andreani-checkout.php',
             'includes/checkout/class-andreani-sucursales-ajax.php',
             'includes/blocks/class-andreani-blocks.php',
+            'includes/notifications/class-andreani-tracking-notifier.php',
             'includes/order/andreani-order.php',
             'includes/order/class-andreani-tracking-poll.php',
             'includes/order/class-andreani-tracking-sync.php',
             'includes/cotizador/class-andreani-cotizador-widget.php',
             'includes/admin/class-andreani-product-bultos.php',
+            'includes/admin/class-andreani-product-apilado.php',
+            'includes/admin/class-andreani-products-stats.php',
         );
 
         foreach ( $files as $file ) {
@@ -56,13 +61,19 @@ class Andreani_Plugin {
         if ( is_admin() ) {
             $admin_files = array(
                 'includes/admin/class-andreani-admin-menu.php',
+                'includes/admin/class-andreani-novedades.php',
                 'includes/admin/class-andreani-shipment-detail-view.php',
+                'includes/admin/class-andreani-order-packing.php',
+                'includes/admin/class-andreani-shipment-status.php',
                 'includes/admin/class-andreani-shipments-list.php',
                 'includes/admin/class-andreani-products-list.php',
                 'includes/admin/class-andreani-shipments-hydrator.php',
                 'includes/admin/class-andreani-order-metabox.php',
                 'includes/admin/class-andreani-ajax-handler.php',
                 'includes/admin/class-andreani-origen-ajax.php',
+                'includes/admin/class-andreani-boxes-page.php',
+                'includes/admin/class-andreani-promotions-page.php',
+                'includes/admin/class-andreani-admin-loader.php',
                 'includes/admin/class-andreani-admin-assets.php',
             );
 
@@ -112,6 +123,8 @@ class Andreani_Plugin {
         // las meta keys involucradas se tocan desde checkout, order y AJAX admin —
         // centralizar aca evita esparcir delete_transient() por todo el plugin.
         if ( class_exists( 'Andreani_Shipments_List' ) || $this->try_load_shipments_list() ) {
+            Andreani_Shipments_List::register_query_scope();
+
             add_action( 'updated_post_meta', array( 'Andreani_Shipments_List', 'invalidate_stats_cache' ), 10, 4 );
             add_action( 'added_post_meta',   array( 'Andreani_Shipments_List', 'invalidate_stats_cache' ), 10, 4 );
             add_action( 'deleted_post_meta', array( 'Andreani_Shipments_List', 'invalidate_stats_cache' ), 10, 4 );
@@ -146,6 +159,8 @@ class Andreani_Plugin {
 
         add_filter( 'plugin_action_links_' . plugin_basename( ANDREANI_PLUGIN_FILE ), array( $this, 'andreani_plugin_actions_links' ) );
         add_filter( 'woocommerce_shipping_methods', array( $this, 'add_andreani_shipping_method' ) );
+
+        Andreani_Tracking_Notifier::register();
         add_action( 'woocommerce_shipping_init', array( $this, 'init_andreani_shipping_method' ) );
         add_action( 'wp_ajax_andreani_refresh_contratos', array( $this, 'ajax_refresh_contratos' ) );
 
@@ -159,6 +174,10 @@ class Andreani_Plugin {
 
         $this->init_frontend_classes();
         $this->init_admin_classes();
+
+        if ( class_exists( 'Andreani_Products_Stats' ) ) {
+            Andreani_Products_Stats::register();
+        }
 
         // Sincronizacion de tracking en segundo plano (Action Scheduler). Incondicional:
         // su handler debe estar enganchado en cualquier contexto donde corra la accion.
@@ -207,6 +226,10 @@ class Andreani_Plugin {
             Andreani_Admin_Menu::get_instance();
         }
 
+        if ( class_exists( 'Andreani_Novedades' ) ) {
+            Andreani_Novedades::get_instance();
+        }
+
         if ( class_exists( 'Andreani_Order_Metabox' ) ) {
             Andreani_Order_Metabox::get_instance();
         }
@@ -219,12 +242,24 @@ class Andreani_Plugin {
             Andreani_Origen_Ajax::get_instance();
         }
 
+        if ( class_exists( 'Andreani_Boxes_Page' ) ) {
+            Andreani_Boxes_Page::get_instance();
+        }
+
+        if ( class_exists( 'Andreani_Promotions_Page' ) ) {
+            Andreani_Promotions_Page::get_instance();
+        }
+
         if ( class_exists( 'Andreani_Admin_Assets' ) ) {
             Andreani_Admin_Assets::get_instance();
         }
 
         if ( class_exists( 'Andreani_Product_Bultos' ) ) {
             Andreani_Product_Bultos::get_instance();
+        }
+
+        if ( class_exists( 'Andreani_Product_Apilado' ) ) {
+            Andreani_Product_Apilado::get_instance();
         }
     }
 

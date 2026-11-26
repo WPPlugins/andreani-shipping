@@ -59,9 +59,9 @@
   }
 
   function escapeHtml(str) {
-    var div = document.createElement("div");
-    div.textContent = str == null ? "" : String(str);
-    return div.innerHTML;
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
   }
 
   function i18n(key, fallback) {
@@ -470,7 +470,7 @@
       }
       if ($select.length && $select.is(":visible")) {
         $("html, body").animate({ scrollTop: $select.offset().top - 100 }, 300);
-        $select.focus();
+        $select.trigger('focus');
       }
     },
 

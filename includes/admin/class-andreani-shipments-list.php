@@ -9,6 +9,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 	const PER_PAGE_DEFAULT = 10;
 	const PER_PAGE_OPTIONS = array( 5, 10, 25 );
+	const ACTIONS_VISIBLE  = 3;
 
 	// Estados visuales del envío. Fuente de verdad: el TrackingStatus logístico real
 	// (`_order_andreani_tracking_status`, lo asocia el pipeline de eventos); si no
@@ -33,12 +34,18 @@ class Andreani_Shipments_List extends WP_List_Table {
 	const META_SHIPPING_STATUS = '_order_andreani_shipping_status';
 	const META_TRACKING_STATUS = '_order_andreani_tracking_status';
 
-	/**
-	 * Cuando la primera carga (sin filtros del user) trae 0 envíos hoy y
-	 * caemos al fallback de los N últimos, esta propiedad guarda la cantidad
-	 * para que el template muestre un banner discreto. 0 = sin fallback.
-	 */
-	public $fallback_recent_count = 0;
+
+	const RUNTIME_FILTER_WINDOW = 500;
+
+	const FILTER_TRACKING_LABELS = array(
+		'pending_entry' => 'Listo para enviar',
+		'in_transit'    => 'En camino',
+		'ready_pickup'  => 'Listo para retirar',
+		'delivered'     => 'Entregado',
+		'not_delivered' => 'No entregado',
+	);
+
+	public $runtime_truncated = false;
 
 	/**
 	 * True si el último hydrate() falló contra la API (timeout, 5xx, token
@@ -93,6 +100,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 	public function get_columns() {
 		$columns = array(
 			'cb'           => '<input type="checkbox" />',
+			'date'         => __( 'Fecha', 'andreani-shipping' ),
 			'order_number' => __( 'Pedido', 'andreani-shipping' ),
 			'customer'     => __( 'Cliente', 'andreani-shipping' ),
 			'destination'  => __( 'Destino', 'andreani-shipping' ),
@@ -100,8 +108,8 @@ class Andreani_Shipments_List extends WP_List_Table {
 			'payment'      => __( 'Pago', 'andreani-shipping' ),
 			'status'       => __( 'Estado', 'andreani-shipping' ),
 			'tracking'     => __( 'Seguimiento', 'andreani-shipping' ),
-			'date'         => __( 'Fecha', 'andreani-shipping' ),
 			'actions'      => __( 'Acciones', 'andreani-shipping' ),
+			'expand'       => '',
 		);
 
 		return $columns;
@@ -150,44 +158,34 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 		$type_caption = $type_info
 			? sprintf(
-				'<span class="andreani-order-number__type andreani-order-number__type--%1$s">%2$s</span>',
+				'<span class="andreani-order-number__type andreani-order-number__type--%1$s" title="%3$s">%2$s</span>',
 				esc_attr( $type_info->id() ),
-				esc_html( $type_info->short_label() )
+				esc_html( $type_info->short_label() ),
+				esc_attr( $type_info->label() )
 			)
 			: '';
 
-		$chevron = '<svg class="andreani-order-number__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+		$promotion = ! empty( $item['promotion'] )
+			? '<div class="andreani-order-promo">' . esc_html( Andreani_Shipping_Promotions::summary_line( $item['promotion'] ) ) . '</div>'
+			: '';
 
 		return sprintf(
-			'<div class="andreani-order-number-wrap"><a href="%1$s" target="_blank" rel="noopener" class="andreani-order-number"><span class="andreani-order-number__hash">#</span><span class="andreani-order-number__num">%2$s</span></a>%3$s%4$s</div>',
+			'<div class="andreani-order-number-wrap"><a href="%1$s" target="_blank" rel="noopener" class="andreani-order-number"><span class="andreani-order-number__hash">#</span><span class="andreani-order-number__num">%2$s</span></a>%3$s</div>%4$s',
 			esc_url( $order_url ),
 			esc_html( $item['order_number'] ),
 			$type_caption,
-			$chevron // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
+			$promotion // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escapado arriba.
 		);
 	}
 
+	public function column_expand( $item ) {
+		return '<svg class="andreani-order-number__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+	}
+
 	public function column_customer( $item ) {
-		$name  = esc_html( $item['customer_name'] );
-		$email = isset( $item['customer_email'] ) ? trim( (string) $item['customer_email'] ) : '';
-		$dni   = isset( $item['dni'] ) ? trim( (string) $item['dni'] ) : '';
+		$name = (string) $item['customer_name'];
 
-		$meta_lines = array();
-
-		if ( '' !== $email ) {
-			$meta_lines[] = '<a href="mailto:' . esc_attr( $email ) . '" class="andreani-customer__email">' . esc_html( $email ) . '</a>';
-		}
-
-		if ( '' !== $dni ) {
-			$meta_lines[] = '<span class="andreani-customer__dni">' . esc_html__( 'DNI:', 'andreani-shipping' ) . ' ' . esc_html( $dni ) . '</span>';
-		}
-
-		$meta = '';
-		if ( $meta_lines ) {
-			$meta = '<div class="andreani-customer__meta">' . implode( '<br>', $meta_lines ) . '</div>';
-		}
-
-		return '<div class="andreani-customer__name">' . $name . '</div>' . $meta;
+		return '<div class="andreani-customer__name" title="' . esc_attr( $name ) . '">' . esc_html( $name ) . '</div>';
 	}
 
 	public function column_destination( $item ) {
@@ -205,10 +203,10 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$line_2_parts = array_filter( array( $city, $state, $cp ) );
 
 		$line_1 = $line_1_parts
-			? '<div class="andreani-destination__line">' . esc_html( implode( ', ', $line_1_parts ) ) . '</div>'
+			? '<div class="andreani-destination__line" title="' . esc_attr( implode( ', ', $line_1_parts ) ) . '">' . esc_html( implode( ', ', $line_1_parts ) ) . '</div>'
 			: '';
 		$line_2 = $line_2_parts
-			? '<div class="andreani-destination__line andreani-destination__line--muted">' . esc_html( implode( ', ', $line_2_parts ) ) . '</div>'
+			? '<div class="andreani-destination__line andreani-destination__line--muted" title="' . esc_attr( implode( ', ', $line_2_parts ) ) . '">' . esc_html( implode( ', ', $line_2_parts ) ) . '</div>'
 			: '';
 
 		return '<div class="andreani-destination">' . $line_1 . $line_2 . '</div>';
@@ -231,8 +229,9 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$config = self::get_service_config( $mode );
 
 		return sprintf(
-			'<span class="andr-badge andr-badge--icon-only %s" data-label="%s" aria-label="%s">%s</span>',
+			'<span class="andr-badge andr-badge--icon-only %s" data-label="%s" title="%s" aria-label="%s">%s</span>',
 			esc_attr( $config['class'] ),
+			esc_attr( $config['label'] ),
 			esc_attr( $config['label'] ),
 			esc_attr( $config['label'] ),
 			$config['icon'] // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
@@ -250,7 +249,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 		$icon_home       = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>';
 		$icon_zap        = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
-		$icon_truck_big  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>';
 		$icon_store      = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18l-1.5 -3.5a2 2 0 0 0 -1.84 -1.5H6.34a2 2 0 0 0 -1.84 1.5L3 9z"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2 -2V9"/><path d="M9 22V12h6v10"/></svg>';
 
 		if ( false !== strpos( $normalized, 'llega' ) || false !== strpos( $normalized, 'arrives' ) ) {
@@ -273,7 +271,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 			return array(
 				'label' => __( 'Bigger', 'andreani-shipping' ),
 				'class' => 'andr-badge--neutral',
-				'icon'  => $icon_truck_big,
+				'icon'  => Andreani_Product_Bultos::service_icon( 'bigger' ),
 			);
 		}
 
@@ -294,9 +292,10 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$config = self::get_payment_status_config( $payment );
 
 		return sprintf(
-			'<span class="andr-badge andr-badge--icon-only %s" data-label="%s" aria-label="%s">%s</span>',
+			'<span class="andr-badge andr-badge--icon-only %s" data-label="%s" title="%s" aria-label="%s">%s</span>',
 			esc_attr( $config['class'] ),
 			esc_attr( $config['label'] ),
+			esc_attr( $config['label'] . ' — ' . $config['hint'] ),
 			esc_attr( $config['label'] . ' — ' . $config['hint'] ),
 			$config['icon'] // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
 		);
@@ -312,25 +311,24 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$has_error = self::SHIPPING_STATUS_NOT_PACKAGED === $shipping_status && ! empty( $item['last_error'] );
 
 		if ( $has_error ) {
-			$label     = __( 'Hubo un error al empaquetar', 'andreani-shipping' );
-			$aria      = $label;
+			$config    = self::get_shipping_status_config( self::SHIPPING_STATUS_ERROR, $has_payment_step );
+			$label     = $config['label'];
+			$aria      = __( 'Hubo un error al empaquetar', 'andreani-shipping' );
 			$extra_cls = ' andr-status--has-error';
-			$dot       = '<span class="andr-status__error-dot" aria-hidden="true"></span>';
 		} else {
 			$label     = $config['label'];
 			$aria      = $config['label'] . ' — ' . $config['hint'];
 			$extra_cls = '';
-			$dot       = '';
 		}
 
 		return sprintf(
-			'<span class="andr-status andr-status--icon-only %s%s" data-label="%s" aria-label="%s">%s%s</span>',
+			'<span class="andr-status andr-status--icon-only %s%s" data-label="%s" title="%s" aria-label="%s">%s</span>',
 			esc_attr( $config['class'] ),
 			esc_attr( $extra_cls ),
 			esc_attr( $label ),
 			esc_attr( $aria ),
-			$config['icon'], // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
-			$dot // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML estatico interno.
+			esc_attr( $aria ),
+			$config['icon'] // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG estatico interno.
 		);
 	}
 
@@ -366,9 +364,9 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 	private function build_identifier_row( $label, $value ) {
 		return sprintf(
-			'<span class="andreani-identifier andreani-copy-click" data-tracking="%1$s" title="%2$s"><span class="andreani-identifier__label">%3$s</span><span class="andreani-identifier__value">%1$s</span></span>',
+			'<span class="andreani-identifier andreani-copy-click" data-tracking="%1$s" data-copied="%2$s" role="button" tabindex="0"><span class="andreani-identifier__label">%3$s</span><span class="andreani-identifier__value" title="%1$s">%1$s</span></span>',
 			esc_attr( $value ),
-			esc_attr__( 'Click para copiar', 'andreani-shipping' ),
+			esc_attr__( 'Copiado', 'andreani-shipping' ),
 			esc_html( $label )
 		);
 	}
@@ -381,9 +379,10 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 		$timestamp = strtotime( $date );
 		return sprintf(
-			'<span title="%s">%s</span>',
+			'<span class="andreani-date" title="%1$s"><span class="andreani-date__full">%2$s</span><span class="andreani-date__short">%3$s</span></span>',
 			esc_attr( date_i18n( 'Y-m-d H:i:s', $timestamp ) ),
-			esc_html( date_i18n( 'd/m/Y', $timestamp ) )
+			esc_html( date_i18n( 'd/m/Y', $timestamp ) ),
+			esc_html( date_i18n( 'd/m', $timestamp ) )
 		);
 	}
 
@@ -451,7 +450,27 @@ class Andreani_Shipments_List extends WP_List_Table {
 			return '<span class="andreani-actions--empty">-</span>';
 		}
 
+		if ( count( $actions ) > self::ACTIONS_VISIBLE ) {
+			$overflow = array_splice( $actions, self::ACTIONS_VISIBLE - 1 );
+			$actions[] = sprintf(
+				'<details class="andreani-actions__more"><summary class="andr-btn andr-btn--icon andr-btn--ghost andr-btn--sm" title="%1$s" aria-label="%1$s">&hellip;</summary><div class="andreani-actions__menu">%2$s</div></details>',
+				esc_attr__( 'Más acciones', 'andreani-shipping' ),
+				implode( '', $overflow )
+			);
+		}
+
 		return '<div class="andreani-actions">' . implode( '', $actions ) . '</div>';
+	}
+
+	protected function pagination( $which ) {
+		if ( 'bottom' !== $which ) {
+			return;
+		}
+
+		$paged       = $this->get_pagenum();
+		$total_pages = (int) $this->get_pagination_arg( 'total_pages' );
+
+		require ANDREANI_PLUGIN_DIR . 'includes/admin/views/pagination.php';
 	}
 
 	public function no_items() {
@@ -528,23 +547,16 @@ class Andreani_Shipments_List extends WP_List_Table {
 	 * a una vista limpia.
 	 */
 	public function get_fallback_notice_html() {
-		if ( $this->fallback_recent_count <= 0 ) {
-			return '';
+		if ( $this->runtime_truncated ) {
+			return '<div class="andreani-fallback-notice" role="status">'
+				. '<span class="andreani-fallback-notice__text">' . esc_html( sprintf(
+					/* translators: %d: cantidad de envíos revisados */
+					__( 'Este filtro revisa tus últimos %d envíos. Para ir más atrás, elegí un rango de fechas.', 'andreani-shipping' ),
+					self::RUNTIME_FILTER_WINDOW
+				) ) . '</span></div>';
 		}
 
-		$message = sprintf(
-			/* translators: %d: cantidad de envíos mostrados en el fallback */
-			esc_html__( 'Sin envíos hoy. Mostrando los últimos %d.', 'andreani-shipping' ),
-			(int) $this->fallback_recent_count
-		);
-
-		return '<div class="andreani-fallback-notice" role="status" data-auto-dismiss="6000">'
-			. '<svg class="andreani-fallback-notice__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
-			. '<span class="andreani-fallback-notice__text">' . $message . '</span>'
-			. '<button type="button" class="andreani-fallback-notice__close" aria-label="' . esc_attr__( 'Cerrar', 'andreani-shipping' ) . '">'
-			. '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
-			. '</button>'
-			. '</div>';
+		return '';
 	}
 
 	public function single_row( $item ) {
@@ -585,7 +597,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$data = $this->get_shipments_data( $args );
 
 		$this->items                 = $data['items'];
-		$this->fallback_recent_count = isset( $data['fallback_recent_count'] ) ? (int) $data['fallback_recent_count'] : 0;
 		$this->api_failure           = ! empty( $data['api_failure'] );
 
 		$this->set_pagination_args( array(
@@ -593,6 +604,37 @@ class Andreani_Shipments_List extends WP_List_Table {
 			'per_page'    => $per_page,
 			'total_pages' => ceil( $data['total'] / $per_page ),
 		) );
+	}
+
+	/**
+	 * Rango inclusivo por día completo para wc_get_orders: date_after/date_before con una
+	 * fecha sin hora son exclusivos y dejan afuera el propio día.
+	 *
+	 * @param string $from Día inicial (Y-m-d), vacío si no hay.
+	 * @param string $to   Día final (Y-m-d), vacío si no hay.
+	 * @return string Valor de date_created, o vacío si no hay un día válido.
+	 */
+	public static function date_created_arg( $from, $to ) {
+		$from = self::valid_day( $from );
+		$to   = self::valid_day( $to );
+
+		if ( '' !== $from && '' !== $to ) {
+			return $from . ' 00:00:00...' . $to . ' 23:59:59';
+		}
+
+		if ( '' !== $from ) {
+			return '>=' . $from . ' 00:00:00';
+		}
+
+		return '' !== $to ? '<=' . $to . ' 23:59:59' : '';
+	}
+
+	private static function valid_day( $value ) {
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})/', trim( (string) $value ), $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+			return '';
+		}
+
+		return $m[1] . '-' . $m[2] . '-' . $m[3];
 	}
 
 	private function build_query_args( $current_page, $per_page ) {
@@ -625,28 +667,239 @@ class Andreani_Shipments_List extends WP_List_Table {
 			$args['date_to'] = sanitize_text_field( wp_unslash( $_REQUEST['andreani_date_to'] ) );
 		}
 
-		// Default UX: si el merchant abre la grilla sin ningún filtro, mostramos
-		// solo los envíos de hoy. Si no hay, get_shipments_data hace fallback a
-		// los 15 más recientes. Solo se aplica a la página 1 para no sabotear
-		// la paginación cuando el merchant ya está navegando.
-		$has_user_filter = isset( $args['date_from'] )
-			|| isset( $args['date_to'] )
-			|| ! empty( $args['andreani_status'] )
-			|| ! empty( $args['client_type'] )
-			|| ! empty( $args['search'] );
+		return $args;
+	}
 
-		if ( ! $has_user_filter && 1 === $current_page ) {
-			$args['date_from']        = wp_date( 'Y-m-d' );
-			$args['is_default_today'] = true;
+	const SEARCH_LIMIT = 200;
+
+	private static function search_meta_keys() {
+		$keys = array( '_order_andreani_pedido_id' );
+		foreach ( Andreani_Client_Type::all() as $type ) {
+			if ( $type->supports_label_pdf() ) {
+				$keys[] = $type->tracking_meta_key();
+			}
+			if ( $type->supports_manual_tracking() && $type->manual_tracking_meta_key() ) {
+				$keys[] = $type->manual_tracking_meta_key();
+			}
+		}
+		$keys[] = '_order_andreani_tracking_number';
+
+		return array_values( array_unique( array_filter( $keys ) ) );
+	}
+
+	public static function search_order_ids( $search, $include_customer ) {
+		global $wpdb;
+
+		$t    = self::order_tables();
+		$keys = self::search_meta_keys();
+		$in   = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+		$like = '%' . $wpdb->esc_like( $search ) . '%';
+
+		$selects = array(
+			array(
+				"SELECT {$t['fk_col']} AS oid FROM {$t['meta']} WHERE meta_key IN ({$in}) AND meta_value LIKE %s",
+				array_merge( $keys, array( $like ) ),
+			),
+		);
+
+		if ( $include_customer ) {
+			$selects = array_merge( $selects, self::customer_search_selects( $search, self::uses_hpos() ) );
 		}
 
-		return $args;
+		$sql  = array();
+		$args = array();
+		foreach ( $selects as $select ) {
+			$sql[]  = $select[0];
+			$args[] = $select[1];
+		}
+
+		$flat   = array_merge( array(), ...$args );
+		$flat[] = self::SEARCH_LIMIT;
+
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT oid FROM ( ' . implode( ' UNION ', $sql ) . ' ) found ORDER BY oid DESC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+				$flat
+			)
+		);
+
+		return array_slice( array_values( array_unique( array_map( 'absint', is_array( $ids ) ? $ids : array() ) ) ), 0, self::SEARCH_LIMIT );
+	}
+
+	/**
+	 * @param string $search Texto buscado.
+	 * @param bool   $hpos   Si los pedidos viven en las tablas de HPOS.
+	 * @return array<int,array{0:string,1:array}> SELECT oid (con sus argumentos) por nombre, apellido, nombre completo o email de facturación y envío.
+	 */
+	public static function customer_search_selects( $search, $hpos ) {
+		global $wpdb;
+
+		$like = '%' . $wpdb->esc_like( $search ) . '%';
+
+		if ( $hpos ) {
+			$addresses = "{$wpdb->prefix}wc_order_addresses";
+
+			return array(
+				array(
+					"SELECT order_id AS oid FROM {$addresses} WHERE first_name LIKE %s OR last_name LIKE %s OR email LIKE %s OR CONCAT_WS(' ', first_name, last_name) LIKE %s",
+					array( $like, $like, $like, $like ),
+				),
+				array( "SELECT id AS oid FROM {$wpdb->prefix}wc_orders WHERE billing_email LIKE %s", array( $like ) ),
+			);
+		}
+
+		$selects = array(
+			array(
+				"SELECT post_id AS oid FROM {$wpdb->postmeta} WHERE meta_key IN ('_billing_first_name', '_billing_last_name', '_billing_email', '_shipping_first_name', '_shipping_last_name') AND meta_value LIKE %s",
+				array( $like ),
+			),
+		);
+
+		foreach ( array( 'billing', 'shipping' ) as $type ) {
+			$selects[] = array(
+				"SELECT f.post_id AS oid FROM {$wpdb->postmeta} f INNER JOIN {$wpdb->postmeta} l ON l.post_id = f.post_id AND l.meta_key = '_{$type}_last_name' WHERE f.meta_key = '_{$type}_first_name' AND CONCAT_WS(' ', f.meta_value, l.meta_value) LIKE %s",
+				array( $like ),
+			);
+		}
+
+		return $selects;
+	}
+
+	private static function uses_hpos() {
+		return class_exists( 'Automattic\WooCommerce\Utilities\OrderUtil' )
+			&& Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+	}
+
+	private static function order_tables() {
+		global $wpdb;
+
+		// Identificadores de tabla/columna de este whitelist, nunca de input => interpolarlos es seguro.
+		if ( class_exists( 'Automattic\WooCommerce\Utilities\OrderUtil' )
+			&& Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) {
+			return array(
+				'orders'     => "{$wpdb->prefix}wc_orders",
+				'meta'       => "{$wpdb->prefix}wc_orders_meta",
+				'id_col'     => 'id',
+				'fk_col'     => 'order_id',
+				'type_col'   => 'type',
+				'status_col' => 'status',
+			);
+		}
+
+		return array(
+			'orders'     => $wpdb->posts,
+			'meta'       => $wpdb->postmeta,
+			'id_col'     => 'ID',
+			'fk_col'     => 'post_id',
+			'type_col'   => 'post_type',
+			'status_col' => 'post_status',
+		);
+	}
+
+	private static function andreani_exists_sql( $order_id_expr ) {
+		global $wpdb;
+
+		return $wpdb->prepare(
+			"EXISTS (SELECT 1 FROM {$wpdb->prefix}woocommerce_order_items oi
+			 INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta oim ON oim.order_item_id = oi.order_item_id AND oim.meta_key = 'method_id' AND ( oim.meta_value = %s OR oim.meta_value LIKE %s )
+			 WHERE oi.order_id = {$order_id_expr} AND oi.order_item_type = 'shipping')",
+			ANDREANI_SHIPPING_METHOD_ID,
+			$wpdb->esc_like( ANDREANI_SHIPPING_METHOD_ID ) . ':%'
+		);
+	}
+
+	private static function andreani_orders_from_sql() {
+		global $wpdb;
+
+		$t        = self::order_tables();
+		$statuses = array_keys( wc_get_order_statuses() );
+		$in       = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+
+		return $wpdb->prepare(
+			"FROM {$t['orders']} o WHERE o.{$t['type_col']} = 'shop_order' AND o.{$t['status_col']} IN ( {$in} ) AND ",
+			$statuses
+		) . self::andreani_exists_sql( "o.{$t['id_col']}" );
+	}
+
+	private static function meta_exists_sql( $meta_key, $value_sql = '', $value_args = array(), $id_expr = null ) {
+		global $wpdb;
+
+		$t       = self::order_tables();
+		$id_expr = null === $id_expr ? "o.{$t['id_col']}" : $id_expr;
+
+		return $wpdb->prepare(
+			"EXISTS (SELECT 1 FROM {$t['meta']} m WHERE m.{$t['fk_col']} = {$id_expr} AND m.meta_key = %s{$value_sql})",
+			array_merge( array( $meta_key ), $value_args )
+		);
+	}
+
+	public static function filter_scope_sql( array $scope, $id_expr ) {
+		$sql = '';
+
+		if ( isset( $scope['client_type'] ) ) {
+			$sql .= ' AND ' . self::meta_exists_sql( '_order_andreani_client_type', ' AND m.meta_value = %s', array( $scope['client_type'] ), $id_expr );
+		}
+
+		if ( ! isset( $scope['status'] ) ) {
+			return $sql;
+		}
+
+		if ( 'not_packaged' === $scope['status'] || 'error' === $scope['status'] ) {
+			$sql .= ' AND NOT ' . self::meta_exists_sql( '_order_andreani_created', ' AND m.meta_value = %s', array( '1' ), $id_expr );
+		}
+
+		if ( 'error' === $scope['status'] ) {
+			$sql .= ' AND ' . self::meta_exists_sql( '_andreani_last_error', " AND m.meta_value <> ''", array(), $id_expr );
+		} elseif ( isset( self::FILTER_TRACKING_LABELS[ $scope['status'] ] ) ) {
+			$sql .= ' AND ' . self::meta_exists_sql( self::META_TRACKING_STATUS, ' AND m.meta_value = %s', array( self::FILTER_TRACKING_LABELS[ $scope['status'] ] ), $id_expr );
+		}
+
+		return $sql;
+	}
+
+	private static function count_andreani_orders( $where_sql = '' ) {
+		global $wpdb;
+
+		$sql = 'SELECT COUNT(*) ' . self::andreani_orders_from_sql() . $where_sql;
+
+		return (int) $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+	}
+
+	public static function register_query_scope() {
+		add_filter( 'posts_where', array( __CLASS__, 'scope_posts_where' ), 10, 2 );
+		add_filter( 'woocommerce_orders_table_query_clauses', array( __CLASS__, 'scope_orders_table_clauses' ), 10, 3 );
+	}
+
+	public static function scope_posts_where( $where, $query ) {
+		global $wpdb;
+
+		if ( ! $query instanceof WP_Query || ! $query->get( 'andreani_only' ) ) {
+			return $where;
+		}
+
+		$scope = $query->get( 'andreani_filter' );
+
+		return $where . ' AND ' . self::andreani_exists_sql( "{$wpdb->posts}.ID" )
+			. ( is_array( $scope ) ? self::filter_scope_sql( $scope, "{$wpdb->posts}.ID" ) : '' );
+	}
+
+	public static function scope_orders_table_clauses( $clauses, $query, $args ) {
+		if ( empty( $args['andreani_only'] ) || ! isset( $clauses['where'] ) ) {
+			return $clauses;
+		}
+
+		$orders_id = $query->get_table_name( 'orders' ) . '.id';
+
+		$clauses['where'] .= ' AND ' . self::andreani_exists_sql( $orders_id )
+			. ( isset( $args['andreani_filter'] ) && is_array( $args['andreani_filter'] ) ? self::filter_scope_sql( $args['andreani_filter'], $orders_id ) : '' );
+
+		return $clauses;
 	}
 
 	/**
 	 * Conteo agregado de envios por estado para la stats bar.
 	 *
-	 * Cachea el resultado en un transient (5 min) para evitar 5 queries por cada
+	 * Cachea el resultado en un transient (5 min) para evitar las queries por cada
 	 * render de la pagina. La invalidacion se centraliza en `invalidate_stats_cache()`
 	 * (hookeada a `updated_post_meta`/`added_post_meta`/`deleted_post_meta` para las
 	 * meta keys relevantes), de modo que cualquier cambio sobre el estado de un
@@ -674,35 +927,24 @@ class Andreani_Shipments_List extends WP_List_Table {
 			'total'    => 0,
 		);
 
-		$base_args = array(
-			'type'            => 'shop_order',
-			'limit'           => -1,
-			'shipping_method' => ANDREANI_SHIPPING_METHOD_ID,
-			'return'          => 'ids',
-		);
+		$stats['total'] = self::count_andreani_orders();
 
-		$total_ids      = wc_get_orders( $base_args );
-		$stats['total'] = count( $total_ids );
-
-		$shipped_meta_query = array( 'relation' => 'OR' );
+		$shipped_conditions = array();
 		foreach ( Andreani_Client_Type::all_shipped_meta_keys() as $shipped_key ) {
-			$shipped_meta_query[] = array( 'key' => $shipped_key, 'value' => '1' );
+			$shipped_conditions[] = self::meta_exists_sql( $shipped_key, ' AND m.meta_value = %s', array( '1' ) );
 		}
-		$shipped_args = array_merge( $base_args, array( 'meta_query' => $shipped_meta_query ) );
-		$stats['shipped'] = count( wc_get_orders( $shipped_args ) );
+		$stats['shipped'] = self::count_andreani_orders( ' AND ( ' . implode( ' OR ', $shipped_conditions ) . ' )' );
+
+		$created_sql = self::meta_exists_sql( '_order_andreani_created', ' AND m.meta_value = %s', array( '1' ) );
 
 		$awaiting_count = 0;
 		$ready_count    = 0;
 		foreach ( Andreani_Client_Type::all() as $type ) {
-			$type_args = array_merge( $base_args, array(
-				'meta_query' => array(
-					'relation' => 'AND',
-					array( 'key' => '_order_andreani_created', 'value' => '1' ),
-					array( 'key' => '_order_andreani_client_type', 'value' => $type->id() ),
-					array( 'key' => $type->shipped_meta_key(), 'compare' => 'NOT EXISTS' ),
-				),
-			) );
-			$type_count = count( wc_get_orders( $type_args ) );
+			$type_count = self::count_andreani_orders(
+				' AND ' . $created_sql
+				. ' AND ' . self::meta_exists_sql( '_order_andreani_client_type', ' AND m.meta_value = %s', array( $type->id() ) )
+				. ' AND NOT ' . self::meta_exists_sql( $type->shipped_meta_key() )
+			);
 			if ( $type->has_payment_step() ) {
 				$awaiting_count += $type_count;
 			} else {
@@ -712,35 +954,10 @@ class Andreani_Shipments_List extends WP_List_Table {
 		$stats['awaiting'] = $awaiting_count;
 		$stats['ready']    = $ready_count;
 
-		// `wc_get_orders` no soporta NOT EXISTS combinado con value='1' en una sola clave,
-		// así que filtramos client-side los IDs con `_andreani_last_error` para excluir los
-		// que ya tienen `_order_andreani_created=1`.
-		$with_error_args = array_merge( $base_args, array(
-			'meta_query' => array(
-				array(
-					'key'     => '_andreani_last_error',
-					'compare' => 'EXISTS',
-				),
-				array(
-					'key'     => '_andreani_last_error',
-					'value'   => '',
-					'compare' => '!=',
-				),
-			),
-		) );
-		$with_error_ids = wc_get_orders( $with_error_args );
-
-		$failed = 0;
-		foreach ( $with_error_ids as $oid ) {
-			$order = wc_get_order( $oid );
-			if ( ! $order ) {
-				continue;
-			}
-			if ( empty( $order->get_meta( '_order_andreani_created', true ) ) ) {
-				$failed++;
-			}
-		}
-		$stats['failed'] = $failed;
+		$stats['failed'] = self::count_andreani_orders(
+			' AND ' . self::meta_exists_sql( '_andreani_last_error', " AND m.meta_value <> ''" )
+			. ' AND NOT ' . self::meta_exists_sql( '_order_andreani_created', " AND m.meta_value NOT IN ( '', '0' )" )
+		);
 
 		$pending = $stats['total'] - ( $stats['awaiting'] + $stats['ready'] + $stats['shipped'] + $stats['failed'] );
 		$stats['pending'] = max( 0, $pending );
@@ -789,147 +1006,94 @@ class Andreani_Shipments_List extends WP_List_Table {
 		delete_transient( 'andreani_detail_' . absint( $object_id ) );
 	}
 
-
-	public static function build_filter_meta_query( $client_type = '', $andreani_status = '' ) {
-		$conditions = array();
+	public static function build_filter_scope( $client_type = '', $andreani_status = '' ) {
+		$scope = array();
 
 		if ( ! empty( $client_type ) ) {
-			$conditions[] = array(
-				'key'   => '_order_andreani_client_type',
-				'value' => $client_type,
-			);
+			$scope['client_type'] = $client_type;
 		}
 
-		$tracking_map = array(
-			'pending_entry' => 'Listo para enviar',
-			'in_transit'    => 'En camino',
-			'ready_pickup'  => 'Listo para retirar',
-			'delivered'     => 'Entregado',
-			'not_delivered' => 'No entregado',
-		);
+		if ( 'not_packaged' === $andreani_status || 'error' === $andreani_status || isset( self::FILTER_TRACKING_LABELS[ $andreani_status ] ) ) {
+			$scope['status'] = $andreani_status;
+		}
 
-		if ( 'not_packaged' === $andreani_status || 'error' === $andreani_status ) {
-			// Sin generar en Andreani (incluye los que fallaron).
-			$conditions[] = array(
-				'relation' => 'OR',
-				array( 'key' => '_order_andreani_created', 'compare' => 'NOT EXISTS' ),
-				array( 'key' => '_order_andreani_created', 'value' => '1', 'compare' => '!=' ),
-			);
-			if ( 'error' === $andreani_status ) {
-				$conditions[] = array( 'key' => '_andreani_last_error', 'compare' => 'EXISTS' );
-				$conditions[] = array( 'key' => '_andreani_last_error', 'value' => '', 'compare' => '!=' );
+		return $scope;
+	}
+
+	/**
+	 * @param string $csv Valor de andreani_status: tokens del vocabulario unificado ("errors" incluido) o un filtro legacy.
+	 * @return array{targets:string[],has_error:bool,legacy:string} Estados internos a conservar, flag de error y filtro legacy por SQL.
+	 */
+	public static function parse_status_filter( $csv ) {
+		$tokens  = array_values( array_filter( array_map( 'trim', explode( ',', (string) $csv ) ) ) );
+		$targets = array();
+
+		foreach ( $tokens as $token ) {
+			if ( in_array( $token, array( Andreani_Shipment_Status::NOT_PACKAGED, Andreani_Shipment_Status::PACKAGED, Andreani_Shipment_Status::READY, Andreani_Shipment_Status::IN_TRANSIT, Andreani_Shipment_Status::DELIVERED ), true ) ) {
+				$targets = array_merge( $targets, Andreani_Shipment_Status::internals_for( $token ) );
 			}
-		} elseif ( isset( $tracking_map[ $andreani_status ] ) ) {
-			$conditions[] = array(
-				'key'   => self::META_TRACKING_STATUS,
-				'value' => $tracking_map[ $andreani_status ],
-			);
 		}
 
-		return $conditions;
+		$targets   = array_values( array_unique( $targets ) );
+		$has_error = in_array( 'errors', $tokens, true );
+
+		return array(
+			'targets'   => $targets,
+			'has_error' => $has_error,
+			'legacy'    => ( empty( $targets ) && ! $has_error && 1 === count( $tokens ) ) ? $tokens[0] : '',
+		);
+	}
+
+	/**
+	 * @param array    $item      Fila del listado.
+	 * @param string[] $targets   Estados internos aceptados.
+	 * @param bool     $has_error Si "Con error" está activo.
+	 * @return bool
+	 */
+	public static function item_matches_status( array $item, array $targets, $has_error ) {
+		$status_match = ! empty( $targets ) && in_array( isset( $item['shipping_status'] ) ? $item['shipping_status'] : '', $targets, true );
+		$error_match  = $has_error && ! empty( $item['last_error'] );
+
+		return $status_match || $error_match;
 	}
 
 	private function get_shipments_data( $args ) {
 		$orders_args = array(
-			'type'            => 'shop_order',
-			'orderby'         => 'date',
-			'order'           => 'DESC',
-			'shipping_method' => ANDREANI_SHIPPING_METHOD_ID,
+			'type'     => 'shop_order',
+			'orderby'       => 'date',
+			'order'         => 'DESC',
+			'andreani_only' => true,
 		);
-
-		$meta_conditions = array();
 
 		if ( ! empty( $args['search'] ) ) {
 			$search = trim( $args['search'] );
 
 			if ( preg_match( '/^#?(\d+)-/', $search, $matches ) ) {
-				$orders_args['id'] = absint( $matches[1] );
+				$orders_args['post__in'] = array( absint( $matches[1] ) );
 			} elseif ( ctype_digit( $search ) && strlen( $search ) <= 8 ) {
-				$orders_args['id'] = absint( $search );
-			} elseif ( ctype_digit( $search ) && strlen( $search ) > 8 ) {
-				$tracking_or = array( 'relation' => 'OR' );
-				foreach ( Andreani_Client_Type::all() as $type ) {
-					if ( $type->supports_label_pdf() ) {
-						$tracking_or[] = array( 'key' => $type->tracking_meta_key(), 'value' => $search, 'compare' => 'LIKE' );
-					}
-					if ( $type->supports_manual_tracking() && $type->manual_tracking_meta_key() ) {
-						$tracking_or[] = array( 'key' => $type->manual_tracking_meta_key(), 'value' => $search, 'compare' => 'LIKE' );
-					}
-				}
-				$meta_conditions[] = $tracking_or;
+				$orders_args['post__in'] = array( absint( $search ) );
 			} else {
-				$meta_conditions[] = array(
-					'relation' => 'OR',
-					array(
-						'key'     => '_billing_first_name',
-						'value'   => $search,
-						'compare' => 'LIKE',
-					),
-					array(
-						'key'     => '_billing_last_name',
-						'value'   => $search,
-						'compare' => 'LIKE',
-					),
-					array(
-						'key'     => '_order_andreani_pedido_id',
-						'value'   => $search,
-						'compare' => 'LIKE',
-					),
-				);
+				$ids = self::search_order_ids( $search, ! ( ctype_digit( $search ) && strlen( $search ) > 8 ) );
+				$orders_args['post__in'] = $ids ? $ids : array( 0 );
 			}
 		}
 
 		$client_type     = isset( $args['client_type'] ) ? $args['client_type'] : '';
 		$andreani_status = isset( $args['andreani_status'] ) ? $args['andreani_status'] : '';
 
-		$status_tokens = array_values( array_filter( array_map( 'trim', explode( ',', $andreani_status ) ) ) );
+		$status_filter    = self::parse_status_filter( $andreani_status );
+		$runtime_targets  = $status_filter['targets'];
+		$filter_has_error = $status_filter['has_error'];
+		$legacy_status    = $status_filter['legacy'];
 
-		$runtime_status_map = array(
-			'not_packaged' => self::SHIPPING_STATUS_NOT_PACKAGED,
-			'packaged'     => self::SHIPPING_STATUS_PACKAGED,
-			'ready'        => self::SHIPPING_STATUS_READY,
-			'in_transit'   => self::SHIPPING_STATUS_IN_TRANSIT,
-			'delivered'    => self::SHIPPING_STATUS_DELIVERED,
-		);
-
-		$runtime_targets = array();
-		foreach ( $status_tokens as $token ) {
-			if ( isset( $runtime_status_map[ $token ] ) ) {
-				$runtime_targets[] = $runtime_status_map[ $token ];
-			}
-		}
-		$runtime_targets = array_values( array_unique( $runtime_targets ) );
-
-		// 'errors' es flag superpuesto (no estado): filtra por presencia de _andreani_last_error.
-		$filter_has_error = in_array( 'errors', $status_tokens, true );
-
-		// Modo legacy del select dropdown: 1 valor en {error, shipped, success} y SIN
-		// chip runtime → meta_query optimizado con paginado en DB.
-		$legacy_status = ( empty( $runtime_targets ) && ! $filter_has_error && 1 === count( $status_tokens ) )
-			? $status_tokens[0]
-			: '';
-
-		$filter_conditions = self::build_filter_meta_query( $client_type, $legacy_status );
-		foreach ( $filter_conditions as $condition ) {
-			$meta_conditions[] = $condition;
+		$scope = self::build_filter_scope( $client_type, $legacy_status );
+		if ( ! empty( $scope ) ) {
+			$orders_args['andreani_filter'] = $scope;
 		}
 
-		if ( 1 === count( $meta_conditions ) ) {
-			$orders_args['meta_query'] = $meta_conditions[0];
-		} elseif ( count( $meta_conditions ) > 1 ) {
-			$orders_args['meta_query'] = array_merge(
-				array( 'relation' => 'AND' ),
-				$meta_conditions
-			);
-		}
-
-		// Filtros de fecha (quick chips Hoy / Esta semana / Últimos 15 días). Formato
-		// Y-m-d H:i:s (UTC ya normalizado en el JS). wc_get_orders acepta date_after / date_before.
-		if ( ! empty( $args['date_from'] ) ) {
-			$orders_args['date_after'] = $args['date_from'];
-		}
-		if ( ! empty( $args['date_to'] ) ) {
-			$orders_args['date_before'] = $args['date_to'];
+		$date_created = self::date_created_arg( isset( $args['date_from'] ) ? $args['date_from'] : '', isset( $args['date_to'] ) ? $args['date_to'] : '' );
+		if ( '' !== $date_created ) {
+			$orders_args['date_created'] = $date_created;
 		}
 
 		$db_sortable_fields = array(
@@ -947,23 +1111,26 @@ class Andreani_Shipments_List extends WP_List_Table {
 			$orders_args['orderby'] = $db_sortable_fields[ $sort_field ];
 			$orders_args['order']   = $sort_order;
 
-			$count_args           = $orders_args;
-			$count_args['limit']  = -1;
-			$count_args['return'] = 'ids';
-			$total_ids            = wc_get_orders( $count_args );
-			$total                = count( $total_ids );
-
-			$orders_args['limit']  = $args['limit'];
-			$orders_args['offset'] = $args['offset'];
-			$orders = wc_get_orders( $orders_args );
+			$orders_args['limit']    = $args['limit'];
+			$orders_args['offset']   = $args['offset'];
+			$orders_args['paginate'] = true;
+			$result                  = wc_get_orders( $orders_args );
+			$total                   = (int) $result->total;
+			unset( $orders_args['paginate'] );
 
 			$items = array();
-			foreach ( $orders as $order ) {
+			foreach ( $result->orders as $order ) {
 				$items[] = $this->build_item_from_order( $order );
 			}
 		} else {
-			$orders_args['limit'] = -1;
+			$orders_args['limit']   = self::RUNTIME_FILTER_WINDOW + 1;
+			$orders_args['orderby'] = 'date';
+			$orders_args['order']   = 'DESC';
 			$orders = wc_get_orders( $orders_args );
+			if ( count( $orders ) > self::RUNTIME_FILTER_WINDOW ) {
+				$orders                  = array_slice( $orders, 0, self::RUNTIME_FILTER_WINDOW );
+				$this->runtime_truncated = true;
+			}
 
 			$items = array();
 			foreach ( $orders as $order ) {
@@ -971,40 +1138,14 @@ class Andreani_Shipments_List extends WP_List_Table {
 			}
 
 			if ( $needs_runtime_filter ) {
-				$items = array_values( array_filter( $items, function ( $i ) use ( $runtime_targets, $filter_has_error ) {
-					$status_match = ! empty( $runtime_targets ) && in_array( isset( $i['shipping_status'] ) ? $i['shipping_status'] : '', $runtime_targets, true );
-					$error_match  = $filter_has_error && ! empty( $i['last_error'] );
-					return $status_match || $error_match;
+				$items = array_values( array_filter( $items, static function ( $i ) use ( $runtime_targets, $filter_has_error ) {
+					return self::item_matches_status( $i, $runtime_targets, $filter_has_error );
 				} ) );
 			}
 
 			$items = $this->sort_items( $items, $sort_field, $sort_order );
 			$total = count( $items );
 			$items = array_slice( $items, $args['offset'], $args['limit'] );
-		}
-
-		$fallback_recent_count = 0;
-
-		// Si el default "hoy" no trajo nada, mostramos los 15 envíos más recientes
-		// para que la grilla no quede vacía en clientes con poco volumen diario.
-		// Aplica a AMBOS paths (DB-sort y runtime-filter), por eso vive después
-		// del branch.
-		if ( 0 === $total && ! empty( $args['is_default_today'] ) ) {
-			unset( $orders_args['date_after'], $orders_args['date_before'], $orders_args['offset'] );
-			$orders_args['limit']   = $args['limit'];
-			$orders_args['orderby'] = 'date';
-			$orders_args['order']   = 'DESC';
-			unset( $orders_args['return'] );
-
-			$orders = wc_get_orders( $orders_args );
-
-			$items = array();
-			foreach ( $orders as $order ) {
-				$items[] = $this->build_item_from_order( $order );
-			}
-
-			$total                 = count( $items );
-			$fallback_recent_count = $total;
 		}
 
 		$api_failure = false;
@@ -1018,7 +1159,6 @@ class Andreani_Shipments_List extends WP_List_Table {
 		return array(
 			'items'                 => $items,
 			'total'                 => $total,
-			'fallback_recent_count' => $fallback_recent_count,
 			'api_failure'           => $api_failure,
 		);
 	}
@@ -1202,13 +1342,11 @@ class Andreani_Shipments_List extends WP_List_Table {
 
 		$configs = array(
 			self::SHIPPING_STATUS_NOT_PACKAGED => array(
-				'label' => __( 'Por Empaquetar', 'andreani-shipping' ),
 				'hint'  => __( 'El envío todavía no se generó en Andreani. Reintentá desde la columna de acciones.', 'andreani-shipping' ),
 				'class' => 'andr-status--not-packaged',
 				'icon'  => $icon_package_open,
 			),
 			self::SHIPPING_STATUS_PACKAGED => array(
-				'label' => __( 'Empaquetado', 'andreani-shipping' ),
 				'hint'  => $has_payment_step
 					? __( 'Generado en Andreani. Esperando que el cliente pague el envío en el portal de Andreani Pymes.', 'andreani-shipping' )
 					: __( 'Generado en Andreani. Listo para despachar.', 'andreani-shipping' ),
@@ -1216,13 +1354,11 @@ class Andreani_Shipments_List extends WP_List_Table {
 				'icon'  => $icon_package,
 			),
 			self::SHIPPING_STATUS_PENDING_ENTRY => array(
-				'label' => __( 'Pendiente de ingreso', 'andreani-shipping' ),
 				'hint'  => __( 'El envío se generó y está pendiente de ingreso a la red de Andreani.', 'andreani-shipping' ),
 				'class' => 'andr-status--pending-entry',
 				'icon'  => $icon_clock,
 			),
 			self::SHIPPING_STATUS_READY => array(
-				'label' => __( 'Listo', 'andreani-shipping' ),
 				'hint'  => $has_payment_step
 					? __( 'El cliente pagó el envío y está listo para despacharse.', 'andreani-shipping' )
 					: __( 'Marcado como enviado. Listo para que Andreani lo retire.', 'andreani-shipping' ),
@@ -1230,38 +1366,36 @@ class Andreani_Shipments_List extends WP_List_Table {
 				'icon'  => $icon_check,
 			),
 			self::SHIPPING_STATUS_IN_TRANSIT => array(
-				'label' => __( 'En camino', 'andreani-shipping' ),
 				'hint'  => __( 'Despachado y en camino al destino.', 'andreani-shipping' ),
 				'class' => 'andr-status--in-transit',
 				'icon'  => $icon_truck,
 			),
 			self::SHIPPING_STATUS_READY_PICKUP => array(
-				'label' => __( 'Listo para retirar', 'andreani-shipping' ),
 				'hint'  => __( 'Disponible para retirar en la sucursal de destino.', 'andreani-shipping' ),
 				'class' => 'andr-status--ready-pickup',
 				'icon'  => $icon_store,
 			),
 			self::SHIPPING_STATUS_DELIVERED => array(
-				'label' => __( 'Entregado', 'andreani-shipping' ),
 				'hint'  => __( 'Entregado al destinatario.', 'andreani-shipping' ),
 				'class' => 'andr-status--delivered',
 				'icon'  => $icon_check_circle,
 			),
 			self::SHIPPING_STATUS_NOT_DELIVERED => array(
-				'label' => __( 'No entregado', 'andreani-shipping' ),
 				'hint'  => __( 'No se pudo entregar. Andreani puede reintentar la visita.', 'andreani-shipping' ),
 				'class' => 'andr-status--not-delivered',
 				'icon'  => $icon_x_circle,
 			),
 			self::SHIPPING_STATUS_ERROR => array(
-				'label' => __( 'Error', 'andreani-shipping' ),
 				'hint'  => __( 'Error al crear el envío. Podés reintentar.', 'andreani-shipping' ),
 				'class' => 'andr-status--error',
 				'icon'  => $icon_alert,
 			),
 		);
 
-		return isset( $configs[ $status ] ) ? $configs[ $status ] : $configs[ self::SHIPPING_STATUS_ERROR ];
+		$config          = isset( $configs[ $status ] ) ? $configs[ $status ] : $configs[ self::SHIPPING_STATUS_ERROR ];
+		$config['label'] = Andreani_Shipment_Status::label( Andreani_Shipment_Status::unify( $status ) );
+
+		return $config;
 	}
 
 	public static function get_payment_status_config( $status ) {
@@ -1311,6 +1445,7 @@ class Andreani_Shipments_List extends WP_List_Table {
 			'can_retry'           => ! $data['created'],
 			'last_error'          => $order->get_meta( '_andreani_last_error', true ),
 			'last_error_body'     => $order->get_meta( '_andreani_last_error_body', true ),
+			'promotion'           => Andreani_Shipping_Promotions::order_summary( $order ),
 		) );
 	}
 

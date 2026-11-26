@@ -2,6 +2,10 @@
 defined( 'ABSPATH' ) || exit;
 
 class Andreani_Shipping extends WC_Shipping_Method {
+	const TRACKING_SYNC_FIELD = 'tracking_sync_enabled';
+	const TRACKING_EMAIL_FIELD = 'tracking_email_enabled';
+	const READY_PICKUP_EMAIL_FIELD = 'ready_pickup_email_enabled';
+
 	public $init_form_fields = array();
 	public $instance_form_fields = array();
 	public $tipo_cliente;
@@ -39,6 +43,22 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$this->hash_andreani = $this->get_option( 'hash_andreani', '' );
 	}
 
+	public function get_option( $key, $empty_value = null ) {
+		if ( self::TRACKING_SYNC_FIELD === $key ) {
+			return Andreani_Tracking_Sync::is_enabled() ? 'yes' : 'no';
+		}
+
+		if ( self::TRACKING_EMAIL_FIELD === $key ) {
+			return Andreani_Tracking_Notifier::is_enabled() ? 'yes' : 'no';
+		}
+
+		if ( self::READY_PICKUP_EMAIL_FIELD === $key ) {
+			return Andreani_Tracking_Notifier::is_enabled( Andreani_Tracking_Notifier::PICKUP_EMAIL_ID ) ? 'yes' : 'no';
+		}
+
+		return parent::get_option( $key, $empty_value );
+	}
+
 	public function generate_hidden_html( $key, $data ) {
 		$field_key = $this->get_field_key( $key );
 		$value = $this->get_option( $key );
@@ -74,7 +94,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		<tr valign="top">
 			<th scope="row" class="titledesc">
 				<label for="<?php echo esc_attr( $field_key ); ?>"><?php esc_html_e( 'Cotizador en producto', 'andreani-shipping' ); ?></label>
-				<?php echo wc_help_tip( __( 'Muestra un widget para cotizar el costo de envío en cada página de producto.', 'andreani-shipping' ) ); ?>
+				<?php echo wp_kses( wc_help_tip( __( 'Muestra un widget para cotizar el costo de envío en cada página de producto.', 'andreani-shipping' ) ), array( 'span' => array( 'class' => true, 'tabindex' => true, 'aria-label' => true, 'data-tip' => true ) ) ); ?>
 			</th>
 			<td class="forminp">
 				<select name="<?php echo esc_attr( $field_key ); ?>" id="<?php echo esc_attr( $field_key ); ?>" class="andreani-cotizador-enabled">
@@ -317,7 +337,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		?>
 		<div class="andreani-settings-wrapper">
 			<?php $this->render_settings_loader(); ?>
-			<?php $this->render_settings_header( $ctx['logo_url'] ); ?>
+			<?php $this->render_settings_header(); ?>
 
 			<table class="form-table andreani-settings-hidden-fields" aria-hidden="true">
 				<?php $this->generate_settings_html( $ctx['hidden_fields'] ); ?>
@@ -328,7 +348,9 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				<?php $this->render_panel_cuenta( $ctx ); ?>
 				<?php $this->render_panel_origen( $ctx ); ?>
 				<?php $this->render_panel_modos( $ctx ); ?>
-				<?php $this->render_panel_checkout( $ctx['checkout_fields'], $ctx['cotizador_fields'] ); ?>
+				<?php $this->render_panel_tienda( $ctx['checkout_fields'], $ctx['cotizador_fields'] ); ?>
+				<?php $this->render_panel_notificaciones(); ?>
+				<?php $this->render_panel_etiquetas( $ctx ); ?>
 				<?php $this->render_panel_avanzado( $ctx['avanzado_fields'] ); ?>
 			</div>
 
@@ -361,7 +383,6 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$all_fields = $this->get_instance_form_fields();
 
 		return array(
-			'logo_url'         => ANDREANI_PLUGIN_URL . 'includes/assets/img/andreani.png',
 			'tipo_cliente'     => $tipo_cliente,
 			'hash_andreani'    => $hash_andreani,
 			'tipo_label'       => $tipo_label,
@@ -371,38 +392,28 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			'origen'           => Andreani_Origen::get(),
 			'cp_origen'        => $this->get_option( 'cp_origen', '' ),
 			'config_por_modo'  => $config_por_modo,
-			'hidden_fields'    => array_intersect_key( $all_fields, array_flip( array( 'tipo_cliente', 'config_por_modo' ) ) ),
-			'credencial_fields' => array_intersect_key( $all_fields, array_flip( array( 'hash_andreani' ) ) ),
-			'checkout_fields'  => array_intersect_key( $all_fields, array_flip( array( 'checkout_modo', 'checkout_shortcodes_info', 'checkout_force_enqueue' ) ) ),
-			'cotizador_fields' => array_intersect_key( $all_fields, array_flip( array( 'cotizador_producto', 'cotizador_tema', 'cotizador_modo', 'cotizador_posicion' ) ) ),
-			'avanzado_fields'  => array_intersect_key( $all_fields, array_flip( array( 'mostrar_sin_decimales', 'modo_debug' ) ) ),
+			'hidden_fields'    => Andreani_Settings_Layout::fields_for( 'oculto', $all_fields ),
+			'credencial_fields' => Andreani_Settings_Layout::fields_for( 'cuenta', $all_fields ),
+			'costos_fields'    => Andreani_Settings_Layout::fields_for( 'modos', $all_fields ),
+			'checkout_fields'  => Andreani_Settings_Layout::fields_for( 'checkout', $all_fields ),
+			'cotizador_fields' => Andreani_Settings_Layout::fields_for( 'cotizador', $all_fields ),
+			'avanzado_fields'  => Andreani_Settings_Layout::fields_for( 'avanzado', $all_fields ),
 		);
 	}
 
 	private function render_settings_loader() {
 		?>
 		<div class="andreani-settings-loader" aria-hidden="true">
-			<div class="andreani-settings-loader__spinner">
-				<svg class="andreani-settings-loader__logo andreani-settings-loader__logo--bg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 341">
-					<g transform="translate(0,341) scale(0.1,-0.1)" fill="currentColor">
-						<path d="M1852 2575 c-35 -8 -75 -16 -90 -18 -87 -14 -331 -87 -407 -122 -190 -87 -263 -126 -368 -197 -318 -214 -521 -466 -571 -711 -29 -137 -18 -233 40 -352 73 -154 253 -283 470 -340 150 -39 469 -43 674 -9 459 77 963 364 1209 687 244 321 252 631 22 854 -41 40 -78 73 -83 73 -5 0 -26 11 -47 25 -48 32 -176 82 -261 101 -96 22 -504 29 -588 9z m498 -95 c215 -32 400 -150 477 -308 36 -73 38 -80 38 -176 0 -56 -6 -123 -14 -151 -37 -132 -133 -277 -274 -411 -87 -84 -127 -110 -150 -101 -16 6 -37 71 -92 282 -111 431 -180 661 -204 689 -21 24 -59 43 -101 51 -46 8 -56 -3 -161 -180 -180 -306 -670 -1077 -712 -1122 -27 -30 -81 -30 -150 -1 -186 78 -299 217 -320 393 -9 70 -7 91 11 163 62 243 254 463 567 647 52 30 96 55 99 55 2 0 34 14 69 30 36 17 69 30 74 30 4 0 20 6 35 14 42 22 201 66 333 92 104 21 140 23 265 19 80 -3 174 -9 210 -15z m-428 -573 c29 -118 76 -320 82 -354 l6 -33 -195 0 c-107 0 -195 3 -195 7 0 14 274 462 280 457 3 -3 13 -38 22 -77z m-26 -516 l150 -1 17 -72 c38 -172 33 -193 -56 -233 -67 -29 -248 -74 -362 -91 -22 -3 -51 -7 -64 -9 -61 -10 -192 -17 -215 -11 -51 13 -51 38 -1 134 25 48 72 130 103 182 l57 95 65 5 c36 3 85 4 110 4 25 -1 113 -2 196 -3z"/>
-					</g>
-				</svg>
-				<svg class="andreani-settings-loader__logo andreani-settings-loader__logo--fill" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 341">
-					<g transform="translate(0,341) scale(0.1,-0.1)" fill="currentColor">
-						<path d="M1852 2575 c-35 -8 -75 -16 -90 -18 -87 -14 -331 -87 -407 -122 -190 -87 -263 -126 -368 -197 -318 -214 -521 -466 -571 -711 -29 -137 -18 -233 40 -352 73 -154 253 -283 470 -340 150 -39 469 -43 674 -9 459 77 963 364 1209 687 244 321 252 631 22 854 -41 40 -78 73 -83 73 -5 0 -26 11 -47 25 -48 32 -176 82 -261 101 -96 22 -504 29 -588 9z m498 -95 c215 -32 400 -150 477 -308 36 -73 38 -80 38 -176 0 -56 -6 -123 -14 -151 -37 -132 -133 -277 -274 -411 -87 -84 -127 -110 -150 -101 -16 6 -37 71 -92 282 -111 431 -180 661 -204 689 -21 24 -59 43 -101 51 -46 8 -56 -3 -161 -180 -180 -306 -670 -1077 -712 -1122 -27 -30 -81 -30 -150 -1 -186 78 -299 217 -320 393 -9 70 -7 91 11 163 62 243 254 463 567 647 52 30 96 55 99 55 2 0 34 14 69 30 36 17 69 30 74 30 4 0 20 6 35 14 42 22 201 66 333 92 104 21 140 23 265 19 80 -3 174 -9 210 -15z m-428 -573 c29 -118 76 -320 82 -354 l6 -33 -195 0 c-107 0 -195 3 -195 7 0 14 274 462 280 457 3 -3 13 -38 22 -77z m-26 -516 l150 -1 17 -72 c38 -172 33 -193 -56 -233 -67 -29 -248 -74 -362 -91 -22 -3 -51 -7 -64 -9 -61 -10 -192 -17 -215 -11 -51 13 -51 38 -1 134 25 48 72 130 103 182 l57 95 65 5 c36 3 85 4 110 4 25 -1 113 -2 196 -3z"/>
-					</g>
-				</svg>
-			</div>
+			<?php Andreani_Admin_Loader::render( __( 'Guardando la configuración…', 'andreani-shipping' ) ); ?>
 		</div>
 		<?php
 	}
 
-	private function render_settings_header( $logo_url ) {
+	private function render_settings_header() {
+		$andreani_page_title = __( 'Configuración', 'andreani-shipping' );
 		?>
 		<div class="andreani-settings-header">
-			<h2 class="andreani-settings-header__title"><?php esc_html_e( 'Configuración de envíos', 'andreani-shipping' ); ?></h2>
-			<img class="andreani-settings-header__logo" src="<?php echo esc_url( $logo_url ); ?>" alt="Andreani" />
+			<?php require ANDREANI_PLUGIN_DIR . 'includes/admin/views/page-card-header.php'; ?>
 		</div>
 		<?php
 	}
@@ -420,11 +431,19 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			</button>
 			<button type="button" class="andr-tabs__item" data-tab="modos" role="tab" aria-controls="andr-panel-modos" aria-selected="false">
 				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9 4-9-4 9-4 9 4z"/><path d="M3 8v8l9 4 9-4V8"/></svg>
-				<span><?php esc_html_e( 'Servicios', 'andreani-shipping' ); ?></span>
+				<span><?php esc_html_e( 'Modos de entrega', 'andreani-shipping' ); ?></span>
 			</button>
-			<button type="button" class="andr-tabs__item" data-tab="checkout" role="tab" aria-controls="andr-panel-checkout" aria-selected="false">
+			<button type="button" class="andr-tabs__item" data-tab="tienda" role="tab" aria-controls="andr-panel-tienda" aria-selected="false">
 				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-				<span><?php esc_html_e( 'Checkout', 'andreani-shipping' ); ?></span>
+				<span><?php esc_html_e( 'En tu tienda', 'andreani-shipping' ); ?></span>
+			</button>
+			<button type="button" class="andr-tabs__item" data-tab="notificaciones" role="tab" aria-controls="andr-panel-notificaciones" aria-selected="false">
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+				<span><?php esc_html_e( 'Notificaciones', 'andreani-shipping' ); ?></span>
+			</button>
+			<button type="button" class="andr-tabs__item" data-tab="etiquetas" role="tab" aria-controls="andr-panel-etiquetas" aria-selected="false">
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+				<span><?php esc_html_e( 'Etiquetas', 'andreani-shipping' ); ?></span>
 			</button>
 			<button type="button" class="andr-tabs__item" data-tab="avanzado" role="tab" aria-controls="andr-panel-avanzado" aria-selected="false">
 				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
@@ -497,22 +516,40 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		<?php
 	}
 
-	private function render_bloque_impresion() {
+	private function render_panel_etiquetas( $ctx ) {
+		$origen = $ctx['origen'];
 		?>
-		<div class="andreani-section">
-			<h3 class="andreani-section-heading andreani-section-heading--with-icon">
-				<span class="andreani-section-heading__icon" aria-hidden="true">
-					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-				</span>
-				<span class="andreani-section-heading__title"><?php esc_html_e( 'Impresión de etiquetas', 'andreani-shipping' ); ?></span>
-			</h3>
-			<p class="andreani-section-description"><?php esc_html_e( 'Elegí el formato en el que se imprimen las etiquetas de tus envíos. Por defecto es A4 con 1 etiqueta por hoja.', 'andreani-shipping' ); ?></p>
-			<p>
-				<button type="button" class="andr-btn andr-btn--secondary andr-btn--sm" id="andreani-print-settings-trigger">
-					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-					<?php esc_html_e( 'Configuración de impresión', 'andreani-shipping' ); ?>
-				</button>
-			</p>
+		<div class="andr-tabs__panel" data-panel="etiquetas" role="tabpanel" id="andr-panel-etiquetas">
+			<div class="andreani-section">
+				<h3 class="andreani-section-heading andreani-section-heading--with-icon">
+					<span class="andreani-section-heading__icon" aria-hidden="true">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+					</span>
+					<span class="andreani-section-heading__title"><?php esc_html_e( 'Remitente', 'andreani-shipping' ); ?></span>
+				</h3>
+				<p class="andreani-origen-campo andreani-origen-campo--remitente">
+					<label for="andreani_origen_remitente_nombre"><?php esc_html_e( 'Nombre del remitente', 'andreani-shipping' ); ?></label>
+					<input
+						type="text"
+						id="andreani_origen_remitente_nombre"
+						name="andreani_origen[remitente_nombre]"
+						value="<?php echo esc_attr( $origen['remitente_nombre'] ); ?>"
+						maxlength="<?php echo esc_attr( Andreani_Origen::REMITENTE_NOMBRE_MAX ); ?>"
+						placeholder="<?php esc_attr_e( 'Ej: el nombre de tu tienda', 'andreani-shipping' ); ?>"
+					/>
+					<span class="andreani-origen-campo__ayuda"><?php esc_html_e( 'Es el nombre que se imprime como remitente en la etiqueta de tus envíos. Si el de tu tienda es distinto al de tu cuenta de Andreani, editalo.', 'andreani-shipping' ); ?></span>
+				</p>
+			</div>
+
+			<div class="andreani-section">
+				<h3 class="andreani-section-heading andreani-section-heading--with-icon">
+					<span class="andreani-section-heading__icon" aria-hidden="true">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+					</span>
+					<span class="andreani-section-heading__title"><?php esc_html_e( 'Formato de impresión', 'andreani-shipping' ); ?></span>
+				</h3>
+				<?php require ANDREANI_PLUGIN_DIR . 'includes/admin/views/print-settings-form.php'; ?>
+			</div>
 		</div>
 		<?php
 	}
@@ -702,19 +739,6 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					</p>
 				<?php endforeach; ?>
 			</div>
-
-			<p class="andreani-origen-campo andreani-origen-campo--remitente">
-				<label for="andreani_origen_remitente_nombre"><?php esc_html_e( 'Nombre del remitente', 'andreani-shipping' ); ?></label>
-				<input
-					type="text"
-					id="andreani_origen_remitente_nombre"
-					name="andreani_origen[remitente_nombre]"
-					value="<?php echo esc_attr( $origen['remitente_nombre'] ); ?>"
-					maxlength="<?php echo esc_attr( Andreani_Origen::REMITENTE_NOMBRE_MAX ); ?>"
-					placeholder="<?php esc_attr_e( 'Ej: el nombre de tu tienda', 'andreani-shipping' ); ?>"
-				/>
-				<span class="andreani-origen-campo__ayuda"><?php esc_html_e( 'Es el nombre que se imprime como remitente en la etiqueta de tus envíos. Si el de tu tienda es distinto al de tu cuenta de Andreani, editalo.', 'andreani-shipping' ); ?></span>
-			</p>
 		</div>
 		<?php
 	}
@@ -939,7 +963,26 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				} else {
 					$this->render_modos_empty_state( $type_info );
 				}
-			endif; ?>
+			endif;
+
+			$this->render_bloque_costos( $ctx['costos_fields'] );
+			?>
+		</div>
+		<?php
+	}
+
+	private function render_bloque_costos( $costos_fields ) {
+		?>
+		<div class="andreani-section">
+			<h3 class="andreani-section-heading andreani-section-heading--with-icon">
+				<span class="andreani-section-heading__icon" aria-hidden="true">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+				</span>
+				<span class="andreani-section-heading__title"><?php esc_html_e( 'Cómo se muestran los costos', 'andreani-shipping' ); ?></span>
+			</h3>
+			<table class="form-table">
+				<?php $this->generate_settings_html( $costos_fields ); ?>
+			</table>
 		</div>
 		<?php
 	}
@@ -966,10 +1009,9 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			</button>
 			<?php endif; ?>
 		</h3>
-		<p class="andreani-section-description"><?php esc_html_e( 'Habilitá los servicios de Andreani que querés ofrecer y configurá costos adicionales o envío gratis por modo.', 'andreani-shipping' ); ?></p>
+		<p class="andreani-section-description"><?php esc_html_e( 'Habilitá los servicios de Andreani que querés ofrecer y configurá el envío gratis por modo. Los descuentos y recargos se arman en Promociones de envío.', 'andreani-shipping' ); ?></p>
 		<div class="andreani-modos-panel andreani-modos-panel--contratos andreani-modos-panel--seamless" data-card="<?php echo esc_attr( $panel_data_card ); ?>">
 			<div class="andreani-modos-panel__body">
-				<p class="andreani-contratos-description"><?php esc_html_e( 'Configurá cada modo de entrega según tus necesidades.', 'andreani-shipping' ); ?></p>
 				<div class="andreani-modos-list">
 					<?php
 					$show_detail = $type_info && $type_info->shows_contract_details();
@@ -1008,9 +1050,9 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		<?php
 	}
 
-	private function render_panel_checkout( $checkout_fields, $cotizador_fields ) {
+	private function render_panel_tienda( $checkout_fields, $cotizador_fields ) {
 		?>
-		<div class="andr-tabs__panel" data-panel="checkout" role="tabpanel" id="andr-panel-checkout">
+		<div class="andr-tabs__panel" data-panel="tienda" role="tabpanel" id="andr-panel-tienda">
 			<div class="andreani-section">
 				<h3 class="andreani-section-heading andreani-section-heading--with-icon">
 					<span class="andreani-section-heading__icon" aria-hidden="true">
@@ -1044,11 +1086,96 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		<?php
 	}
 
+	private function notification_cards() {
+		return array(
+			self::TRACKING_EMAIL_FIELD     => array(
+				'email_id' => Andreani_Tracking_Notifier::EMAIL_ID,
+				'title'    => __( 'Tu envío está en camino', 'andreani-shipping' ),
+				'when'     => __( 'Sale una vez, cuando el paquete sale en camino.', 'andreani-shipping' ),
+			),
+			self::READY_PICKUP_EMAIL_FIELD => array(
+				'email_id' => Andreani_Tracking_Notifier::PICKUP_EMAIL_ID,
+				'title'    => __( 'Tu pedido está listo para retirar', 'andreani-shipping' ),
+				'when'     => __( 'Solo envíos a sucursal o punto HOP. Sale cuando el paquete llega y está listo para retirar.', 'andreani-shipping' ),
+			),
+		);
+	}
+
+	private function email_preview_url( $email_id ) {
+		if ( ! class_exists( 'Automattic\WooCommerce\Internal\Admin\EmailPreview\EmailPreview' ) ) {
+			return '';
+		}
+
+		return wp_nonce_url(
+			add_query_arg(
+				array(
+					'preview_woocommerce_mail' => 'true',
+					'type'                     => Andreani_Tracking_Notifier::email_class( $email_id ),
+				),
+				admin_url( '/' )
+			),
+			'preview-mail'
+		);
+	}
+
+	private function render_panel_notificaciones() {
+		?>
+		<div class="andr-tabs__panel" data-panel="notificaciones" role="tabpanel" id="andr-panel-notificaciones">
+			<div class="andreani-section">
+				<h3 class="andreani-section-heading andreani-section-heading--with-icon">
+					<span class="andreani-section-heading__icon" aria-hidden="true">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
+					</span>
+					<span class="andreani-section-heading__title"><?php esc_html_e( 'Notificaciones al comprador', 'andreani-shipping' ); ?></span>
+				</h3>
+				<p class="andreani-section-description"><?php esc_html_e( 'Los mails los envía tu tienda desde WooCommerce. Activá los que quieras y editalos como cualquier otro mail de tu tienda.', 'andreani-shipping' ); ?></p>
+
+				<div class="andreani-notif-list">
+					<?php foreach ( $this->notification_cards() as $field => $card ) : ?>
+						<?php
+						$edit_url    = admin_url( 'admin.php?page=wc-settings&tab=email&section=' . strtolower( Andreani_Tracking_Notifier::email_class( $card['email_id'] ) ) );
+						$preview_url = $this->email_preview_url( $card['email_id'] );
+						?>
+						<div class="andr-card andreani-notif-card">
+							<div class="andreani-notif-card__head">
+							<div class="andreani-notif-card__info">
+								<h4 class="andreani-notif-card__title"><?php echo esc_html( $card['title'] ); ?></h4>
+								<p class="andreani-notif-card__when"><?php echo esc_html( $card['when'] ); ?></p>
+								<p class="andreani-notif-card__subject">
+									<span class="andreani-notif-card__subject-label"><?php esc_html_e( 'Asunto:', 'andreani-shipping' ); ?></span>
+									<?php echo esc_html( Andreani_Tracking_Notifier::current_subject( $card['email_id'] ) ); ?>
+								</p>
+							</div>
+							<div class="andreani-notif-card__toggle">
+								<table class="form-table andreani-notif-card__switch">
+									<?php
+									$checkbox_html = $this->generate_checkbox_html( $field, array(
+										'title' => '',
+										'label' => __( 'Activar', 'andreani-shipping' ),
+									) );
+									echo $checkbox_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+									?>
+								</table>
+								<input type="hidden" name="<?php echo esc_attr( $this->get_field_key( $field ) ); ?>_present" value="1">
+							</div>
+							</div>
+							<div class="andreani-notif-card__actions">
+								<a class="andr-btn andr-btn--secondary andr-btn--sm" href="<?php echo esc_url( $edit_url ); ?>"><?php esc_html_e( 'Editar mail', 'andreani-shipping' ); ?></a>
+								<?php if ( '' !== $preview_url ) : ?>
+									<a class="andr-btn andr-btn--ghost andr-btn--sm" href="<?php echo esc_url( $preview_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Vista previa', 'andreani-shipping' ); ?></a>
+								<?php endif; ?>
+							</div>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+
 	private function render_panel_avanzado( $avanzado_fields ) {
 		?>
 		<div class="andr-tabs__panel" data-panel="avanzado" role="tabpanel" id="andr-panel-avanzado">
-			<?php $this->render_bloque_impresion(); ?>
-
 			<div class="andreani-section">
 				<h3 class="andreani-section-heading andreani-section-heading--with-icon">
 					<span class="andreani-section-heading__icon" aria-hidden="true">
@@ -1056,14 +1183,23 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					</span>
 					<span class="andreani-section-heading__title"><?php esc_html_e( 'Opciones técnicas', 'andreani-shipping' ); ?></span>
 				</h3>
-				<p class="andreani-section-description"><?php esc_html_e( 'Configuración para diagnóstico y formato de costos. Solo activá el modo debug si estás resolviendo un problema concreto.', 'andreani-shipping' ); ?></p>
+				<p class="andreani-section-description"><?php esc_html_e( 'Configuración para diagnóstico y casos puntuales. Solo activá el modo debug si estás resolviendo un problema concreto.', 'andreani-shipping' ); ?></p>
 				<table class="form-table">
-					<?php $this->generate_settings_html( $avanzado_fields ); ?>
+					<?php
+					$this->generate_settings_html( $avanzado_fields );
+					$this->settings[ self::TRACKING_SYNC_FIELD ] = Andreani_Tracking_Sync::is_enabled() ? 'yes' : 'no';
+					$tracking_sync_html = $this->generate_checkbox_html( self::TRACKING_SYNC_FIELD, array(
+						'title'       => __( 'Seguimiento automático', 'andreani-shipping' ),
+						'label'       => __( 'Actualizar el seguimiento automáticamente', 'andreani-shipping' ),
+						'description' => __( 'Consulta el estado de tus envíos en segundo plano. No cambia el estado de tus pedidos ni envía mails.', 'andreani-shipping' ),
+					) );
+					echo $tracking_sync_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					?>
 				</table>
+				<input type="hidden" name="<?php echo esc_attr( $this->get_field_key( self::TRACKING_SYNC_FIELD ) ); ?>_present" value="1">
 			</div>
 		</div>
 		<?php
-		require ANDREANI_PLUGIN_DIR . 'includes/admin/views/print-settings-modal.php';
 	}
 
 	private function render_settings_footer() {
@@ -1088,12 +1224,12 @@ class Andreani_Shipping extends WC_Shipping_Method {
 	private function render_products_warning() {
 		$productos_sin_datos = $this->get_productos_sin_datos();
 
-		if ( empty( $productos_sin_datos ) ) {
+		if ( empty( $productos_sin_datos['total'] ) ) {
 			return;
 		}
 
-		$total_productos   = count( $productos_sin_datos );
-		$productos_mostrar = array_slice( $productos_sin_datos, 0, 20 );
+		$total_productos   = $productos_sin_datos['total'];
+		$productos_mostrar = $productos_sin_datos['ids'];
 		?>
 		<div class="andreani-products-warning andreani-products-warning--collapsed">
 			<div class="andreani-products-warning__header">
@@ -1105,7 +1241,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					printf(
 						/* translators: %d: number of products */
 						esc_html__( 'Productos sin peso o dimensiones (%d)', 'andreani-shipping' ),
-						$total_productos
+						absint( $total_productos )
 					);
 					?>
 				</div>
@@ -1126,7 +1262,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					?>
 						<li class="andreani-products-warning__item">
 							<span class="andreani-products-warning__product-name"><?php echo esc_html( $product->get_name() ); ?></span>
-							<a href="<?php echo esc_url( get_edit_post_link( $product_id ) ); ?>" class="andreani-products-warning__edit-link" target="_blank" rel="noopener noreferrer">
+							<a href="<?php echo esc_url( get_edit_post_link( $product->get_parent_id() ? $product->get_parent_id() : $product_id ) ); ?>" class="andreani-products-warning__edit-link" target="_blank" rel="noopener noreferrer">
 								<?php esc_html_e( 'Editar', 'andreani-shipping' ); ?>
 							</a>
 						</li>
@@ -1138,7 +1274,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 						printf(
 							/* translators: %d: number of additional products */
 							esc_html__( 'y %d más...', 'andreani-shipping' ),
-							$total_productos - 20
+							absint( $total_productos - 20 )
 						);
 						?>
 					</p>
@@ -1153,9 +1289,6 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		$modo_key                = Andreani_Api_Response::normalize_modo_key( $modo_id );
 		$modo_config             = $this->get_modo_config( $config_por_modo, $modo_id );
 		$is_enabled              = isset( $modo_config['enabled'] ) ? $modo_config['enabled'] : true;
-		$costo_adicional_enabled = isset( $modo_config['costo_adicional_enabled'] ) ? $modo_config['costo_adicional_enabled'] : false;
-		$costo_adicional         = isset( $modo_config['costo_adicional'] ) ? $modo_config['costo_adicional'] : '';
-		$motivo                  = isset( $modo_config['motivo'] ) ? $modo_config['motivo'] : '';
 		$envio_gratis            = isset( $modo_config['envio_gratis'] ) ? $modo_config['envio_gratis'] : false;
 		$envio_gratis_monto      = isset( $modo_config['envio_gratis_monto'] ) ? $modo_config['envio_gratis_monto'] : '0';
 		?>
@@ -1170,6 +1303,10 @@ class Andreani_Shipping extends WC_Shipping_Method {
 					<?php if ( $show_detail ) : ?>
 					<span class="andreani-modo-card__detail"><?php echo esc_html( $contrato['tipoDeEnvioNombre'] ); ?> - <?php echo esc_html( $contrato['numeroDeContrato'] ); ?></span>
 					<?php endif; ?>
+					<?php $cuando = Andreani_Settings_Layout::modo_cuando( $modo_key ); ?>
+					<?php if ( '' !== $cuando ) : ?>
+					<span class="andreani-modo-card__when"><?php echo esc_html( $cuando ); ?></span>
+					<?php endif; ?>
 				</div>
 				<button type="button" class="andreani-modo-card__expand" aria-label="<?php esc_attr_e( 'Expandir/colapsar', 'andreani-shipping' ); ?>">
 					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
@@ -1177,22 +1314,6 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			</div>
 			<div class="andreani-modo-card__body">
 				<div class="andreani-modo-card__form">
-					<div class="andreani-modo-card__field andreani-modo-card__field--checkbox">
-						<label>
-							<input type="checkbox" class="andreani-modo-costo-enabled" <?php checked( $costo_adicional_enabled ); ?> />
-							<?php esc_html_e( 'Agregar costo adicional', 'andreani-shipping' ); ?>
-						</label>
-					</div>
-					<div class="andreani-modo-card__field andreani-modo-card__field--costo <?php echo ! $costo_adicional_enabled ? 'andreani-hidden' : ''; ?>">
-						<label><?php esc_html_e( 'Costo adicional', 'andreani-shipping' ); ?> <span class="andreani-modo-card__label-hint">(<?php esc_html_e( 'Motivo', 'andreani-shipping' ); ?>)</span></label>
-						<div class="andreani-modo-card__inputs-row">
-							<div class="andreani-input-prefix">
-								<span>$</span>
-								<input type="number" class="andreani-modo-costo" value="<?php echo esc_attr( $costo_adicional ); ?>" min="0" step="1" placeholder="0" />
-							</div>
-							<input type="text" class="andreani-modo-motivo" value="<?php echo esc_attr( $motivo ); ?>" placeholder="<?php esc_attr_e( 'Ej: Embalaje especial', 'andreani-shipping' ); ?>" />
-						</div>
-					</div>
 					<div class="andreani-modo-card__field andreani-modo-card__field--checkbox">
 						<label>
 							<input type="checkbox" class="andreani-modo-gratis" <?php checked( $envio_gratis ); ?> />
@@ -1244,6 +1365,20 @@ class Andreani_Shipping extends WC_Shipping_Method {
 				Andreani_Utils::show_error_message( $error, 'error' );
 			}
 			return false;
+		}
+
+		$sync_key = $prefix . self::TRACKING_SYNC_FIELD;
+
+		if ( isset( $post_data[ $sync_key . '_present' ] ) ) {
+			Andreani_Tracking_Sync::set_enabled( isset( $post_data[ $sync_key ] ) );
+		}
+
+		foreach ( $this->notification_cards() as $field => $card ) {
+			$email_key = $prefix . $field;
+
+			if ( isset( $post_data[ $email_key . '_present' ] ) ) {
+				Andreani_Tracking_Notifier::set_enabled( isset( $post_data[ $email_key ] ), $card['email_id'] );
+			}
 		}
 
 		$hash_andreani = $this->get_post_field( $post_data, $prefix . 'hash_andreani' );
@@ -1357,7 +1492,7 @@ class Andreani_Shipping extends WC_Shipping_Method {
 		}
 
 		$sanitized = array();
-		$allowed_keys = array( 'enabled', 'costo_adicional_enabled', 'costo_adicional', 'motivo', 'envio_gratis', 'envio_gratis_monto' );
+		$allowed_keys = array( 'enabled', 'envio_gratis', 'envio_gratis_monto' );
 
 		foreach ( $config as $modo => $modo_config ) {
 			$modo_key = Andreani_Api_Response::normalize_modo_key( $modo );
@@ -1373,18 +1508,12 @@ class Andreani_Shipping extends WC_Shipping_Method {
 
 				switch ( $key ) {
 					case 'enabled':
-					case 'costo_adicional_enabled':
 					case 'envio_gratis':
 						$entry[ $key ] = (bool) $modo_config[ $key ];
 						break;
 
-					case 'costo_adicional':
 					case 'envio_gratis_monto':
 						$entry[ $key ] = max( 0, floatval( $modo_config[ $key ] ) );
-						break;
-
-					case 'motivo':
-						$entry[ $key ] = sanitize_text_field( $modo_config[ $key ] );
 						break;
 				}
 			}
@@ -1453,17 +1582,32 @@ class Andreani_Shipping extends WC_Shipping_Method {
 	private function get_productos_sin_datos() {
 		global $wpdb;
 
-		return $wpdb->get_col(
-			"SELECT DISTINCT p.ID
-			FROM {$wpdb->posts} p
-			WHERE p.post_type = 'product'
-			AND p.post_status = 'publish'
-			AND (
-				NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_weight' AND pm.meta_value != '')
-				OR NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_length' AND pm.meta_value != '')
-				OR NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_width' AND pm.meta_value != '')
-				OR NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_height' AND pm.meta_value != '')
-			)"
+		$counts = Andreani_Products_Stats::get_counts();
+		$total  = (int) $counts[ Andreani_Products_Stats::FILTER_MISSING ];
+
+		if ( $total <= 0 ) {
+			return array(
+				'total' => 0,
+				'ids'   => array(),
+			);
+		}
+
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT p.ID
+				FROM {$wpdb->postmeta} cls
+				INNER JOIN {$wpdb->posts} p ON p.ID = cls.post_id
+				WHERE cls.meta_key = %s AND cls.meta_value = %s
+				AND p.post_type IN ('product', 'product_variation') AND p.post_status = 'publish'
+				LIMIT 20",
+				Andreani_Products_Stats::META_CLASS,
+				Andreani_Products_Stats::CLASS_MISSING
+			)
+		);
+
+		return array(
+			'total' => $total,
+			'ids'   => array_map( 'intval', $ids ),
 		);
 	}
 
@@ -1559,7 +1703,9 @@ class Andreani_Shipping extends WC_Shipping_Method {
 			return;
 		}
 
-		foreach ( $result['rates'] as $rate ) {
+		$state = isset( $package['destination']['state'] ) ? $package['destination']['state'] : '';
+
+		foreach ( Andreani_Shipping_Promotions::apply_to_rates( $result['rates'], $state ) as $rate ) {
 			$this->add_rate( $rate );
 		}
 

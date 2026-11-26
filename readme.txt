@@ -3,9 +3,9 @@ License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Copyright: 2025 Andreani.com
 Requires at least: 5.8
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.6
+Stable tag: 1.8.13
 Contributors: integracionandreani
 Donate link:
 Tags: woocommerce, shipping, andreani, envio, etiquetas
@@ -14,164 +14,212 @@ Cotizá tarifas, generá envíos, imprimí etiquetas y seguí tus pedidos con An
 
 == Description ==
 
-Plugin **oficial de Andreani** para integrar sus servicios de envío en tu tienda WooCommerce. Tus clientes eligen Andreani como opción de entrega durante el checkout, y vos gestionás todos los envíos —cotización, generación, etiquetas y seguimiento— desde el panel de administración, sin salir de WooCommerce.
+Plugin **oficial de Andreani** para WooCommerce. Tus clientes cotizan y eligen Andreani en el checkout, y vos generás los envíos, imprimís las etiquetas y seguís cada pedido sin salir de tu panel. Y antes de vender, ves cómo viaja cada producto: con qué servicio, en cuántas cajas y cuánto cuesta.
 
-**Disponible exclusivamente para tiendas con zonas de envío en Argentina.** Funciona para clientes **PyME, Corporativos y Middle Market**.
+**Para tiendas con envíos en Argentina.** Funciona para clientes **PyME, Corporativos y Middle Market**.
 
-= Novedades de la versión 1.6.4 =
+= Novedades de la versión 1.8.7 =
 
-* **Pestaña "Mi cuenta"** — los datos de tu cuenta de Andreani, la dirección desde la que despachás y la sucursal de origen, todo en un solo lugar.
-* **Sucursal de origen a tu elección** — fijá la sucursal desde la que salen tus envíos; si no elegís ninguna, Andreani la sigue asignando por tu código postal, igual que antes.
-* **Tu tienda como remitente** — la etiqueta vuelve a mostrar el nombre y la dirección de tu tienda; el nombre se precarga con el de tu empresa en Andreani y lo podés editar.
-* **Checkout por bloques de WooCommerce** — soporte nativo: el selector de sucursal de retiro y el DNI se integran solos, sin configurar nada. El checkout clásico sigue igual.
-* **Botón "Pagar"** — desde la grilla de envíos vas directo al portal de Andreani Pymes a pagar los envíos pendientes.
-* **Códigos postales en formato CPA** — un código postal de origen como C1425ABC ya no rompe el alta de los envíos.
+* **Aviso de seguimiento al comprador** — tu tienda le manda un mail a tu cliente con su número de seguimiento cuando el envío sale en camino, y un botón para seguir el envío.
+* **Se activa con un clic** — lo prendés desde la configuración del plugin, en la pestaña Notificaciones.
+* **Aviso de listo para retirar** — para envíos a sucursal o punto HOP, tu cliente recibe otro mail cuando su pedido ya puede retirarse.
+* **Con el estilo de tu tienda** — sale desde tu tienda, con los colores de tus mails de WooCommerce y el logo de Andreani; el asunto y los textos los cambiás en WooCommerce > Ajustes > Correos electrónicos.
+* **Una sola vez por pedido** — el mail sale cuando el envío sale en camino y no se repite.
+* **Viene apagado** — lo activás solo si tu tienda no manda ya su propio mail de seguimiento.
+
+= Novedades de la versión 1.8.6 =
+
+* **Promociones de envío** — armá descuentos o recargos sobre el precio del envío, en porcentaje o monto fijo.
+* **Por servicio y por provincia** — elegís a qué servicio de Andreani aplica y en qué provincias, con un mapa para marcarlas.
+* **Con fechas** — definís desde y hasta cuándo vale, para Hot Sale, Black Friday o cualquier fecha.
+* **Tus clientes ven el precio final** — el checkout muestra el nombre de la promoción junto al envío, y el pedido guarda cuánto se ajustó.
+* **El costo adicional ahora es una promoción** — el que tenías cargado en cada modo de entrega se pasa solo a una promoción de recargo llamada "Costo adicional".
+* **No cambia lo que factura Andreani** — las promociones ajustan solo lo que paga tu cliente; Andreani te factura la tarifa de siempre.
+* **Envío gratis primero** — si un modo de entrega tiene envío gratis, no se suma la promoción ni el costo adicional.
+
+= Paquetería o Bigger: el plugin lo resuelve =
+
+Cada producto se clasifica solo, con las mismas reglas que usa Andreani:
+
+* **Paquetería** — hasta 50 kg, ningún lado de más de 165 cm y la suma de los tres lados hasta 300 cm. Todo el pedido viaja en una sola caja, con una etiqueta, a domicilio o a sucursal.
+* **Bigger** — cuando el pedido supera alguno de esos límites. Cada producto viaja en su propia caja, solo a domicilio.
+
+Si un producto se apila (sillas, banquetas) o viaja en varias cajas (un aire split, un mueble desarmado), lo configurás con una sola pregunta y el plugin calcula el resto.
 
 = Qué podés hacer =
 
 **En el checkout**
 
 * Método de envío "Andreani Envios" integrado en las zonas de WooCommerce.
-* Cálculo de tarifas en tiempo real durante el checkout.
-* Selección de sucursales Andreani para envíos Puerta a Sucursal.
-* Funciona con el checkout clásico y con el checkout por bloques de WooCommerce: el selector de sucursal y el DNI se integran solos.
+* Tarifas en tiempo real, a domicilio y a sucursal.
+* Selección de la sucursal Andreani de retiro.
+* Funciona con el checkout clásico y con el checkout por bloques: el selector de sucursal y el DNI se integran solos.
 * Cotizador opcional en la página de producto.
-* Envío gratis configurable por monto mínimo y por modo de entrega.
+* Envío gratis por monto mínimo y por modo de entrega.
+
+**Tus productos**
+
+* "Ver mis productos": servicio de cada producto con su motivo, medidas, peso y forma de despacho, con filtros y búsqueda por nombre o SKU.
+* Tres formas de despacho: en su caja, se apilan o en varias cajas, con un dibujo de cómo queda el envío para la cantidad que elijas.
+* Probar cotización a cualquier código postal, incluso con cambios que todavía no guardaste.
+* Simulador de carrito para cotizar compras con varios productos.
+* Aviso de los productos sin medidas, que no se pueden enviar con Andreani.
+* SKU de Andreani opcional: si tu producto ya tiene SKU en WooCommerce, se usa ese.
 
 **Gestión de envíos**
 
-* Generación automática de la orden de envío al confirmar el pedido.
-* Grilla administrativa para gestionar todos los envíos desde un solo lugar.
-* Reintento de envíos que no se pudieron generar.
-* Botón "Pagar" para ir al portal de Andreani Pymes a pagar los envíos pendientes, desde la grilla.
-* Exportación a CSV de los envíos.
+* La orden de envío se genera sola al confirmarse el pedido.
+* "Ver mis envíos": todos tus envíos en un solo lugar, con búsqueda por pedido, cliente o número de seguimiento, y filtros por estado.
+* Caja sugerida para armar cada pedido.
+* Reintento de los envíos que no se pudieron generar.
+* Botón "Pagar" para ir al portal de Andreani Pymes a pagar los envíos pendientes.
+* Exportación de los envíos a CSV.
+
+**Etiquetas**
+
+* Etiquetas en PDF para clientes PyME, Middle Market y Corporativos.
+* Formato A4 o térmica (Zebra), con vista previa y cantidad de etiquetas por página.
+* Descarga masiva desde "Ver mis envíos".
+
+**Seguimiento**
+
+* Número de seguimiento en el pedido apenas se genera el envío.
+* Estado del envío actualizado automáticamente desde Andreani.
+* Línea de tiempo del envío en el detalle del pedido.
 
 **Origen y remitente**
 
 * Pestaña "Mi cuenta" con los datos de tu cuenta de Andreani, la dirección desde la que despachás y la sucursal de origen.
-* Sucursal de origen fijable, o automática por tu código postal.
+* Sucursal de origen a tu elección, o automática por tu código postal.
 * La etiqueta sale con el nombre y la dirección de tu tienda como remitente.
-
-**Etiquetas**
-
-* Descarga de etiquetas en PDF para clientes PyME, Middle Market y Corporativos.
-* Formato de impresión configurable: A4 o etiqueta térmica (Zebra), con cantidad de etiquetas por página.
-* Descarga masiva desde la grilla.
-
-**Seguimiento**
-
-* Número de seguimiento visible en el pedido apenas se genera.
-* Estado logístico real del envío, actualizado automáticamente desde Andreani.
-* Línea de tiempo del envío en el detalle del pedido.
-
-**Productos**
-
-* Panel "Ver mis productos" con el peso, las dimensiones y los bultos de cada producto.
-* Filtro para encontrar rápido los productos sin peso o sin dimensiones — los que no pueden cotizar en el checkout.
-* Probador de cotización por código postal para verificar que un producto cotiza correctamente, sin tener que generar una orden.
 
 **Compatibilidad**
 
-* Compatible con Elementor, Divi, Bricks y otros page builders.
-* Compatible con HPOS (High-Performance Order Storage) de WooCommerce.
-* Compatible de forma nativa con el checkout por bloques (Gutenberg / WC Blocks) y con el checkout clásico.
-* API pública para desarrolladores (ver sección "Para desarrolladores").
+* Compatible con HPOS (almacenamiento de pedidos de alto rendimiento) y con el checkout por bloques de WooCommerce.
+* Compatible con Elementor, Divi, Bricks y otros page builders, mediante shortcodes.
+* Liviano para tu servidor: consultas acotadas y procesos en segundo plano.
+* API pública para desarrolladores (ver "Para desarrolladores").
 
 = Antes de empezar =
 
-Necesitás generar tu **Credential ID** según tu tipo de cliente:
+Necesitás tu **Credential ID** de Andreani:
 
-* **Clientes PyME:** https://pymes.andreani.com/integraciones/ (seleccioná la opción WooCommerce)
+* **Clientes PyME:** https://pymes.andreani.com/integraciones/ (elegí la opción WooCommerce)
 * **Clientes Corporativos:** https://corporativo.andreani.com/woocommerce
 
-Una vez generada la credencial, configurás el método "Andreani Envios" en *WooCommerce → Ajustes → Envío → Zonas de envío*.
+Con la credencial, configurás el método "Andreani Envios" en *WooCommerce → Ajustes → Envío → Zonas de envío*.
 
 == Installation ==
 
-= Requisitos previos =
+= Requisitos =
 
-* WordPress 5.8 o superior y WooCommerce 5.0 o superior.
+* WordPress 5.8 o superior y WooCommerce 7.1 o superior.
 * PHP 7.4 o superior.
 * Una tienda con zonas de envío en Argentina.
-* Tu **Credential ID** de Andreani (ver más abajo cómo obtenerlo).
+* Tu **Credential ID** de Andreani (en el paso 2 te contamos cómo obtenerlo).
 
-= Paso 1 — Instalar el plugin =
+= Paso 1 — Instalá el plugin =
 
-Desde el panel de WordPress: andá a *Plugins → Añadir nuevo*, buscá **"Andreani WooCommerce"**, instalalo y activalo. También podés subir el archivo ZIP manualmente desde *Plugins → Añadir nuevo → Subir plugin*.
+En el panel de WordPress, andá a *Plugins → Añadir nuevo*, buscá **"Andreani WooCommerce"**, instalalo y activalo. También podés subir el ZIP desde *Plugins → Añadir nuevo → Subir plugin*.
 
-= Paso 2 — Obtener tu Credential ID =
-
-Generá tu credencial según tu tipo de cliente:
+= Paso 2 — Obtené tu Credential ID =
 
 * **PyME:** https://pymes.andreani.com/integraciones/ (elegí la opción WooCommerce).
 * **Corporativo:** https://corporativo.andreani.com/woocommerce
 
-= Paso 3 — Configurar el método de envío =
+= Paso 3 — Configurá el método de envío =
 
 1. Andá a *WooCommerce → Ajustes → Envío → Zonas de envío*.
-2. Entrá a la zona donde querés ofrecer Andreani (o creá una nueva para Argentina).
-3. Agregá el método de envío **"Andreani Envios"**.
-4. Editá el método y pegá tu **Credential ID**. El plugin detecta automáticamente tu tipo de cliente al validar la credencial.
-5. Ajustá las opciones que necesites: contratos, costos adicionales, envío gratis, cotizador en producto y formato de impresión de etiquetas.
+2. Entrá a la zona donde querés ofrecer Andreani, o creá una para Argentina.
+3. Agregá el método **"Andreani Envios"**.
+4. Pegá tu **Credential ID**. El plugin detecta solo tu tipo de cliente.
+5. Ajustá lo que necesites: origen y remitente, servicios, envío gratis, cotizador en producto y formato de etiquetas.
 
-= Paso 4 — ¡Listo! =
+También llegás a esta pantalla desde *Andreani → Configuración*.
 
-Tus clientes ya pueden elegir Andreani en el checkout. Gestioná todos tus envíos desde *Andreani → Envíos* en el panel de administración.
+= Paso 4 — Revisá tus productos =
+
+Andá a *Andreani → Ver mis productos*. Ahí ves qué productos ya están listos para enviar, cuáles van por Bigger y cuáles no tienen medidas. Sin peso y medidas, un producto no se puede cotizar ni enviar con Andreani.
+
+Si algún producto se apila o viaja en varias cajas, configuralo desde la misma fila y probá la cotización antes de vender.
+
+= Paso 5 — ¡Listo! =
+
+Tus clientes ya pueden elegir Andreani en el checkout. Los envíos se generan solos al confirmarse cada pedido, y los gestionás desde *Andreani → Ver mis envíos*.
 
 == Frequently Asked Questions ==
 
-= ¿Qué necesito para empezar a usar el plugin? =
+= ¿Qué necesito para empezar? =
 
-Una tienda WooCommerce con zonas de envío en Argentina y tu **Credential ID** de Andreani. Lo generás en https://pymes.andreani.com/integraciones/ (PyME) o https://corporativo.andreani.com/woocommerce (Corporativo).
+Una tienda WooCommerce con zonas de envío en Argentina y tu **Credential ID** de Andreani. Lo generás en https://pymes.andreani.com/integraciones/ (PyME) o https://corporativo.andreani.com/woocommerce (Corporativo). El plugin detecta solo si sos cliente **PyME, Corporativo o Middle Market** y habilita lo que corresponde.
 
-= ¿El plugin sirve para clientes PyME y Corporativos? =
+= Andreani no aparece en el checkout. ¿Qué reviso? =
 
-Sí. Soporta clientes **PyME, Corporativos y Middle Market**. El plugin detecta tu tipo de cliente automáticamente cuando validás tu Credential ID, y habilita las funciones que correspondan.
+1. Que el método "Andreani Envios" esté agregado a la **zona de envío** que cubre el código postal del comprador.
+2. Que tu **Credential ID** esté cargado y validado.
+3. Que los productos del carrito tengan **peso y medidas**. En *Andreani → Ver mis productos* ves cuáles no los tienen y podés probar la cotización.
 
-= Andreani no aparece como opción en el checkout. ¿Qué reviso? =
+Si sigue sin aparecer, activá el modo debug y revisá los registros en *WooCommerce → Estado → Logs*.
 
-Verificá que: (1) el método "Andreani Envios" esté agregado a la **zona de envío** que cubre el código postal del comprador, (2) tu **Credential ID** esté cargado y validado, y (3) el producto tenga **peso y dimensiones** cargados (sin esos datos no se puede cotizar). Desde la versión 1.6.0, el panel **Ver mis productos** (en el menú *Andreani*) te muestra de un vistazo qué productos no tienen peso o dimensiones, y te deja probar la cotización por código postal. Activá el modo debug (ver más abajo) para ver el detalle en los logs.
+= ¿Cuándo un envío va por Paquetería y cuándo por Bigger? =
+
+Va por **Paquetería** si el pedido pesa hasta 50 kg, ningún lado mide más de 165 cm y la suma de los tres lados no pasa de 300 cm. Si supera alguno de esos límites, va por **Bigger**. En *Ver mis productos* cada producto muestra su servicio y el motivo, por ejemplo "Pesa 57 kg (máx. 50)".
+
+= ¿Cuántas cajas y etiquetas genera un pedido? =
+
+En **Paquetería**, todo el pedido viaja en una sola caja, con una etiqueta. En **Bigger**, cada producto viaja en su propia caja, con su etiqueta, y solo a domicilio. Con el **Simulador de carrito** ves cuántas cajas y etiquetas genera una compra antes de que pase.
+
+= Mi producto viaja en varias cajas o se apila. ¿Cómo lo configuro? =
+
+En *Ver mis productos*, abrí el producto y elegí cómo se despacha:
+
+* **En su caja:** cada unidad viaja en su propia caja.
+* **Se apilan:** varias unidades viajan una sobre otra, como sillas o banquetas. Indicás cuántas entran por pila y cuánto crece la pila con cada una.
+* **Varias cajas:** una sola unidad viaja en más de una caja, como un aire split o un mueble desarmado. Cargás las medidas y el peso de cada caja.
+
+El dibujo y la cotización se actualizan mientras cargás, antes de guardar.
+
+= ¿La caja sugerida es exacta? =
+
+Es orientativa. Se calcula con las medidas y el peso que tenés cargados en tus productos: si están bien, la sugerencia es confiable. Te sirve para elegir la caja al preparar el pedido.
+
+= ¿Puedo probar cuánto cuesta un envío antes de vender? =
+
+Sí. En *Ver mis productos* cada producto tiene **Probar cotización**, a cualquier código postal y para 1 a 99 unidades. Para compras con varios productos, usá el **Simulador de carrito**.
 
 = ¿Puedo imprimir etiquetas siendo cliente PyME? =
 
-Sí. Desde la versión 1.6.0, la descarga de etiquetas en PDF está disponible para clientes **PyME, Middle Market y Corporativos**. Antes era exclusivo de Corporativos.
-
-= ¿Qué formatos de impresión de etiquetas soporta? =
-
-Podés elegir entre **A4** o **etiqueta térmica (Zebra)**, y configurar la **cantidad de etiquetas por página**. Se configura en las opciones del método de envío.
-
-= ¿Puedo descargar varias etiquetas a la vez? =
-
-Sí. Desde la **grilla de envíos** (*Andreani → Envíos*) seleccionás los envíos que quieras y descargás todas las etiquetas en una sola operación.
+Sí. Las etiquetas en PDF están disponibles para clientes **PyME, Middle Market y Corporativos**, en formato A4 o térmica (Zebra). Desde *Andreani → Ver mis envíos* podés seleccionar varios envíos y descargar todas las etiquetas juntas.
 
 = ¿Cómo veo el estado de un envío? =
 
-El estado logístico (pendiente de ingreso, en camino, listo para retirar, entregado, no entregado) se muestra en la grilla de envíos y en el detalle de cada pedido, y se **actualiza automáticamente** desde Andreani. El número de seguimiento aparece apenas Andreani genera el envío.
+El estado (pendiente de ingreso, en camino, listo para retirar, entregado, no entregado) se muestra en *Ver mis envíos* y en el detalle de cada pedido, y se **actualiza automáticamente** desde Andreani durante los primeros 30 días del envío. Los envíos más viejos se actualizan cuando los abrís.
 
-= ¿Funciona con mi page builder (Elementor, Divi, Bricks)? =
+= ¿El plugin hace más lenta mi tienda? =
 
-Sí. El plugin es compatible con Elementor, Divi, Bricks y otros builders mediante shortcodes (`[andreani_sucursales]` y `[andreani_dni_field]`), sin configuración adicional. Ver la sección "Para desarrolladores".
+No. Las consultas a la base de datos están acotadas, el análisis de tus productos corre en segundo plano y las llamadas a Andreani tienen un tiempo máximo de espera. Las pantallas del plugin responden igual con 10 que con miles de productos y pedidos.
 
-= ¿Es compatible con HPOS (almacenamiento de pedidos de alto rendimiento)? =
+= ¿Funciona con mi page builder o con el checkout por bloques? =
 
-Sí, el plugin es totalmente compatible con HPOS de WooCommerce.
+Sí. El checkout por bloques de WooCommerce tiene soporte nativo: el selector de sucursal y el DNI se integran solos. Con Elementor, Divi, Bricks y otros builders podés usar los shortcodes `[andreani_sucursales]` y `[andreani_dni_field]`. Ver "Para desarrolladores".
 
-= ¿Funciona con el checkout de bloques (Gutenberg / WC Blocks)? =
+= ¿Es compatible con HPOS? =
 
-Sí. Desde 1.6.4 el soporte es nativo y automático: el selector de sucursal de retiro y el campo DNI se integran solos en el checkout por bloques, sin configurar nada. El checkout clásico y el modo manual con shortcodes siguen funcionando igual que antes.
-
-= ¿Cómo activo los logs para diagnosticar un problema? =
-
-Activá el modo debug en la configuración del plugin. Los registros quedan disponibles en *WooCommerce → Estado → Logs*.
+Sí. El plugin es compatible con el almacenamiento de pedidos de alto rendimiento (HPOS) de WooCommerce y con el almacenamiento clásico.
 
 == Screenshots ==
 
-1. Grilla de envíos: gestioná todos tus envíos de Andreani desde un solo lugar, con estado logístico, filtros y descarga de etiquetas.
-2. Detalle del pedido: número de seguimiento, línea de tiempo del envío y estado de pago siempre al día.
-3. Configuración del método de envío "Andreani Envios": Credential ID, contratos y opciones.
-4. Selección de sucursal Andreani durante el checkout.
-5. Configuración del formato de impresión de etiquetas (A4 o térmica Zebra).
-6. Cotizador de envío en la página de producto.
+1. Mis productos: cómo viaja cada producto, con su servicio, su paquete y su forma de despacho.
+2. Decidí cómo viaja cada producto: cuántos entran en una caja y si lo que no entra va todo junto o cada caja con su etiqueta.
+3. Cómo armar cada pedido: el paquete de tu tienda que corresponde, con el dibujo del armado.
+4. Simulador de carrito: cuántas cajas y etiquetas genera una compra y cuánto sale el envío.
+5. Paquetes guardados: tus cajas, sobres, bolsas y juegos de cajas.
+6. Probar cotización: cotizá un producto a cualquier código postal antes de vender.
+7. Ver mis envíos: todos tus envíos de Andreani en un solo lugar, con su estado.
+8. Retiro en sucursal: tus clientes eligen la sucursal Andreani en el checkout.
+9. Cotizador en la página de producto: tus clientes calculan el envío antes de comprar.
+10. Configurá todo en un solo lugar: tu cuenta, el origen, los modos de entrega, tu tienda, las etiquetas y las opciones avanzadas.
+11. Promociones de envío: descuentos o recargos en porcentaje o monto fijo, por servicio, provincia y fechas. No cambia lo que factura Andreani.
 
 == External services ==
 
@@ -203,6 +251,13 @@ Los dos `GET` reciben únicamente el código postal de origen de la tienda y la 
 
 **Términos y condiciones:** https://www.andreani.com/terminos-y-condiciones
 **Política de privacidad:** https://www.andreani.com/politica-de-privacidad
+
+**Servicio:** Google Fonts (fonts.googleapis.com y fonts.gstatic.com)
+**Propósito:** Cargar las tipografías Roboto y Rubik con las que se muestran las pantallas del plugin
+**Cuándo se carga:** En las pantallas de administración del plugin y en el checkout y el cotizador, donde se encolan los estilos del plugin
+**Datos enviados:** La dirección IP y el user agent del visitante, al pedir el archivo de la fuente
+**Términos y condiciones:** https://policies.google.com/terms
+**Política de privacidad:** https://policies.google.com/privacy
 
 == Para desarrolladores ==
 
@@ -320,6 +375,120 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * El checkbox *Forzar carga de assets*: **sigue funcionando** pero casi nunca es necesario. Úsalo solo como último recurso.
 
 == Changelog ==
+
+= 1.8.13 =
+* Compatibilidad: probado con WordPress 7.2 y PHP 8.6
+* Corregido: el análisis de "Mis productos" ya no queda detenido cuando un producto no se puede clasificar; ese producto queda marcado como "faltan datos" y el análisis sigue con el resto
+* Mejora: el peso y las medidas cargadas con coma decimal (por ejemplo 12,5) se leen correctamente
+* Mejora: ajustes de seguridad y calidad de código según la revisión de WordPress.org
+
+= 1.8.12 =
+* Agregado: pestaña Notificaciones en la configuración, con un panel por mail para activarlo, ver su asunto y editarlo
+* Agregado: mail "Tu pedido está listo para retirar" para envíos a sucursal o punto HOP. Viene apagado
+* Mejora: los mails al comprador se envían en segundo plano y ya no demoran la pantalla de envíos de tu tienda
+
+= 1.8.11 =
+* Mejora: en los envíos corporativos la etiqueta muestra el SKU de los productos del pedido (en Bigger, el de cada caja)
+
+= 1.8.10 =
+* Mejora: en el checkout los servicios se muestran como "Andreani envío a domicilio", "Andreani retiro en sucursal", "Andreani Bigger envío a domicilio" y "Andreani Llega hoy"
+* Mejora: los nombres de los servicios se pueden actualizar desde Andreani sin actualizar el plugin
+
+= 1.8.9 =
+* Fix: el aviso de seguimiento al comprador sale cuando el envío está en camino
+* Fix: el piso y departamento de la dirección de envío se informan correctamente en el envío
+
+= 1.8.8 =
+* Corregido: el aviso de seguimiento al comprador sale solo para los pedidos que entran desde que se activa, y nunca para compras anteriores
+
+= 1.8.7 =
+* Nuevo: aviso por mail al comprador con el número de seguimiento de Andreani, una sola vez por pedido; se activa desde la pestaña "En tu tienda" y el mail se personaliza en WooCommerce > Ajustes > Emails
+* El aviso viene apagado en las tiendas que actualizan y prendido en las instalaciones nuevas
+
+= 1.8.6 =
+* Nuevo: Promociones de envío, con descuento o recargo en porcentaje o monto fijo, por servicio, por provincia y con fechas de vigencia
+* Nuevo: el costo adicional de cada modo de entrega pasa a ser una promoción de recargo llamada "Costo adicional"
+* Nuevo: el pedido muestra la promoción aplicada y no cambia lo que factura Andreani
+* Mejorado: el pedido ya no muestra datos internos del envío
+* Corregido: el simulador de carrito muestra una sola etiqueta en Paquetería, como sale el envío
+
+= 1.8.5 =
+* Corregido: el Simulador de carrito y "Cómo armarlo" muestran la cantidad real de etiquetas y nombran tu paquete guardado solo para los productos que van adentro
+
+= 1.8.4 =
+* Corregido: al borrar un paquete guardado, los productos que lo usaban quedan limpios; si era un juego de cajas, el producto avisa que faltan cajas en lugar de cotizarse como una sola
+* Corregido: "Ver mis envíos" ahora incluye los envíos del día elegido al filtrar solo por "Desde" o "Hasta", y "Hoy" muestra los de hoy
+* Corregido: la clasificación de "Mis productos" se completa sola y se actualiza al cambiar un paquete
+* Corregido: al volver a "En una caja" en el editor de un producto se conserva el paquete asignado
+* Corregido: el cotizador de la ficha del producto se ve bien en más temas y celulares, y ya no tapa el contenido de abajo
+* Corregido: el DNI ya no se pide en pedidos que no llevan envío, y la exportación a CSV es más segura y liviana
+
+= 1.8.3 =
+* Corregido: un producto con un paquete guardado asignado se cotizaba con una caja más grande que la suya
+
+= 1.8.2 =
+* Nuevo: Unidades por caja en cada producto y elección "Todo junto" o "Cada caja con su etiqueta" (Bigger)
+* Nuevo: Paquetes guardados (cajas, sobres o bolsas, y juegos de cajas) que se asignan a los productos y se eligen para declarar el envío
+* Nuevo: "Mis productos" rediseñado con "Cómo viaja" y simulador de carrito
+* Nuevo: "Cómo armarlo" indica el paquete asignado
+* Nuevo: Metabox de Andreani en el pedido y sección de Novedades
+* Mejora: Menú y Configuración reordenados (Modos de entrega, En tu tienda, Etiquetas)
+* Mejora: Estados de envío unificados entre "Ver mis envíos" y el pedido
+* Cambio: Los productos que vienen en varias cajas ahora viajan siempre como Bigger, con una etiqueta por caja y solo a domicilio
+* Fix: Los chips de estado de "Ver mis envíos" filtran por todos los estados
+* Mejora: Al editar o borrar un paquete guardado, los productos se vuelven a clasificar en segundo plano
+
+= 1.8.1 =
+* Corregido: el cotizador de la ficha de producto ahora cotiza la variación elegida en los productos variables
+
+= 1.8.0 =
+* Nuevo: "Ver mis productos" muestra cómo viaja cada producto: el servicio (Paquetería o Bigger), cómo se acomodan varias unidades y un dibujo de la caja. Editás medidas y despacho en la misma fila, sin salir de la lista
+* Nuevo: Simulador de carrito para ver cuántas cajas y etiquetas genera una compra y cotizarla antes de vender
+* Nuevo: En "Ver mis envíos", cada pedido muestra cómo armar la caja, con una medida sugerida
+* Nuevo: Campo SKU opcional para tus productos en Andreani, sin tocar el SKU de WooCommerce
+* Mejora: La lista de productos, los filtros y los buscadores responden rápido aunque tengas miles de productos
+* Mejora: El seguimiento automático se configura desde Configuración › Avanzado
+* Mejora: El seguimiento automático consulta los envíos de los últimos 30 días y se pausa si la API de Andreani no responde. Los envíos más viejos se actualizan al verlos en "Ver mis envíos" o al abrir el pedido
+* Mejora: La cotización y la validación de la credencial esperan como máximo 10 segundos a la API
+* Fix: Una variación con su propia forma de despacho ya no toma las cajas del producto padre
+* Fix: El filtro por estado de "Ver mis envíos" y la exportación filtran correctamente con el almacenamiento de pedidos de alto rendimiento (HPOS)
+* Fix: El interruptor de seguimiento automático se mostraba vacío y se desactivaba al guardar
+* Cambio: Requiere WooCommerce 7.1 o superior
+
+= 1.7.0 =
+* Mejora: Nuevo diseño del panel de Andreani, más claro y alineado a la imagen de Andreani
+
+= 1.6.12 =
+* Fix: La cotización ahora usa las medidas reales del producto, con decimales. Antes cada medida se redondeaba a centímetros enteros con un mínimo de 1 cm, y un producto muy fino, como un sticker o una lámina, se cotizaba como si ocupara mucho más espacio: al comprar muchas unidades el envío salía bastante más caro de lo que correspondía. Ahora la cotización declara las mismas medidas que el envío. Si tus productos tienen medidas con decimales (por ejemplo 2,4 cm), el costo de envío puede variar levemente, porque ya no se redondean
+* Fix: El valor declarado del envío se toma del precio al que se vendió cada unidad en el pedido, y no del precio de lista del producto. Si usás precios por cantidad o mayoristas, antes se declaraba de más
+* Nuevo: En la ficha del producto y en "Ver mis productos" aparece el bloque "Así se cotiza", que te muestra qué se le declara a Andreani para 1, 10, 50 y 200 unidades: cuántos bultos, qué volumen, el peso real y el peso aforado, y cuál de los dos pesos es el que se cobra. Se actualiza mientras cargás las medidas, sin guardar el producto
+
+= 1.6.11 =
+* Cambio: El peso mínimo que se declara a Andreani por paquete pasa de 1 kg a 1 g. Un producto liviano, como un sticker o un sobre, se cotiza y se despacha con su peso real en lugar de 1 kg, y aplica la tarifa que corresponde a ese peso. Un producto sin peso cargado se sigue cotizando, con el mínimo de 1 g
+
+= 1.6.10 =
+* Mejora: La ficha del producto ahora te pregunta directamente cómo se despacha, con tres opciones: en un solo paquete, varias unidades que viajan juntas (apilado), o una unidad que viaja en varias piezas. Antes eran dos configuraciones separadas de nombre parecido y era fácil elegir la equivocada: quien vendía productos que se apilan terminaba cargándolos como si cada unidad viajara en varias cajas, y el envío se cotizaba mucho más caro de lo que correspondía
+* Mejora: Al cargar piezas adicionales el plugin te avisa que cada una se cotiza y se despacha como un paquete más por cada unidad vendida. Esa opción es para un producto que físicamente no entra en una sola caja, como un aire acondicionado con su unidad interior y su unidad exterior
+* Mejora: La etiqueta "Bigger" o "Paquete estándar" (antes "Paquete común") pasó a estar debajo de las medidas y ahora te dice el motivo: qué peso o qué medida supera el límite, y cuál es ese límite. Antes figuraba al lado del título de los bultos y parecía que dependía de cuántos bultos cargabas
+* Mejora: Si cargás una pieza con las mismas medidas que el bulto principal, el plugin te avisa que probablemente lo que buscás es el apilado, y te ofrece cambiarlo con un clic
+* Fix: Una configuración de apilado incompleta ya no se pierde en silencio. Si el límite de unidades o el crecimiento de la pila no estaban bien cargados, el plugin guardaba igual y después descartaba la configuración sin avisar, y el producto seguía cotizando una caja por unidad. Ahora el error se muestra junto al campo y el guardado se detiene
+* Mejora: "Probar cotización" en "Ver mis productos" cotiza con lo que tenés cargado en pantalla, sin guardar el producto, y la cantidad de unidades puede ser cualquiera entre 1 y 99 en los tres modos de despacho
+* Fix: Una configuración de varias piezas sin ninguna pieza completa ya no se guarda volviendo a un solo paquete sin avisar: el plugin avisa junto al bloque de piezas y conserva lo que estaba guardado
+* Fix: Los errores de validación del servidor, como un apilado inválido o un código postal vacío, ahora se muestran con su mensaje en vez de un error de red genérico
+
+= 1.6.9 =
+* Fix: El peso que se declara a Andreani nunca es menor a 1 kg. Un producto que pesaba menos, o que no tenía el peso cargado, podía despacharse con un peso muy por debajo del real: en tiendas que miden en gramos, con apenas unos gramos. El mínimo se aplica al bulto, así que si el comprador lleva varias unidades se sigue declarando el peso real de todas
+* Fix: Un producto sin peso cargado ya no deja el checkout sin opciones de envío. Antes Andreani no aparecía y parecía un problema de cobertura del código postal; ahora se cotiza con el mínimo de 1 kg
+
+= 1.6.8 =
+* Nuevo: Apilado de bultos. Si vendés productos que se encastran entre sí (sillas, macetas, cajones), ahora podés indicar hasta cuántas unidades entran en una pila y cuánto crece esa pila por cada unidad adicional. Cuando alguien compra varias, el envío se cotiza y se despacha como una sola pila en lugar de una unidad suelta por producto
+* Nuevo: Lo configurás en la ficha del producto, pestaña "Envío", o desde "Ver mis productos" si querés cargarlo variación por variación. Un producto se envía en varios bultos o se apila, pero no las dos cosas: si tiene bultos adicionales cargados, el panel te lo avisa y el apilado no se aplica
+* Mejora: La etiqueta "Bigger" ahora contempla la pila completa. Antes, un producto apilable que superaba los límites recién al apilarse figuraba como "Paquete común"
+* Fix: Un mismo pedido ya no puede generar dos envíos. Si el comprador recargaba la página de gracias, o la pasarela de pago avisaba dos veces, el pedido se daba de alta dos veces y quedaban dos números de seguimiento para la misma venta
+* Fix: Los clientes con cuenta corporativa vuelven a ver la opción Bigger en el checkout. Si el contrato Bigger se había dado de alta después de la última vez que la tienda se conectó con Andreani, el checkout mostraba el resto de las opciones pero nunca Bigger, sin ningún aviso. Ahora los contratos se interpretan en cada cotización, así que la opción aparece sin necesidad de volver a conectar la cuenta
+
+= 1.6.7 =
+* Fix: "Ver mis envíos" volvía a cargar muy lento, o directamente fallaba por tiempo, en tiendas con muchos pedidos. Las estadísticas y el listado ahora solo recorren los pedidos enviados con Andreani
 
 = 1.6.6 =
 * Fix: Andreani vuelve a aparecer en el checkout cuando el carrito mezcla un producto grande (Bigger) con uno de paquetería. Antes, agregar cualquier producto chico a un carrito que ya tenía uno voluminoso hacía desaparecer la opción de envío sin ningún aviso; ahora el carrito se cotiza completo, como un único envío Bigger
@@ -459,6 +628,48 @@ La actualización a 1.5.0 es transparente — el upgrader corre automáticamente
 * Versión inicial publicada en el repositorio de WordPress
 
 == Upgrade Notice ==
+
+= 1.8.13 =
+Compatible con WordPress 7.2. El análisis de "Mis productos" ya no se detiene en catálogos con productos con datos incorrectos.
+
+= 1.8.12 =
+Nueva pestaña Notificaciones en la configuración y nuevo mail de listo para retirar (viene apagado). Los mails al comprador se envían en segundo plano.
+
+= 1.8.8 =
+El aviso de seguimiento al comprador ya no se manda a compras anteriores a su activación.
+
+= 1.8.7 =
+Nuevo aviso por mail al comprador con el número de seguimiento. Viene apagado en las tiendas que actualizan; se activa en la configuración del método.
+
+= 1.8.6 =
+Nuevas promociones de envío. El costo adicional de cada modo de entrega se pasa solo a una promoción de recargo; no cambia lo que factura Andreani.
+
+= 1.8.5 =
+Corrige la cantidad de etiquetas y el paquete sugerido en el Simulador de carrito y en Cómo armarlo.
+
+= 1.8.4 =
+Corrige paquetes guardados borrados, filtros de fecha en Ver mis envíos, el cotizador de la ficha y el DNI en pedidos sin envío.
+
+= 1.8.3 =
+Corrige que un producto con un paquete guardado asignado se cotizaba con una caja más grande que la suya.
+
+= 1.8.2 =
+Nuevos paquetes guardados y unidades por caja. Atención: los productos que vienen en varias cajas ahora viajan siempre como Bigger (una etiqueta por caja, solo a domicilio), por lo que su cotización puede cambiar.
+
+= 1.8.0 =
+Nueva pantalla de productos: ves cómo viaja cada producto, simulás un carrito y en cada pedido te sugerimos la caja. Tus productos se analizan solos en segundo plano; no tenés que configurar nada.
+
+= 1.7.0 =
+Nuevo diseño del panel de Andreani. Todo sigue funcionando igual y no tenés que configurar nada.
+
+= 1.6.12 =
+La cotización pasa a usar las medidas reales del producto, con decimales. Si vendés productos muy finos o muy chicos, el costo de envío que ven tus clientes puede bajar; si tus medidas tienen decimales, puede variar levemente. No tenés que configurar nada.
+
+= 1.6.10 =
+La configuración de bultos de la ficha del producto se simplificó en una sola pregunta sobre cómo se despacha. Lo que ya tenías cargado se sigue leyendo igual y no tenés que reconfigurar nada.
+
+= 1.6.7 =
+Corrige la carga de "Ver mis envíos" en tiendas con muchos pedidos. La actualización es transparente y no tenés que configurar nada.
 
 = 1.6.6 =
 Si vendés productos grandes junto con otros más chicos, Andreani vuelve a cotizar cuando el comprador los mezcla en el mismo carrito. La actualización es transparente y no tenés que configurar nada.
